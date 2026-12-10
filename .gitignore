@@ -10,9 +10,11 @@ node_modules/
 
 # Build outputs
 .next/
+.turbo/
 dist/
 build/
 out/
+coverage/
 
 # OS & Editor
 .DS_Store
