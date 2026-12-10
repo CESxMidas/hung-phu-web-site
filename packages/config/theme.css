@@ -8,5 +8,8 @@
   --color-text-main: #343b3a;
 
   /* Font chữ hỗ trợ tiếng Việt */
-  --font-sans: var(--font-be-vietnam-pro), 'Be Vietnam Pro', 'Inter', system-ui, sans-serif;
+}
+
+@theme inline {
+  --font-sans: var(--font-sans), 'Be Vietnam Pro', 'Inter', system-ui, sans-serif;
 }
