@@ -1,0 +1,8 @@
+@import 'tailwindcss';
+@import '@hungphu/config/theme.css';
+@source '../../../packages/ui/src';
+
+body {
+  background-color: var(--color-surface-soft);
+  color: var(--color-text-main);
+}
