@@ -1,6 +1,6 @@
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { ApiOkResponse, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
-import { DatabaseService } from '../database/database.service';
+import { PrismaService } from '../prisma/prisma.service';
 
 interface HealthStatus {
   status: 'ok';
@@ -11,14 +11,14 @@ interface HealthStatus {
 @ApiTags('health')
 @Controller('health')
 export class HealthController {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   @Get()
   @ApiOkResponse({ description: 'Service and PostgreSQL database are healthy' })
   @ApiServiceUnavailableResponse({ description: 'PostgreSQL connection failed' })
   async check(): Promise<HealthStatus> {
     try {
-      await this.database.query('SELECT 1');
+      await this.prisma.$queryRaw`SELECT 1`;
       return {
         status: 'ok',
         database: 'up',

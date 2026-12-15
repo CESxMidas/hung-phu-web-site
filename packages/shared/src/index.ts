@@ -9,6 +9,15 @@ export interface NavItem {
   label: string;
 }
 
+export const UserRoleSchema = z.enum(['ADMIN', 'EDITOR']);
+export type UserRole = z.infer<typeof UserRoleSchema>;
+
+export const PostStatusSchema = z.enum(['DRAFT', 'PENDING_REVIEW', 'PUBLISHED']);
+export type PostStatus = z.infer<typeof PostStatusSchema>;
+
+export const ContactStatusSchema = z.enum(['NEW', 'EMAIL_FAILED', 'PROCESSED']);
+export type ContactStatus = z.infer<typeof ContactStatusSchema>;
+
 export const BrandSlugSchema = z.enum([
   'lomora-coffee',
   'ecomax-hung-phu',
@@ -28,9 +37,33 @@ export const BrandSchema = z.object({
   descriptionVi: z.string(),
   descriptionEn: z.string(),
   externalUrl: z.string().url().nullable().optional(),
+  logoUrl: z.string().url().nullable().optional(),
+  isActive: z.boolean().default(true),
+  sortOrder: z.number().int().default(0),
 });
 
 export type Brand = z.infer<typeof BrandSchema>;
+
+export const PostSchema = z.object({
+  id: z.string().uuid(),
+  slug: z.string().min(1),
+  titleVi: z.string().min(1),
+  titleEn: z.string().min(1),
+  excerptVi: z.string().nullable().optional(),
+  excerptEn: z.string().nullable().optional(),
+  contentVi: z.string().min(1),
+  contentEn: z.string().min(1),
+  thumbnailUrl: z.string().url().nullable().optional(),
+  status: PostStatusSchema,
+  publishedAt: z.coerce.date().nullable().optional(),
+  scheduledAt: z.coerce.date().nullable().optional(),
+  authorId: z.string().uuid(),
+  brandId: z.string().uuid().nullable().optional(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+});
+
+export type Post = z.infer<typeof PostSchema>;
 
 export const ContactRequestSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
@@ -44,6 +77,22 @@ export const ContactRequestSchema = z.object({
 });
 
 export type ContactRequest = z.infer<typeof ContactRequestSchema>;
+
+export const ContactSchema = z.object({
+  id: z.string().uuid(),
+  fullName: z.string().min(2).max(120),
+  phone: z.string().min(8).max(20),
+  email: z.string().email().nullable().optional(),
+  subject: z.string().min(2).max(160),
+  message: z.string().min(10).max(2000),
+  consentAccepted: z.boolean(),
+  status: ContactStatusSchema,
+  ipAddress: z.string().nullable().optional(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+});
+
+export type Contact = z.infer<typeof ContactSchema>;
 
 // Giá trị tạm cho các mục chưa chốt (AGENTS.md mục 9)
 export const SITE_PLACEHOLDER_CONFIG = {
