@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { z } from 'zod';
 
 const EnvSchema = z.object({
@@ -13,7 +15,17 @@ const EnvSchema = z.object({
 
 export type AppEnv = z.infer<typeof EnvSchema>;
 
+function loadLocalEnvFile(): void {
+  // Nạp apps/api/.env theo vị trí file build (dist/config -> ../../.env) để chạy đúng từ mọi cwd
+  const envPath = resolve(__dirname, '../../.env');
+  if (existsSync(envPath)) {
+    process.loadEnvFile(envPath);
+  }
+}
+
 export function validateEnv(rawEnv: NodeJS.ProcessEnv = process.env): AppEnv {
+  loadLocalEnvFile();
+
   const result = EnvSchema.safeParse(rawEnv);
   if (!result.success) {
     const details = result.error.issues
