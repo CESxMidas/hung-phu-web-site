@@ -1,13 +1,18 @@
 import 'reflect-metadata';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { ACCESS_TOKEN_COOKIE_NAME } from './common/cookies';
 import { validateEnv } from './config/env';
 
 async function bootstrap(): Promise<void> {
   const env = validateEnv();
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // Tin cậy 1 lớp reverse proxy (Nginx) để req.ip lấy đúng IP thật của client
+  app.set('trust proxy', 1);
 
   const allowedOrigins = env.CORS_ORIGINS.split(',')
     .map((origin) => origin.trim())
@@ -30,6 +35,7 @@ async function bootstrap(): Promise<void> {
     .setTitle('Hung Phu Ecosystem API')
     .setDescription('REST API for Hung Phu Investment - Service - Tourism Co., Ltd')
     .setVersion('0.1.0')
+    .addCookieAuth(ACCESS_TOKEN_COOKIE_NAME)
     .build();
 
   const document = SwaggerModule.createDocument(app, swaggerConfig);

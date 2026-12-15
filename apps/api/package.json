@@ -8,6 +8,7 @@
     "start": "node dist/main.js",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
+    "test": "jest",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "prisma db seed"
@@ -16,6 +17,7 @@
     "@hungphu/shared": "workspace:*",
     "@nestjs/common": "^11.1.0",
     "@nestjs/core": "^11.1.0",
+    "@nestjs/jwt": "^11.0.2",
     "@nestjs/platform-express": "^11.1.0",
     "@nestjs/swagger": "^11.2.0",
     "@prisma/adapter-pg": "^7.10.1",
@@ -32,12 +34,18 @@
   "devDependencies": {
     "@hungphu/config": "workspace:*",
     "@nestjs/cli": "^11.0.7",
+    "@nestjs/testing": "^12.6.3",
     "@types/bcryptjs": "^3.0.0",
     "@types/express": "^5.0.1",
+    "@types/jest": "^30.0.0",
     "@types/node": "^22.15.0",
     "@types/pg": "^8.11.14",
+    "@types/supertest": "^7.2.1",
     "eslint": "^9.25.0",
+    "jest": "^30.5.2",
     "prisma": "^7.10.1",
+    "supertest": "^7.3.2",
+    "ts-jest": "^29.4.15",
     "typescript": "^5.8.3"
   }
 }

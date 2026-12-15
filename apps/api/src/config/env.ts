@@ -2,16 +2,32 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 
-const EnvSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().positive().default(4000),
-  DATABASE_URL: z
-    .string({ required_error: 'DATABASE_URL is required' })
-    .min(1, 'DATABASE_URL must not be empty'),
-  CORS_ORIGINS: z
-    .string({ required_error: 'CORS_ORIGINS is required' })
-    .min(1, 'CORS_ORIGINS must not be empty'),
-});
+const SAMPLE_JWT_SECRET = 'change_me_local_only_minimum_32_characters_long';
+
+const EnvSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().positive().default(4000),
+    DATABASE_URL: z
+      .string({ required_error: 'DATABASE_URL is required' })
+      .min(1, 'DATABASE_URL must not be empty'),
+    CORS_ORIGINS: z
+      .string({ required_error: 'CORS_ORIGINS is required' })
+      .min(1, 'CORS_ORIGINS must not be empty'),
+    JWT_SECRET: z
+      .string({ required_error: 'JWT_SECRET is required' })
+      .min(32, 'JWT_SECRET must be at least 32 characters'),
+    JWT_EXPIRES_IN: z.string().min(1).default('1d'),
+  })
+  .superRefine((data, ctx) => {
+    if (data.NODE_ENV === 'production' && data.JWT_SECRET === SAMPLE_JWT_SECRET) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['JWT_SECRET'],
+        message: 'JWT_SECRET must not use the sample placeholder in production',
+      });
+    }
+  });
 
 export type AppEnv = z.infer<typeof EnvSchema>;
 

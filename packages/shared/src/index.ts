@@ -12,6 +12,38 @@ export interface NavItem {
 export const UserRoleSchema = z.enum(['ADMIN', 'EDITOR']);
 export type UserRole = z.infer<typeof UserRoleSchema>;
 
+export const AuthUserSchema = z.object({
+  id: z.string().uuid(),
+  email: z.string().email(),
+  fullName: z.string().min(1),
+  role: UserRoleSchema,
+  isActive: z.boolean(),
+});
+export type AuthUser = z.infer<typeof AuthUserSchema>;
+
+export const LoginRequestSchema = z.object({
+  email: z.string().trim().email(),
+  password: z.string().min(10).max(128),
+});
+export type LoginRequest = z.infer<typeof LoginRequestSchema>;
+
+export const CreateUserRequestSchema = z.object({
+  email: z.string().trim().email(),
+  password: z.string().min(10).max(128),
+  fullName: z.string().trim().min(2).max(120),
+  role: UserRoleSchema.default('EDITOR'),
+  isActive: z.boolean().default(true),
+});
+export type CreateUserRequest = z.infer<typeof CreateUserRequestSchema>;
+
+export const UpdateUserRequestSchema = z.object({
+  fullName: z.string().trim().min(2).max(120).optional(),
+  role: UserRoleSchema.optional(),
+  isActive: z.boolean().optional(),
+  password: z.string().min(10).max(128).optional(),
+});
+export type UpdateUserRequest = z.infer<typeof UpdateUserRequestSchema>;
+
 export const PostStatusSchema = z.enum(['DRAFT', 'PENDING_REVIEW', 'PUBLISHED']);
 export type PostStatus = z.infer<typeof PostStatusSchema>;
 
