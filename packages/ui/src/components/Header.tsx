@@ -67,7 +67,7 @@ export function Header({
 
   return (
     <header className="sticky top-0 z-40 border-b border-brand-accent/30 bg-surface-soft/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:justify-start lg:gap-4 lg:px-8">
         {/* Logo Hưng Phú */}
         <a
           href="/"
@@ -109,13 +109,13 @@ export function Header({
         {/* Điều hướng desktop */}
         <nav
           aria-label={navigationAriaLabel}
-          className="hidden items-center gap-2 lg:flex xl:gap-3"
+          className="hidden min-w-0 flex-1 items-center gap-2 lg:flex xl:gap-3"
         >
           {navItems.map((item) => {
             const isActive =
               item.href === '/' ? activeHref === '/' : activeHref.startsWith(item.href);
             const className = [
-              'inline-flex min-h-11 items-center justify-center rounded-lg px-3.5 py-2 text-xs font-semibold uppercase tracking-wider shadow-sm transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary xl:px-4',
+              'inline-flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold uppercase tracking-wider shadow-sm transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary xl:px-4',
               isActive
                 ? 'bg-brand-primary text-surface border-b-2 border-brand-accent'
                 : 'bg-surface text-text-main hover:bg-brand-accent/20 hover:text-brand-primary',
