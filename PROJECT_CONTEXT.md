@@ -15,10 +15,10 @@ TypeScript toàn dự án; pnpm + Turborepo monorepo; Next.js (App Router) + Tai
 Phiên bản đang dùng: Next.js 16.5.1, React 19.3.1, Tailwind 4.3.3, Node 24, pnpm 12.23.0 (không tự nâng cấp pnpm).
 
 ## 3. Trạng thái repo
-Repo GitHub: `hung-phu-web-site` (nên để Private). Nhánh: `main` (cấu trúc cũ, sẽ cập nhật sau), `develop`, `chore/monorepo-setup` (đã xong, CI xanh). Nhánh `main` sẽ được bảo vệ (bắt buộc Pull Request và CI xanh).
+Repo GitHub: `hung-phu-web-site` (Private). Dùng một nhánh duy nhất **`main`** (dự án solo, đã gộp toàn bộ code vào `main` và xóa các nhánh cũ). Nhánh `main` có CI GitHub Actions chạy `prisma:generate`, `lint`, `typecheck`, `test`, `build`.
 Đã làm xong và chạy được:
 - Monorepo: `apps/web`, `apps/admin`, `apps/api`, `packages/config` (tsconfig, eslint, `theme.css` chứa token màu Tailwind v4), `packages/shared` (Zod, cấu hình giả cho thông tin chưa chốt), `packages/ui` (Button), `infra/`, `docs/`, `design/`.
-- `apps/api`: Swagger tại `/docs` (hỗ trợ cookie auth), `GET /health` (kiểm tra Postgres qua `PrismaService`, `SELECT 1`), CORS theo `CORS_ORIGINS`, `trust proxy`, `OriginCheckGuard` chống CSRF, `AuthModule` (JWT cookie `httpOnly` `hp_access_token`, `LoginRateLimitService` 5 lần/IP/15 phút, `AuthGuard` kiểm tra `isActive` từ DB, `RolesGuard`), `UsersModule` (`ADMIN`-only CRUD), Jest unit tests (13 test pass).
+- `apps/api`: Swagger tại `/docs` (hỗ trợ cookie auth), `GET /health` (kiểm tra Postgres qua `PrismaService`, `SELECT 1`), CORS theo `CORS_ORIGINS`, `trust proxy`, `OriginCheckGuard` chống CSRF, `AuthModule` (JWT cookie `httpOnly` `hp_access_token`, `LoginRateLimitService` 5 lần/IP/15 phút, `AuthGuard` kiểm tra `isActive` từ DB, `RolesGuard`), `UsersModule` (`ADMIN`-only CRUD), `BrandsModule` (công khai `GET /brands`, `GET /brands/:slug`; quản trị `GET /admin/brands`, `PATCH /admin/brands/:id` cho `ADMIN`/`EDITOR`), Jest unit/controller tests (20 test pass).
 - Prisma 7 (`prisma.config.ts`, `schema.prisma` với `users`, `brands`, `posts`, `contacts`, `seed.ts` dùng `bcryptjs`), `PrismaModule` (`@Global()`), và schema Zod tương ứng trong `packages/shared`.
 - `docker-compose.yml`: Postgres 16 (cổng mặc định **5433**), healthcheck, volume.
 - CI: `.github/workflows/ci.yml` (sinh Prisma client, lint, typecheck, test, build trên Pull Request).
@@ -57,9 +57,9 @@ Repo GitHub: `hung-phu-web-site` (nên để Private). Nhánh: `main` (cấu tr�
 ## 7. Còn chờ từ Tổng giám đốc (dùng giá trị giả, đặt trong một file cấu hình duy nhất)
 Hotline, số Zalo, email công ty, tên miền, nhà cung cấp hosting và chi phí, dữ liệu Tiệc cưới, font chữ chính thức, file logo vector, liên kết website khách sạn. Repo đã nối với Vercel (link `hung-phu-web-site.vercel.app`): khi triển khai monorepo cần đặt Root Directory `apps/web` và lệnh build qua Turborepo.
 
-## 8. Việc tiếp theo (làm lần lượt, mỗi việc một nhánh `feature/...`)
+## 8. Việc tiếp theo (làm lần lượt trên `main`)
 1. **Trang quản trị (`apps/admin`):** đăng nhập (dùng cookie `httpOnly` qua `apps/api`), danh sách và sửa thương hiệu.
-2. **Trang công khai (`apps/web`):** Header, Footer, Trang chủ, trang thương hiệu, dữ liệu từ api; đa ngôn ngữ; SEO; trang 404, 500.
+2. **Trang công khai (`apps/web`):** trang chủ, trang thương hiệu lấy dữ liệu từ api; đa ngôn ngữ; SEO; trang 404, 500.
 3. **Form liên hệ** end-to-end, kiểm thử E2E Playwright, CI.
 4. Chuẩn bị triển khai khi Tổng giám đốc chốt hosting và tên miền; viết `docs/deploy-guide.md`.
 
