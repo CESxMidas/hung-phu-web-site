@@ -11,18 +11,19 @@ Website giới thiệu hệ sinh thái của Công ty TNHH Đầu tư – Dịch
 - Tài liệu gốc: `docs/02-phan-tich-nghiep-vu/Báo cáo kỹ thuật website Hưng Phú.docx` (phạm vi, yêu cầu, kiến trúc, chỉ tiêu nghiệm thu, sao lưu, hỗ trợ). Nếu mâu thuẫn với file này, hỏi người dùng.
 
 ## 2. Công nghệ đã chốt (không tự đổi)
-TypeScript toàn dự án; pnpm + Turborepo monorepo; Next.js (App Router) + Tailwind CSS v4 cho `apps/web` và `apps/admin`; NestJS (modular monolith, REST + Swagger) cho `apps/api`; PostgreSQL 16; Prisma (chọn làm ORM, **chưa cài**); Zod; Cloudinary cho ảnh; Gmail SMTP qua Nodemailer (sau này đổi sang email theo tên miền); GitHub Actions; Docker Compose cho Postgres cục bộ.
+TypeScript toàn dự án; pnpm + Turborepo monorepo; Next.js (App Router) + Tailwind CSS v4 cho `apps/web` và `apps/admin`; NestJS (modular monolith, REST + Swagger) cho `apps/api`; PostgreSQL 16; Prisma 7 (`prisma` + `@prisma/client` + `@prisma/adapter-pg`); Zod; Cloudinary cho ảnh; Gmail SMTP qua Nodemailer (sau này đổi sang email theo tên miền); GitHub Actions; Docker Compose cho Postgres cục bộ.
 Phiên bản đang dùng: Next.js 16.5.1, React 19.3.1, Tailwind 4.3.3, Node 24, pnpm 12.23.0 (không tự nâng cấp pnpm).
 
 ## 3. Trạng thái repo
 Repo GitHub: `hung-phu-web-site` (nên để Private). Nhánh: `main` (cấu trúc cũ, sẽ cập nhật sau), `develop`, `chore/monorepo-setup` (đã xong, CI xanh). Nhánh `main` sẽ được bảo vệ (bắt buộc Pull Request và CI xanh).
 Đã làm xong và chạy được:
 - Monorepo: `apps/web`, `apps/admin`, `apps/api`, `packages/config` (tsconfig, eslint, `theme.css` chứa token màu Tailwind v4), `packages/shared` (Zod, cấu hình giả cho thông tin chưa chốt), `packages/ui` (Button), `infra/`, `docs/`, `design/`.
-- `apps/api`: Swagger tại `/docs`, `GET /health` (kiểm tra Postgres bằng `pg` thuần, `SELECT 1`), CORS theo `CORS_ORIGINS`, `ValidationPipe`, kiểm tra biến môi trường bằng Zod, tự nạp `apps/api/.env`.
+- `apps/api`: Swagger tại `/docs`, `GET /health` (kiểm tra Postgres qua `PrismaService`, `SELECT 1`), CORS theo `CORS_ORIGINS`, `ValidationPipe`, kiểm tra biến môi trường bằng Zod, tự nạp `apps/api/.env`.
+- Prisma 7 (`prisma.config.ts`, `schema.prisma` với `users`, `brands`, `posts`, `contacts`, `seed.ts` dùng `bcryptjs`), `PrismaModule` (`@Global()`), và schema Zod tương ứng trong `packages/shared`.
 - `docker-compose.yml`: Postgres 16 (cổng mặc định **5433**), healthcheck, volume.
-- CI: `.github/workflows/ci.yml` (lint, typecheck, build trên Pull Request).
+- CI: `.github/workflows/ci.yml` (sinh Prisma client, lint, typecheck, build trên Pull Request).
 - Font Be Vietnam Pro nạp bằng `next/font`. Màu: Emerald #123D35, Navy #244C78, Champagne Gold #C5A46D, Ivory #F2EFE6, White, Charcoal #343B3A.
-**Chưa làm:** Prisma và bảng dữ liệu, đăng nhập, trang quản trị thật, trang công khai thật, form liên hệ, nội dung, SEO, đa ngôn ngữ, kiểm thử tự động, triển khai.
+**Chưa làm:** chạy migration & seed lần đầu trên máy người dùng, đăng nhập, trang quản trị thật, trang công khai thật, form liên hệ, nội dung, SEO, đa ngôn ngữ, kiểm thử tự động, triển khai.
 
 ## 4. Môi trường của người dùng
 - Windows, PowerShell, VS Code. Mọi lệnh hướng dẫn nên là PowerShell (ví dụ `Copy-Item`, `Select-String`, `Test-Path`, không dùng `cp`, `grep`).
@@ -53,8 +54,8 @@ Repo GitHub: `hung-phu-web-site` (nên để Private). Nhánh: `main` (cấu tr�
 Hotline, số Zalo, email công ty, tên miền, nhà cung cấp hosting và chi phí, dữ liệu Tiệc cưới, font chữ chính thức, file logo vector, liên kết website khách sạn. Repo đã nối với Vercel (link `hung-phu-web-site.vercel.app`): khi triển khai monorepo cần đặt Root Directory `apps/web` và lệnh build qua Turborepo.
 
 ## 8. Việc tiếp theo (làm lần lượt, mỗi việc một nhánh `feature/...`)
-1. **Prisma:** schema `users`, `brands`, `contacts`, `posts`, migration, seed (4 thương hiệu, 1 admin lấy từ biến môi trường), PrismaModule, schema Zod tương ứng trong `packages/shared`.
-2. **Đăng nhập api:** ADMIN và EDITOR, băm mật khẩu argon2 hoặc bcrypt, phân quyền.
+1. **Chạy migration & seed lần đầu** trên máy người dùng (`prisma:migrate`, `prisma:seed`), sau đó sang nhánh mới:
+2. **Đăng nhập api:** ADMIN và EDITOR, băm mật khẩu `bcryptjs`, phân quyền.
 3. **Trang quản trị:** đăng nhập, danh sách và sửa thương hiệu.
 4. **Trang công khai:** Header, Footer, Trang chủ, trang thương hiệu, dữ liệu từ api; đa ngôn ngữ; SEO; trang 404, 500.
 5. **Form liên hệ** end-to-end, kiểm thử tự động (Jest/Vitest, Playwright), CI.
