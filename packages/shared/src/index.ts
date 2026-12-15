@@ -21,11 +21,53 @@ export const AuthUserSchema = z.object({
 });
 export type AuthUser = z.infer<typeof AuthUserSchema>;
 
+export const PasswordSchema = z
+  .string()
+  .min(10, 'Mật khẩu tối thiểu 10 ký tự')
+  .max(128, 'Mật khẩu tối đa 128 ký tự')
+  .refine((val) => /[A-Z]/.test(val), 'Cần ít nhất 1 chữ hoa')
+  .refine((val) => /[a-z]/.test(val), 'Cần ít nhất 1 chữ thường')
+  .refine((val) => /[0-9]/.test(val), 'Cần ít nhất 1 chữ số')
+  .refine((val) => /[^A-Za-z0-9]/.test(val), 'Cần ít nhất 1 ký tự đặc biệt');
+
 export const LoginRequestSchema = z.object({
   email: z.string().trim().email(),
   password: z.string().min(10).max(128),
 });
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
+
+export const ForgotPasswordRequestSchema = z.object({
+  email: z.string().trim().email('Email không hợp lệ'),
+});
+export type ForgotPasswordRequest = z.infer<typeof ForgotPasswordRequestSchema>;
+
+export const ResetPasswordRequestSchema = z
+  .object({
+    token: z.string().trim().min(1, 'Thiếu mã đặt lại mật khẩu'),
+    password: PasswordSchema,
+    confirmPassword: z.string().min(1, 'Vui lòng xác nhận mật khẩu'),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Mật khẩu xác nhận không khớp',
+  });
+export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequestSchema>;
+
+export const ChangePasswordRequestSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại'),
+    newPassword: PasswordSchema,
+    confirmPassword: z.string().min(1, 'Vui lòng xác nhận mật khẩu mới'),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Mật khẩu xác nhận không khớp',
+  })
+  .refine((data) => data.newPassword !== data.currentPassword, {
+    path: ['newPassword'],
+    message: 'Mật khẩu mới không được trùng mật khẩu hiện tại',
+  });
+export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;
 
 export const CreateUserRequestSchema = z.object({
   email: z.string().trim().email(),

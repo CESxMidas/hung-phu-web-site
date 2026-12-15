@@ -1,6 +1,7 @@
-import { HttpException, HttpStatus, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, UnauthorizedException } from '@nestjs/common';
 import type { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcryptjs';
+import type { MailService } from '../common/mail.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import { AuthService } from './auth.service';
 import { LoginRateLimitService, MAX_LOGIN_ATTEMPTS } from './login-rate-limit.service';
@@ -9,12 +10,24 @@ describe('AuthService & LoginRateLimitService', () => {
   const mockPrisma = {
     user: {
       findUnique: jest.fn(),
+      update: jest.fn(),
     },
+    passwordResetToken: {
+      findUnique: jest.fn(),
+      updateMany: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+    },
+    $transaction: jest.fn(),
   } as unknown as PrismaService;
 
   const mockJwtService = {
     signAsync: jest.fn(),
   } as unknown as JwtService;
+
+  const mockMailService = {
+    sendPasswordResetEmail: jest.fn(),
+  } as unknown as MailService;
 
   let rateLimit: LoginRateLimitService;
   let authService: AuthService;
@@ -22,7 +35,7 @@ describe('AuthService & LoginRateLimitService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     rateLimit = new LoginRateLimitService();
-    authService = new AuthService(mockPrisma, mockJwtService, rateLimit);
+    authService = new AuthService(mockPrisma, mockJwtService, rateLimit, mockMailService);
   });
 
   it('returns identical error for unknown email and wrong password, and runs dummy compare', async () => {
@@ -96,4 +109,99 @@ describe('AuthService & LoginRateLimitService', () => {
     expect(result.accessToken).toBe('signed-jwt');
     expect(result.user.role).toBe('ADMIN');
   }, 15_000);
+
+  it('forgotPassword returns neutral message for unknown user and sends email for active user', async () => {
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValueOnce(null);
+    const unknownRes = await authService.forgotPassword(
+      { email: 'nobody@hungphu.vn' },
+      '10.0.0.2'
+    );
+    expect(mockMailService.sendPasswordResetEmail).not.toHaveBeenCalled();
+
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValueOnce({
+      id: 'user-1',
+      email: 'admin@hungphu.vn',
+      fullName: 'Admin',
+      isActive: true,
+    });
+    (mockPrisma.$transaction as jest.Mock).mockImplementation(
+      async (cb: (tx: typeof mockPrisma) => Promise<void>) => cb(mockPrisma)
+    );
+
+    const activeRes = await authService.forgotPassword(
+      { email: 'admin@hungphu.vn' },
+      '10.0.0.3'
+    );
+    expect(activeRes).toEqual(unknownRes);
+    expect(mockPrisma.passwordResetToken.updateMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.passwordResetToken.create).toHaveBeenCalledTimes(1);
+    expect(mockMailService.sendPasswordResetEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('resetPassword rejects expired/used tokens and updates passwordHash for valid token', async () => {
+    (mockPrisma.passwordResetToken.findUnique as jest.Mock).mockResolvedValueOnce({
+      id: 'tok-1',
+      usedAt: null,
+      expiresAt: new Date(Date.now() - 10_000),
+      user: { id: 'user-1', isActive: true },
+    });
+
+    await expect(
+      authService.resetPassword(
+        {
+          token: 'raw-token',
+          password: 'NewPassword@123',
+          confirmPassword: 'NewPassword@123',
+        },
+        '10.0.0.4'
+      )
+    ).rejects.toThrow(BadRequestException);
+
+    (mockPrisma.passwordResetToken.findUnique as jest.Mock).mockResolvedValueOnce({
+      id: 'tok-2',
+      usedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+      user: { id: 'user-1', isActive: true },
+    });
+    (mockPrisma.$transaction as jest.Mock).mockImplementation(
+      async (cb: (tx: typeof mockPrisma) => Promise<void>) => cb(mockPrisma)
+    );
+
+    const res = await authService.resetPassword(
+      {
+        token: 'raw-token',
+        password: 'NewPassword@123',
+        confirmPassword: 'NewPassword@123',
+      },
+      '10.0.0.5'
+    );
+    expect(res.message).toContain('thành công');
+    expect(mockPrisma.user.update).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.passwordResetToken.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('changePassword rejects wrong currentPassword and hashes newPassword on success', async () => {
+    const oldHash = await bcrypt.hash('OldPassword@123', 4);
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: 'user-1',
+      isActive: true,
+      passwordHash: oldHash,
+    });
+
+    await expect(
+      authService.changePassword('user-1', {
+        currentPassword: 'WrongPassword@123',
+        newPassword: 'NewPassword@123',
+        confirmPassword: 'NewPassword@123',
+      })
+    ).rejects.toThrow(BadRequestException);
+
+    const res = await authService.changePassword('user-1', {
+      currentPassword: 'OldPassword@123',
+      newPassword: 'NewPassword@123',
+      confirmPassword: 'NewPassword@123',
+    });
+    expect(res.message).toContain('thành công');
+    expect(mockPrisma.user.update).toHaveBeenCalledTimes(1);
+  });
 });

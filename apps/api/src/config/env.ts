@@ -18,6 +18,9 @@ const EnvSchema = z
       .string({ required_error: 'JWT_SECRET is required' })
       .min(32, 'JWT_SECRET must be at least 32 characters'),
     JWT_EXPIRES_IN: z.string().min(1).default('1d'),
+    RESEND_API_KEY: z.string().optional(),
+    MAIL_FROM: z.string().min(1).default('Hung Phu CMS <onboarding@resend.dev>'),
+    ADMIN_APP_URL: z.string().url().default('http://localhost:3001'),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production' && data.JWT_SECRET === SAMPLE_JWT_SECRET) {
@@ -25,6 +28,13 @@ const EnvSchema = z
         code: z.ZodIssueCode.custom,
         path: ['JWT_SECRET'],
         message: 'JWT_SECRET must not use the sample placeholder in production',
+      });
+    }
+    if (data.NODE_ENV === 'production' && !data.RESEND_API_KEY?.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['RESEND_API_KEY'],
+        message: 'RESEND_API_KEY is required in production',
       });
     }
   });

@@ -8,10 +8,25 @@ import {
   Req,
   Res,
   UseGuards,
-  UsePipes,
 } from '@nestjs/common';
-import { ApiCookieAuth, ApiOkResponse, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
-import { type AuthUser, type LoginRequest, LoginRequestSchema } from '@hungphu/shared';
+import {
+  ApiBadRequestResponse,
+  ApiCookieAuth,
+  ApiOkResponse,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
+import {
+  type AuthUser,
+  type ChangePasswordRequest,
+  ChangePasswordRequestSchema,
+  type ForgotPasswordRequest,
+  ForgotPasswordRequestSchema,
+  type LoginRequest,
+  LoginRequestSchema,
+  type ResetPasswordRequest,
+  ResetPasswordRequestSchema,
+} from '@hungphu/shared';
 import type { Request, Response } from 'express';
 import {
   ACCESS_TOKEN_COOKIE_NAME,
@@ -23,6 +38,10 @@ import { AuthService } from './auth.service';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { AuthGuard } from './guards/auth.guard';
 
+function extractClientIp(request: Request): string {
+  return request.ip || request.socket.remoteAddress || 'unknown';
+}
+
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
@@ -30,16 +49,14 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  @UsePipes(new ZodValidationPipe(LoginRequestSchema))
   @ApiOkResponse({ description: 'Authenticated and set httpOnly access token cookie' })
   @ApiUnauthorizedResponse({ description: 'Invalid credentials or inactive account' })
   async login(
-    @Body() body: LoginRequest,
+    @Body(new ZodValidationPipe(LoginRequestSchema)) body: LoginRequest,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response
   ): Promise<{ user: AuthUser }> {
-    const clientIp = request.ip || request.socket.remoteAddress || 'unknown';
-    const { accessToken, user } = await this.authService.login(body, clientIp);
+    const { accessToken, user } = await this.authService.login(body, extractClientIp(request));
 
     const nodeEnv = process.env.NODE_ENV ?? 'development';
     const maxAgeMs = parseExpiresInToMs(process.env.JWT_EXPIRES_IN ?? '1d');
@@ -69,5 +86,40 @@ export class AuthController {
   @ApiUnauthorizedResponse({ description: 'Missing or invalid authentication cookie' })
   me(@CurrentUser() user: AuthUser): { user: AuthUser } {
     return { user };
+  }
+
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ description: 'Neutral response regardless of email existence' })
+  forgotPassword(
+    @Body(new ZodValidationPipe(ForgotPasswordRequestSchema)) body: ForgotPasswordRequest,
+    @Req() request: Request
+  ): Promise<{ message: string }> {
+    return this.authService.forgotPassword(body, extractClientIp(request));
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ description: 'Password reset using valid token' })
+  @ApiBadRequestResponse({ description: 'Invalid or expired reset token' })
+  resetPassword(
+    @Body(new ZodValidationPipe(ResetPasswordRequestSchema)) body: ResetPasswordRequest,
+    @Req() request: Request
+  ): Promise<{ message: string }> {
+    return this.authService.resetPassword(body, extractClientIp(request));
+  }
+
+  @Post('change-password')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AuthGuard)
+  @ApiCookieAuth(ACCESS_TOKEN_COOKIE_NAME)
+  @ApiOkResponse({ description: 'Changed password for authenticated user' })
+  @ApiBadRequestResponse({ description: 'Invalid current password' })
+  @ApiUnauthorizedResponse({ description: 'Missing or invalid authentication cookie' })
+  changePassword(
+    @CurrentUser() user: AuthUser,
+    @Body(new ZodValidationPipe(ChangePasswordRequestSchema)) body: ChangePasswordRequest
+  ): Promise<{ message: string }> {
+    return this.authService.changePassword(user.id, body);
   }
 }
