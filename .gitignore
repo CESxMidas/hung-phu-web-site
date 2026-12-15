@@ -30,3 +30,5 @@ pnpm-debug.log*
 # Internal & Design assets (excluded from Git)
 design/
 docs/tai-lieu-mat/
+
+*.tsbuildinfo
