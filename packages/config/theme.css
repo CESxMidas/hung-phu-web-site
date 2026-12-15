@@ -1,0 +1,15 @@
+@theme {
+  /* Nhận diện giao diện Hưng Phú (AGENTS.md mục 5) */
+  --color-brand-primary: #123d35;
+  --color-brand-secondary: #244c78;
+  --color-brand-accent: #c5a46d;
+  --color-surface-soft: #f2efe6;
+  --color-surface: #ffffff;
+  --color-text-main: #343b3a;
+
+  /* Font chữ hỗ trợ tiếng Việt */
+}
+
+@theme inline {
+  --font-sans: var(--font-sans), 'Be Vietnam Pro', 'Inter', system-ui, sans-serif;
+}

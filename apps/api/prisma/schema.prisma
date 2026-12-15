@@ -1,0 +1,102 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  EDITOR
+}
+
+enum PostStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+}
+
+enum ContactStatus {
+  NEW
+  EMAIL_FAILED
+  PROCESSED
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  fullName     String   @map("full_name")
+  role         UserRole @default(EDITOR)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  posts Post[]
+
+  @@map("users")
+}
+
+model Brand {
+  id            String   @id @default(uuid()) @db.Uuid
+  slug          String   @unique
+  nameVi        String   @map("name_vi")
+  nameEn        String   @map("name_en")
+  descriptionVi String   @map("description_vi")
+  descriptionEn String   @map("description_en")
+  externalUrl   String?  @map("external_url")
+  logoUrl       String?  @map("logo_url")
+  isActive      Boolean  @default(true) @map("is_active")
+  sortOrder     Int      @default(0) @map("sort_order")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  posts Post[]
+
+  @@map("brands")
+}
+
+model Post {
+  id           String     @id @default(uuid()) @db.Uuid
+  slug         String     @unique
+  titleVi      String     @map("title_vi")
+  titleEn      String     @map("title_en")
+  excerptVi    String?    @map("excerpt_vi")
+  excerptEn    String?    @map("excerpt_en")
+  contentVi    String     @map("content_vi")
+  contentEn    String     @map("content_en")
+  thumbnailUrl String?    @map("thumbnail_url")
+  status       PostStatus @default(DRAFT)
+  publishedAt  DateTime?  @map("published_at")
+  scheduledAt  DateTime?  @map("scheduled_at")
+  authorId     String     @map("author_id") @db.Uuid
+  brandId      String?    @map("brand_id") @db.Uuid
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  author User   @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  brand  Brand? @relation(fields: [brandId], references: [id], onDelete: SetNull)
+
+  @@index([status, publishedAt])
+  @@map("posts")
+}
+
+model Contact {
+  id              String        @id @default(uuid()) @db.Uuid
+  fullName        String        @map("full_name")
+  phone           String
+  email           String?
+  subject         String
+  message         String
+  consentAccepted Boolean       @map("consent_accepted")
+  status          ContactStatus @default(NEW)
+  ipAddress       String?       @map("ip_address")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@map("contacts")
+}

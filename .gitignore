@@ -10,9 +10,11 @@ node_modules/
 
 # Build outputs
 .next/
+.turbo/
 dist/
 build/
 out/
+coverage/
 
 # OS & Editor
 .DS_Store
@@ -28,3 +30,11 @@ pnpm-debug.log*
 # Internal & Design assets (excluded from Git)
 design/
 docs/tai-lieu-mat/
+
+*.tsbuildinfo
+
+*.tsbuildinfo
+
+next-env.d.ts
+apps/*/AGENTS.md
+apps/api/src/generated/prisma
