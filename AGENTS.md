@@ -48,7 +48,7 @@ hungphu-website/
 | Biến, hàm | camelCase, tên rõ nghĩa | `getBrandBySlug` |
 | Hằng số, biến môi trường | UPPER_SNAKE_CASE | `DATABASE_URL` |
 | Kiểu, class | PascalCase | `Brand` |
-| Bảng, cột cơ sở dữ liệu | snake_case, bảng số nhiều | `contact_requests`, `created_at` |
+| Bảng, cột cơ sở dữ liệu | snake_case, bảng số nhiều | `contacts`, `created_at` |
 | Màu trong Tailwind | đặt theo vai trò | `brand-primary` |
 | Nhánh Git | `main`, `develop`, `feature/tên-việc`, `fix/tên-lỗi` | `feature/contact-form` |
 | Commit | `feat:`, `fix:`, `docs:`, `chore:`, `refactor:` | `feat: add contact form` |
