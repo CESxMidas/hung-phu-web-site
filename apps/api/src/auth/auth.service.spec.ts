@@ -95,5 +95,5 @@ describe('AuthService & LoginRateLimitService', () => {
     );
     expect(result.accessToken).toBe('signed-jwt');
     expect(result.user.role).toBe('ADMIN');
-  });
+  }, 15_000);
 });

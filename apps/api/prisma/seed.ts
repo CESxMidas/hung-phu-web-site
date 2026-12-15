@@ -1,8 +1,11 @@
 import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { PrismaPg } from '@prisma/adapter-pg';
 import bcrypt from 'bcryptjs';
-import { PrismaClient } from '../src/generated/prisma/client';
+
+const require = createRequire(import.meta.url);
+const { PrismaClient } = require('../dist/generated/prisma/client.js') as typeof import('../src/generated/prisma/client');
 
 const envPath = resolve(import.meta.dirname, '../.env');
 if (existsSync(envPath)) {

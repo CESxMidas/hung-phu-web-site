@@ -11,7 +11,7 @@
     "test": "jest",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:seed": "prisma db seed"
+    "prisma:seed": "pnpm build && prisma db seed"
   },
   "dependencies": {
     "@hungphu/shared": "workspace:*",
