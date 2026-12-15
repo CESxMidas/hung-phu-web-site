@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { defineConfig, env } from 'prisma/config';
+import { defineConfig } from 'prisma/config';
 
 // Nạp apps/api/.env nếu tồn tại; bỏ qua êm trên CI hoặc máy chủ dùng biến môi trường hệ thống
 const envPath = resolve(import.meta.dirname, '.env');
@@ -15,6 +15,7 @@ export default defineConfig({
     seed: 'node prisma/seed.mts',
   },
   datasource: {
-    url: env('DATABASE_URL'),
+    // Cho phép `prisma generate` chạy trên CI khi chưa có DATABASE_URL
+    url: process.env.DATABASE_URL ?? '',
   },
 });
