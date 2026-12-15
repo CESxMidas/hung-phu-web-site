@@ -18,16 +18,16 @@ Phiên bản đang dùng: Next.js 16.5.1, React 19.3.1, Tailwind 4.3.3, Node 24,
 Repo GitHub: `hung-phu-web-site` (nên để Private). Nhánh: `main` (cấu trúc cũ, sẽ cập nhật sau), `develop`, `chore/monorepo-setup` (đã xong, CI xanh). Nhánh `main` sẽ được bảo vệ (bắt buộc Pull Request và CI xanh).
 Đã làm xong và chạy được:
 - Monorepo: `apps/web`, `apps/admin`, `apps/api`, `packages/config` (tsconfig, eslint, `theme.css` chứa token màu Tailwind v4), `packages/shared` (Zod, cấu hình giả cho thông tin chưa chốt), `packages/ui` (Button), `infra/`, `docs/`, `design/`.
-- `apps/api`: Swagger tại `/docs`, `GET /health` (kiểm tra Postgres qua `PrismaService`, `SELECT 1`), CORS theo `CORS_ORIGINS`, `ValidationPipe`, kiểm tra biến môi trường bằng Zod, tự nạp `apps/api/.env`.
+- `apps/api`: Swagger tại `/docs` (hỗ trợ cookie auth), `GET /health` (kiểm tra Postgres qua `PrismaService`, `SELECT 1`), CORS theo `CORS_ORIGINS`, `trust proxy`, `OriginCheckGuard` chống CSRF, `AuthModule` (JWT cookie `httpOnly` `hp_access_token`, `LoginRateLimitService` 5 lần/IP/15 phút, `AuthGuard` kiểm tra `isActive` từ DB, `RolesGuard`), `UsersModule` (`ADMIN`-only CRUD), Jest unit tests (13 test pass).
 - Prisma 7 (`prisma.config.ts`, `schema.prisma` với `users`, `brands`, `posts`, `contacts`, `seed.ts` dùng `bcryptjs`), `PrismaModule` (`@Global()`), và schema Zod tương ứng trong `packages/shared`.
 - `docker-compose.yml`: Postgres 16 (cổng mặc định **5433**), healthcheck, volume.
-- CI: `.github/workflows/ci.yml` (sinh Prisma client, lint, typecheck, build trên Pull Request).
+- CI: `.github/workflows/ci.yml` (sinh Prisma client, lint, typecheck, test, build trên Pull Request).
 - Font Be Vietnam Pro nạp bằng `next/font`. Màu: Emerald #123D35, Navy #244C78, Champagne Gold #C5A46D, Ivory #F2EFE6, White, Charcoal #343B3A.
 - **Việc dọn dẹp nhỏ (chưa cần gấp):**
   - Đồng nhất phiên bản ESLint giữa `apps/web` (`^10`) và `packages/ui` (`^9.25.0`).
   - Ghi chú ngắn trong `README.md`: chạy `pnpm build` (hoặc `pnpm dev` ở gốc) trước khi chạy `pnpm --filter @hungphu/web dev` riêng để `packages/ui/dist` và `packages/shared/dist` có sẵn.
 - **Lưu ý triển khai:** `apps/admin` và `apps/api` phải dùng cùng tên miền gốc để cookie `httpOnly` (`sameSite: 'lax'`) hoạt động; khi chạy sau Nginx/reverse proxy phải bật `trust proxy` trong NestJS/Express để rate limit lấy đúng IP thật của client.
-**Chưa làm:** chạy migration & seed lần đầu trên máy người dùng, đăng nhập, trang quản trị thật, trang công khai thật, form liên hệ, nội dung, SEO, đa ngôn ngữ, kiểm thử tự động, triển khai.
+**Chưa làm:** trang quản trị thật, trang công khai thật, form liên hệ, nội dung, SEO, đa ngôn ngữ, kiểm thử E2E Playwright, triển khai.
 
 ## 4. Môi trường của người dùng
 - Windows, PowerShell, VS Code. Mọi lệnh hướng dẫn nên là PowerShell (ví dụ `Copy-Item`, `Select-String`, `Test-Path`, không dùng `cp`, `grep`).
@@ -58,12 +58,10 @@ Repo GitHub: `hung-phu-web-site` (nên để Private). Nhánh: `main` (cấu tr�
 Hotline, số Zalo, email công ty, tên miền, nhà cung cấp hosting và chi phí, dữ liệu Tiệc cưới, font chữ chính thức, file logo vector, liên kết website khách sạn. Repo đã nối với Vercel (link `hung-phu-web-site.vercel.app`): khi triển khai monorepo cần đặt Root Directory `apps/web` và lệnh build qua Turborepo.
 
 ## 8. Việc tiếp theo (làm lần lượt, mỗi việc một nhánh `feature/...`)
-1. **Chạy migration & seed lần đầu** trên máy người dùng (`prisma:migrate`, `prisma:seed`), sau đó sang nhánh mới:
-2. **Đăng nhập api:** ADMIN và EDITOR, băm mật khẩu `bcryptjs`, phân quyền.
-3. **Trang quản trị:** đăng nhập, danh sách và sửa thương hiệu.
-4. **Trang công khai:** Header, Footer, Trang chủ, trang thương hiệu, dữ liệu từ api; đa ngôn ngữ; SEO; trang 404, 500.
-5. **Form liên hệ** end-to-end, kiểm thử tự động (Jest/Vitest, Playwright), CI.
-6. Chuẩn bị triển khai khi Tổng giám đốc chốt hosting và tên miền; viết `docs/deploy-guide.md`.
+1. **Trang quản trị (`apps/admin`):** đăng nhập (dùng cookie `httpOnly` qua `apps/api`), danh sách và sửa thương hiệu.
+2. **Trang công khai (`apps/web`):** Header, Footer, Trang chủ, trang thương hiệu, dữ liệu từ api; đa ngôn ngữ; SEO; trang 404, 500.
+3. **Form liên hệ** end-to-end, kiểm thử E2E Playwright, CI.
+4. Chuẩn bị triển khai khi Tổng giám đốc chốt hosting và tên miền; viết `docs/deploy-guide.md`.
 
 ## 9. Cách làm việc với người dùng
 - Người dùng làm một mình, đang vừa làm vừa học: giải thích ngắn gọn vì sao, đưa lệnh PowerShell chạy được ngay, nói rõ chạy ở đâu (thư mục gốc hay trong app) và kết quả mong đợi.
