@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@hungphu/assets": "workspace:*",
     "@hungphu/shared": "workspace:*",
     "@hungphu/ui": "workspace:*",
     "next": "16.5.1",

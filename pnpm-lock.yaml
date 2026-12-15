@@ -197,6 +197,9 @@ importers:
 
   apps/admin:
     dependencies:
+      '@hungphu/assets':
+        specifier: workspace:*
+        version: link:../../packages/assets
       '@hungphu/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -307,6 +310,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@hungphu/assets':
+        specifier: workspace:*
+        version: link:../../packages/assets
       '@hungphu/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -353,6 +359,8 @@ importers:
       typescript:
         specifier: ^5
         version: 5.9.3
+
+  packages/assets: {}
 
   packages/config:
     devDependencies:

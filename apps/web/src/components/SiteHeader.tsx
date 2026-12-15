@@ -1,8 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import hungPhuLogo from '@hungphu/assets/images/hung-phu-logo.webp';
 import type { Locale, NavItem } from '@hungphu/shared';
 import { Button, Header } from '@hungphu/ui';
 import { NAVIGATION_I18N } from '../i18n/navigation';
@@ -43,6 +45,16 @@ export function SiteHeader() {
         searchLabel={dict.searchLabel}
         menuToggleLabel={dict.menuToggleLabel}
         navigationAriaLabel={dict.navigationAriaLabel}
+        logo={
+          <span className="inline-flex items-center rounded-lg bg-surface px-2 py-1 shadow-sm">
+            <Image
+              src={hungPhuLogo}
+              alt={`${dict.brandName} - ${dict.slogan}`}
+              priority
+              className="h-10 w-auto object-contain"
+            />
+          </span>
+        }
         onSearchClick={() => setSearchOpen((prev) => !prev)}
         renderLink={renderLink}
       />

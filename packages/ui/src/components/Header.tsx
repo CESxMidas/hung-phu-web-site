@@ -14,6 +14,7 @@ export interface HeaderProps {
   searchLabel: string;
   menuToggleLabel: string;
   navigationAriaLabel: string;
+  logo?: ReactNode;
   onSearchClick?: () => void;
   renderLink?: (item: NavItem, className: string, isActive: boolean, onClick?: () => void) => ReactNode;
 }
@@ -28,6 +29,7 @@ export function Header({
   searchLabel,
   menuToggleLabel,
   navigationAriaLabel,
+  logo,
   onSearchClick,
   renderLink,
 }: HeaderProps) {
@@ -66,38 +68,42 @@ export function Header({
   return (
     <header className="sticky top-0 z-40 border-b border-brand-accent/30 bg-surface-soft/95 backdrop-blur-sm">
       <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-        {/* Logo Hưng Phú (placeholder vector tạm theo AGENTS.md mục 5 & 9) */}
+        {/* Logo Hưng Phú */}
         <a
           href="/"
           className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-lg px-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
           aria-label={brandName}
         >
-          <svg
-            width="40"
-            height="40"
-            viewBox="0 0 40 40"
-            fill="none"
-            aria-hidden="true"
-            className="shrink-0"
-          >
-            <circle cx="20" cy="20" r="19" className="fill-surface stroke-brand-accent" strokeWidth="1.5" />
-            <path
-              d="M20 10C17.5 13 15.5 16.5 15.5 21C15.5 24.5 17.5 27.5 20 29C22.5 27.5 24.5 24.5 24.5 21C24.5 16.5 22.5 13 20 10Z"
-              className="fill-brand-primary"
-            />
-            <path
-              d="M12 24C14.5 26.5 17.5 28 20 28C22.5 28 25.5 26.5 28 24"
-              className="stroke-brand-accent"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
-          <span className="flex flex-col leading-tight">
-            <span className="text-base font-bold tracking-wide text-brand-primary">
-              {brandName}
-            </span>
-            <span className="text-[11px] font-medium text-text-main/75">{slogan}</span>
-          </span>
+          {logo ?? (
+            <>
+              <svg
+                width="40"
+                height="40"
+                viewBox="0 0 40 40"
+                fill="none"
+                aria-hidden="true"
+                className="shrink-0"
+              >
+                <circle cx="20" cy="20" r="19" className="fill-surface stroke-brand-accent" strokeWidth="1.5" />
+                <path
+                  d="M20 10C17.5 13 15.5 16.5 15.5 21C15.5 24.5 17.5 27.5 20 29C22.5 27.5 24.5 24.5 24.5 21C24.5 16.5 22.5 13 20 10Z"
+                  className="fill-brand-primary"
+                />
+                <path
+                  d="M12 24C14.5 26.5 17.5 28 20 28C22.5 28 25.5 26.5 28 24"
+                  className="stroke-brand-accent"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span className="flex flex-col leading-tight">
+                <span className="text-base font-bold tracking-wide text-brand-primary">
+                  {brandName}
+                </span>
+                <span className="text-[11px] font-medium text-text-main/75">{slogan}</span>
+              </span>
+            </>
+          )}
         </a>
 
         {/* Điều hướng desktop */}
