@@ -76,6 +76,23 @@ export const BrandSchema = z.object({
 
 export type Brand = z.infer<typeof BrandSchema>;
 
+export const UpdateBrandRequestSchema = z
+  .object({
+    nameVi: z.string().trim().min(1).optional(),
+    nameEn: z.string().trim().min(1).optional(),
+    descriptionVi: z.string().trim().optional(),
+    descriptionEn: z.string().trim().optional(),
+    externalUrl: z.string().url().nullable().optional(),
+    logoUrl: z.string().url().nullable().optional(),
+    isActive: z.boolean().optional(),
+    sortOrder: z.number().int().min(0).optional(),
+  })
+  .refine((data) => Object.values(data).some((value) => value !== undefined), {
+    message: 'At least one field must be provided',
+  });
+
+export type UpdateBrandRequest = z.infer<typeof UpdateBrandRequestSchema>;
+
 export const PostSchema = z.object({
   id: z.string().uuid(),
   slug: z.string().min(1),
