@@ -1,0 +1,71 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import type { Locale, NavItem } from '@hungphu/shared';
+import { Button, Header } from '@hungphu/ui';
+import { NAVIGATION_I18N } from '../i18n/navigation';
+
+export function SiteHeader() {
+  const pathname = usePathname();
+  const [locale, setLocale] = useState<Locale>('vi');
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  const dict = NAVIGATION_I18N[locale];
+
+  const renderLink = (
+    item: NavItem,
+    className: string,
+    isActive: boolean,
+    onClick?: () => void
+  ) => (
+    <Link
+      key={item.key}
+      href={item.href}
+      aria-current={isActive ? 'page' : undefined}
+      className={className}
+      onClick={onClick}
+    >
+      {item.label}
+    </Link>
+  );
+
+  return (
+    <>
+      <Header
+        brandName={dict.brandName}
+        slogan={dict.slogan}
+        navItems={dict.navItems}
+        activeHref={pathname}
+        locale={locale}
+        onLocaleChange={setLocale}
+        searchLabel={dict.searchLabel}
+        menuToggleLabel={dict.menuToggleLabel}
+        navigationAriaLabel={dict.navigationAriaLabel}
+        onSearchClick={() => setSearchOpen((prev) => !prev)}
+        renderLink={renderLink}
+      />
+      {searchOpen && (
+        <div className="border-b border-brand-accent/30 bg-surface px-4 py-3 shadow-sm">
+          <form
+            role="search"
+            action="/tim-kiem"
+            className="mx-auto flex max-w-2xl items-center gap-2"
+          >
+            <input
+              type="search"
+              name="q"
+              placeholder={dict.searchPlaceholder}
+              aria-label={dict.searchLabel}
+              className="min-h-11 flex-1 rounded-lg border border-brand-primary/30 bg-surface-soft px-3.5 text-sm text-text-main placeholder:text-text-main/60 focus-visible:outline-2 focus-visible:outline-brand-primary"
+            />
+            <Button type="submit" variant="primary">
+              {dict.searchSubmitLabel}
+            </Button>
+          </form>
+        </div>
+      )}
+    </>
+  );
+}

@@ -1,5 +1,14 @@
 import { z } from 'zod';
 
+export const LocaleSchema = z.enum(['vi', 'en']);
+export type Locale = z.infer<typeof LocaleSchema>;
+
+export interface NavItem {
+  key: string;
+  href: string;
+  label: string;
+}
+
 export const BrandSlugSchema = z.enum([
   'lomora-coffee',
   'ecomax-hung-phu',
