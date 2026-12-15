@@ -1,0 +1,120 @@
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
+import { toast } from 'sonner';
+import { type ResetPasswordRequest, ResetPasswordRequestSchema } from '@hungphu/shared';
+import { Button } from '@hungphu/ui';
+import { AuthCard } from '@/components/auth/AuthCard';
+import { PasswordField } from '@/components/auth/PasswordField';
+import { PasswordStrengthMeter } from '@/components/auth/PasswordStrengthMeter';
+import { apiFetch } from '@/lib/api-client';
+
+function ResetPasswordForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const token = searchParams.get('token') ?? '';
+  const [shakeKey, setShakeKey] = useState(0);
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<ResetPasswordRequest>({
+    resolver: zodResolver(ResetPasswordRequestSchema),
+    mode: 'onTouched',
+    defaultValues: {
+      token,
+      password: '',
+      confirmPassword: '',
+    },
+  });
+
+  const passwordValue = useWatch({ control, name: 'password' }) ?? '';
+
+  async function onSubmit(values: ResetPasswordRequest): Promise<void> {
+    try {
+      const res = await apiFetch<{ message: string }>('/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify(values),
+      });
+      toast.success(res.message);
+      router.replace('/login');
+    } catch (error) {
+      setShakeKey((prev) => prev + 1);
+      toast.error(error instanceof Error ? error.message : 'Đặt lại mật khẩu thất bại.');
+    }
+  }
+
+  if (!token) {
+    return (
+      <AuthCard title="Liên kết không hợp lệ" shakeKey={shakeKey}>
+        <div className="space-y-4">
+          <p className="text-sm text-red-700">
+            Thiếu mã đặt lại mật khẩu. Vui lòng yêu cầu liên kết mới.
+          </p>
+          <Link
+            href="/forgot-password"
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-brand-primary px-5 py-2.5 text-sm font-medium text-surface hover:opacity-90"
+          >
+            Yêu cầu lại
+          </Link>
+        </div>
+      </AuthCard>
+    );
+  }
+
+  return (
+    <AuthCard
+      title="Đặt lại mật khẩu"
+      subtitle="Tạo mật khẩu mới đáp ứng đủ 4 tiêu chí bảo mật."
+      shakeKey={shakeKey}
+    >
+      <form
+        onSubmit={handleSubmit(onSubmit, () => setShakeKey((prev) => prev + 1))}
+        className="space-y-4"
+        noValidate
+      >
+        <input type="hidden" {...register('token')} />
+
+        <PasswordField
+          label="Mật khẩu mới"
+          autoComplete="new-password"
+          error={errors.password?.message}
+          {...register('password')}
+        />
+
+        <PasswordStrengthMeter password={passwordValue} />
+
+        <PasswordField
+          label="Xác nhận mật khẩu mới"
+          autoComplete="new-password"
+          error={errors.confirmPassword?.message}
+          {...register('confirmPassword')}
+        />
+
+        <Button type="submit" className="w-full" disabled={isSubmitting}>
+          {isSubmitting ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
+        </Button>
+      </form>
+    </AuthCard>
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="mx-auto flex w-full max-w-md flex-1 items-center justify-center px-4 py-12">
+          <p className="text-sm text-text-main">Đang tải biểu mẫu...</p>
+        </main>
+      }
+    >
+      <ResetPasswordForm />
+    </Suspense>
+  );
+}
