@@ -1,0 +1,68 @@
+# Bối cảnh dự án và trạng thái hiện tại (để AI mới tiếp quản)
+
+> Đọc file này cùng với `AGENTS.md` (quy ước code) trước khi làm bất cứ việc gì. `AGENTS.md` nói "làm theo quy ước nào"; file này nói "dự án đang ở đâu, đã quyết gì, đã gặp lỗi gì".
+> Cập nhật: 15/12/2026.
+
+## 1. Dự án
+Website giới thiệu hệ sinh thái của Công ty TNHH Đầu tư – Dịch vụ – Du lịch Hưng Phú: Cà phê Lomora, Siêu thị EcoMax Hưng Phú, Gà rán Five Star, Tiệc cưới (dữ liệu chưa có, tạm hiển thị "Đang cập nhật"). Tương lai: Du lịch lữ hành, Khách sạn (khách sạn có website riêng, chỉ đặt liên kết).
+- Mục tiêu: quảng bá, không bán hàng online. Khách chính: cư dân khu đô thị Hưng Phú, chủ yếu dùng điện thoại.
+- Người làm: **một lập trình viên (solo)**, làm việc bằng tiếng Việt, báo cáo tiến độ hằng ngày cho Tổng giám đốc qua Zalo.
+- Mốc: bắt đầu code 10/12/2026, chạy chính thức dự kiến 06/01/2027. Tổng giám đốc duyệt và nghiệm thu.
+- Tài liệu gốc: `docs/02-phan-tich-nghiep-vu/Báo cáo kỹ thuật website Hưng Phú.docx` (phạm vi, yêu cầu, kiến trúc, chỉ tiêu nghiệm thu, sao lưu, hỗ trợ). Nếu mâu thuẫn với file này, hỏi người dùng.
+
+## 2. Công nghệ đã chốt (không tự đổi)
+TypeScript toàn dự án; pnpm + Turborepo monorepo; Next.js (App Router) + Tailwind CSS v4 cho `apps/web` và `apps/admin`; NestJS (modular monolith, REST + Swagger) cho `apps/api`; PostgreSQL 16; Prisma (chọn làm ORM, **chưa cài**); Zod; Cloudinary cho ảnh; Gmail SMTP qua Nodemailer (sau này đổi sang email theo tên miền); GitHub Actions; Docker Compose cho Postgres cục bộ.
+Phiên bản đang dùng: Next.js 16.5.1, React 19.3.1, Tailwind 4.3.3, Node 24, pnpm 12.23.0 (không tự nâng cấp pnpm).
+
+## 3. Trạng thái repo
+Repo GitHub: `hung-phu-web-site` (nên để Private). Nhánh: `main` (cấu trúc cũ, sẽ cập nhật sau), `develop`, `chore/monorepo-setup` (đã xong, CI xanh). Nhánh `main` sẽ được bảo vệ (bắt buộc Pull Request và CI xanh).
+Đã làm xong và chạy được:
+- Monorepo: `apps/web`, `apps/admin`, `apps/api`, `packages/config` (tsconfig, eslint, `theme.css` chứa token màu Tailwind v4), `packages/shared` (Zod, cấu hình giả cho thông tin chưa chốt), `packages/ui` (Button), `infra/`, `docs/`, `design/`.
+- `apps/api`: Swagger tại `/docs`, `GET /health` (kiểm tra Postgres bằng `pg` thuần, `SELECT 1`), CORS theo `CORS_ORIGINS`, `ValidationPipe`, kiểm tra biến môi trường bằng Zod, tự nạp `apps/api/.env`.
+- `docker-compose.yml`: Postgres 16 (cổng mặc định **5433**), healthcheck, volume.
+- CI: `.github/workflows/ci.yml` (lint, typecheck, build trên Pull Request).
+- Font Be Vietnam Pro nạp bằng `next/font`. Màu: Emerald #123D35, Navy #244C78, Champagne Gold #C5A46D, Ivory #F2EFE6, White, Charcoal #343B3A.
+**Chưa làm:** Prisma và bảng dữ liệu, đăng nhập, trang quản trị thật, trang công khai thật, form liên hệ, nội dung, SEO, đa ngôn ngữ, kiểm thử tự động, triển khai.
+
+## 4. Môi trường của người dùng
+- Windows, PowerShell, VS Code. Mọi lệnh hướng dẫn nên là PowerShell (ví dụ `Copy-Item`, `Select-String`, `Test-Path`, không dùng `cp`, `grep`).
+- Máy đã cài sẵn **PostgreSQL 16 của Windows ở cổng 5432** (pgAdmin). Vì vậy Postgres trong Docker dùng cổng **5433**. Không dùng 5432 cho dự án.
+- Thông số kết nối cục bộ: host `localhost`, port `5433`, database `hung_phu_db`, user `hungphu`, mật khẩu dev `change_me_local_only` (chỉ cho máy cục bộ).
+- Các file `.env` thật (ở gốc, `apps/api/.env`, `apps/web/.env.local`, `apps/admin/.env.local`) do người dùng tự quản. AI chỉ sửa các file `.env.example`, không tạo hay sửa `.env` thật, không đưa bí mật vào Git.
+- Cổng: web 3000, admin 3001, api 4000.
+
+## 5. Các lỗi đã gặp (đừng lặp lại)
+1. **CI không có `dist`.** Máy sạch chưa build `packages/shared` và `packages/ui`, nên `typecheck` của web báo "Cannot find module '@hungphu/shared'". Đã sửa bằng `dependsOn: ["^build"]` trong `turbo.json`. Luôn kiểm tra từ trạng thái sạch (xóa `dist`, `.turbo`, rồi `pnpm install --frozen-lockfile`) trước khi báo xong.
+2. **Build qua không có nghĩa chạy được.** Từng thiếu `class-validator` và `class-transformer` (chỉ lộ khi khởi động api). Sau khi sửa api phải **chạy thật** (`pnpm --filter @hungphu/api dev`, gọi `/health`) chứ không chỉ build.
+3. **Api phải nạp `.env`.** Đã thêm bước `process.loadEnvFile` trong `env.ts`; nếu không có file thì bỏ qua êm (cần cho CI và máy chủ thật).
+4. **Tailwind v4** dùng `@tailwindcss/postcss` (đã đối chiếu tài liệu chính thức). Không dùng `tailwind.config.ts` hay preset. Token màu khai báo bằng `@theme` trong `packages/config/theme.css`.
+5. **`moduleResolution`:** Next.js/UI dùng `bundler`; api và shared dùng `nodenext` (CommonJS). Không dùng `ignoreDeprecations`.
+6. File Next.js tự sinh (`next-env.d.ts`, `tsconfig.tsbuildinfo`, `apps/*/AGENTS.md`) đã được đưa vào `.gitignore`.
+7. Dễ gõ nhầm khi sửa tay `docker-compose.yml` hoặc `.env`; khi lỗi lạ, dùng `git diff` để xem thay đổi.
+
+## 6. Quyết định đã chốt với Tổng giám đốc / IT
+- Chốt phạm vi ngày 10/12/2026; yêu cầu thêm sau đó vẫn làm song song và tính vào kế hoạch.
+- Trang quản trị 2 vai trò: ADMIN và EDITOR. Bài viết: nháp, chờ duyệt, xuất bản, có đặt lịch đăng. Một nhóm nhân viên cập nhật toàn bộ nội dung.
+- Hai ngôn ngữ vi/en, bắt buộc có đủ cả hai khi tạo nội dung. URL tiền tố /vi, /en; đổi slug thì chuyển hướng 301.
+- Form liên hệ: lưu cơ sở dữ liệu trước, gửi email sau; reCAPTCHA v3 hoặc Cloudflare Turnstile, giới hạn 3–5 lần/IP/15 phút, honeypot, làm sạch dữ liệu; có ô đồng ý (không tích sẵn), banner cookie; dữ liệu giữ 24 tháng (xóa trong 72 giờ khi khách yêu cầu).
+- Chỉ tiêu: Lighthouse 90–100 ở các trang công khai; form phản hồi 1–3 giây; LCP ≤ 2,5 s, INP ≤ 200 ms, CLS ≤ 0,1.
+- Sao lưu: RTO 2–4 giờ, RPO 24 giờ, sao lưu 02:00 hằng ngày, giữ 7–30 ngày, lưu Cloud Storage riêng. Môi trường thử tách khỏi môi trường thật. Hỗ trợ sau bàn giao 90 ngày.
+- Mã nguồn, tài khoản dịch vụ, tên miền, hosting đứng tên công ty.
+
+## 7. Còn chờ từ Tổng giám đốc (dùng giá trị giả, đặt trong một file cấu hình duy nhất)
+Hotline, số Zalo, email công ty, tên miền, nhà cung cấp hosting và chi phí, dữ liệu Tiệc cưới, font chữ chính thức, file logo vector, liên kết website khách sạn. Repo đã nối với Vercel (link `hung-phu-web-site.vercel.app`): khi triển khai monorepo cần đặt Root Directory `apps/web` và lệnh build qua Turborepo.
+
+## 8. Việc tiếp theo (làm lần lượt, mỗi việc một nhánh `feature/...`)
+1. **Prisma:** schema `users`, `brands`, `contacts`, `posts`, migration, seed (4 thương hiệu, 1 admin lấy từ biến môi trường), PrismaModule, schema Zod tương ứng trong `packages/shared`.
+2. **Đăng nhập api:** ADMIN và EDITOR, băm mật khẩu argon2 hoặc bcrypt, phân quyền.
+3. **Trang quản trị:** đăng nhập, danh sách và sửa thương hiệu.
+4. **Trang công khai:** Header, Footer, Trang chủ, trang thương hiệu, dữ liệu từ api; đa ngôn ngữ; SEO; trang 404, 500.
+5. **Form liên hệ** end-to-end, kiểm thử tự động (Jest/Vitest, Playwright), CI.
+6. Chuẩn bị triển khai khi Tổng giám đốc chốt hosting và tên miền; viết `docs/deploy-guide.md`.
+
+## 9. Cách làm việc với người dùng
+- Người dùng làm một mình, đang vừa làm vừa học: giải thích ngắn gọn vì sao, đưa lệnh PowerShell chạy được ngay, nói rõ chạy ở đâu (thư mục gốc hay trong app) và kết quả mong đợi.
+- **Trước khi viết code, liệt kê kế hoạch (file sẽ tạo/sửa) và chờ duyệt.** Mỗi bước nhỏ một commit (`feat:`, `fix:`, `chore:`, `docs:`).
+- Trước khi báo xong phải chạy thật: lint, typecheck, build từ trạng thái sạch, và với api là khởi động rồi gọi thử. Báo trung thực những gì chưa kiểm tra.
+- Không thêm thư viện hay đổi công nghệ khi chưa hỏi; không giả định phiên bản, đối chiếu tài liệu chính thức khi không chắc.
+- Không đưa bí mật, mật khẩu thật hay file `.env` vào Git.
