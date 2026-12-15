@@ -23,6 +23,10 @@ Repo GitHub: `hung-phu-web-site` (nên để Private). Nhánh: `main` (cấu tr�
 - `docker-compose.yml`: Postgres 16 (cổng mặc định **5433**), healthcheck, volume.
 - CI: `.github/workflows/ci.yml` (sinh Prisma client, lint, typecheck, build trên Pull Request).
 - Font Be Vietnam Pro nạp bằng `next/font`. Màu: Emerald #123D35, Navy #244C78, Champagne Gold #C5A46D, Ivory #F2EFE6, White, Charcoal #343B3A.
+- **Việc dọn dẹp nhỏ (chưa cần gấp):**
+  - Đồng nhất phiên bản ESLint giữa `apps/web` (`^10`) và `packages/ui` (`^9.25.0`).
+  - Ghi chú ngắn trong `README.md`: chạy `pnpm build` (hoặc `pnpm dev` ở gốc) trước khi chạy `pnpm --filter @hungphu/web dev` riêng để `packages/ui/dist` và `packages/shared/dist` có sẵn.
+- **Lưu ý triển khai:** `apps/admin` và `apps/api` phải dùng cùng tên miền gốc để cookie `httpOnly` (`sameSite: 'lax'`) hoạt động; khi chạy sau Nginx/reverse proxy phải bật `trust proxy` trong NestJS/Express để rate limit lấy đúng IP thật của client.
 **Chưa làm:** chạy migration & seed lần đầu trên máy người dùng, đăng nhập, trang quản trị thật, trang công khai thật, form liên hệ, nội dung, SEO, đa ngôn ngữ, kiểm thử tự động, triển khai.
 
 ## 4. Môi trường của người dùng
