@@ -17,8 +17,14 @@ import {
   CreatePostRequestSchema,
   type PostStatus,
   PostStatusSchema,
+  type RestorePostRevisionRequest,
+  RestorePostRevisionRequestSchema,
   type ReviewPostRequest,
   ReviewPostRequestSchema,
+  type SubmitPostReviewRequest,
+  SubmitPostReviewRequestSchema,
+  type UnpublishPostRequest,
+  UnpublishPostRequestSchema,
   type UpdatePostRequest,
   UpdatePostRequestSchema,
 } from '@hungphu/shared';
@@ -69,7 +75,7 @@ export class AdminPostsController {
   constructor(private readonly postsService: PostsService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List all posts for CMS management' })
+  @ApiOperation({ summary: 'List all non-deleted posts for CMS management' })
   findAll(@Query('status') statusRaw?: string, @Query('q') q?: string) {
     const parsedStatus = statusRaw ? PostStatusSchema.safeParse(statusRaw) : null;
     const status: PostStatus | undefined = parsedStatus?.success ? parsedStatus.data : undefined;
@@ -77,7 +83,7 @@ export class AdminPostsController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get post detail by ID for editing' })
+  @ApiOperation({ summary: 'Get post detail by ID for editing (including parallel draft)' })
   findById(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
     return this.postsService.findByIdAdmin(id);
   }
@@ -92,7 +98,9 @@ export class AdminPostsController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Update an existing post' })
+  @ApiOperation({
+    summary: 'Update post content using compare-and-set version locking (EDITOR edits on PUBLISHED save to post_drafts)',
+  })
   update(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body(new ZodValidationPipe(UpdatePostRequestSchema)) body: UpdatePostRequest,
@@ -101,18 +109,61 @@ export class AdminPostsController {
     return this.postsService.updateById(id, body, actor);
   }
 
+  @Post(':id/submit-review')
+  @ApiOperation({ summary: 'Submit post or parallel draft for ADMIN review' })
+  submitReview(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body(new ZodValidationPipe(SubmitPostReviewRequestSchema)) body: SubmitPostReviewRequest,
+    @CurrentUser() actor: AuthUser
+  ) {
+    return this.postsService.submitReview(id, body ?? {}, actor);
+  }
+
   @Post(':id/review')
   @Roles('ADMIN')
-  @ApiOperation({ summary: 'Review a post (ADMIN only: PUBLISH_NOW, SCHEDULE, RETURN_TO_DRAFT)' })
+  @ApiOperation({
+    summary: 'Review post or parallel draft (ADMIN only: PUBLISH_NOW, SCHEDULE, APPROVE_DRAFT, REJECT, RETURN_TO_DRAFT)',
+  })
   review(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
-    @Body(new ZodValidationPipe(ReviewPostRequestSchema)) body: ReviewPostRequest
+    @Body(new ZodValidationPipe(ReviewPostRequestSchema)) body: ReviewPostRequest,
+    @CurrentUser() actor: AuthUser
   ) {
-    return this.postsService.reviewById(id, body);
+    return this.postsService.reviewById(id, body, actor);
+  }
+
+  @Post(':id/unpublish')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Unpublish post back to DRAFT while keeping parallel draft intact (ADMIN only)' })
+  unpublish(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body(new ZodValidationPipe(UnpublishPostRequestSchema)) body: UnpublishPostRequest,
+    @CurrentUser() actor: AuthUser
+  ) {
+    return this.postsService.unpublishById(id, body ?? {}, actor);
+  }
+
+  @Get(':id/revisions')
+  @ApiOperation({ summary: 'List immutable post revision history' })
+  findRevisions(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
+    return this.postsService.findRevisions(id);
+  }
+
+  @Post(':id/revisions/:revisionId/restore')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Restore post content from an immutable revision snapshot (ADMIN only)' })
+  restoreRevision(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Param('revisionId', new ParseUUIDPipe({ version: '4' })) revisionId: string,
+    @Body(new ZodValidationPipe(RestorePostRevisionRequestSchema))
+    body: RestorePostRevisionRequest,
+    @CurrentUser() actor: AuthUser
+  ) {
+    return this.postsService.restoreRevisionById(id, revisionId, body ?? {}, actor);
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Delete a post (ADMIN: any; EDITOR: own DRAFT only)' })
+  @ApiOperation({ summary: 'Soft-delete a post (ADMIN: any; EDITOR: own posts only)' })
   remove(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @CurrentUser() actor: AuthUser

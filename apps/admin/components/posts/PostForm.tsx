@@ -44,17 +44,19 @@ interface PostFormProps {
 export function PostForm({ mode, actor, initialData }: PostFormProps) {
   const router = useRouter();
   const isAdmin = actor.role === 'ADMIN';
+  const editingDraftSource =
+    mode === 'edit' && !isAdmin && initialData?.draft ? initialData.draft : initialData;
 
   const [brands, setBrands] = useState<BrandOption[]>([]);
-  const [titleVi, setTitleVi] = useState(initialData?.titleVi ?? '');
-  const [titleEn, setTitleEn] = useState(initialData?.titleEn ?? '');
+  const [titleVi, setTitleVi] = useState(editingDraftSource?.titleVi ?? '');
+  const [titleEn, setTitleEn] = useState(editingDraftSource?.titleEn ?? '');
   const [slug, setSlug] = useState(initialData?.slug ?? '');
-  const [excerptVi, setExcerptVi] = useState(initialData?.excerptVi ?? '');
-  const [excerptEn, setExcerptEn] = useState(initialData?.excerptEn ?? '');
-  const [contentVi, setContentVi] = useState(initialData?.contentVi ?? '');
-  const [contentEn, setContentEn] = useState(initialData?.contentEn ?? '');
-  const [thumbnailUrl, setThumbnailUrl] = useState(initialData?.thumbnailUrl ?? '');
-  const [brandId, setBrandId] = useState(initialData?.brandId ?? '');
+  const [excerptVi, setExcerptVi] = useState(editingDraftSource?.excerptVi ?? '');
+  const [excerptEn, setExcerptEn] = useState(editingDraftSource?.excerptEn ?? '');
+  const [contentVi, setContentVi] = useState(editingDraftSource?.contentVi ?? '');
+  const [contentEn, setContentEn] = useState(editingDraftSource?.contentEn ?? '');
+  const [thumbnailUrl, setThumbnailUrl] = useState(editingDraftSource?.thumbnailUrl ?? '');
+  const [brandId, setBrandId] = useState(editingDraftSource?.brandId ?? '');
   const [scheduledLocal, setScheduledLocal] = useState(
     toVnDatetimeLocal(initialData?.scheduledAt)
   );
@@ -62,6 +64,7 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [savingAction, setSavingAction] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [versionConflict, setVersionConflict] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -150,6 +153,7 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
     actionKey: string
   ): Promise<void> {
     setErrorMessage(null);
+    setVersionConflict(false);
 
     let scheduledIso: string | null = null;
     if (useSchedule) {
@@ -165,7 +169,7 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
       scheduledIso = converted;
     }
 
-    const basePayload = {
+    const contentFields = {
       titleVi: titleVi.trim(),
       titleEn: titleEn.trim(),
       excerptVi: excerptVi.trim() || null,
@@ -174,14 +178,14 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
       contentEn: contentEn.trim(),
       thumbnailUrl: thumbnailUrl.trim() || null,
       brandId: brandId.trim() || null,
-      status: targetStatus,
-      scheduledAt: scheduledIso,
     };
 
     if (mode === 'create') {
       const createPayload = {
         slug: slugifyVietnamese(titleVi.trim()) || slug.trim(),
-        ...basePayload,
+        ...contentFields,
+        status: targetStatus,
+        scheduledAt: scheduledIso,
       };
       const parsed = CreatePostRequestSchema.safeParse(createPayload);
       if (!parsed.success) {
@@ -218,7 +222,13 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
       return;
     }
 
-    const parsed = UpdatePostRequestSchema.safeParse(basePayload);
+    const updatePayload = {
+      version: initialData.version,
+      ...(initialData.draft ? { draftVersion: initialData.draft.version } : {}),
+      ...contentFields,
+    };
+
+    const parsed = UpdatePostRequestSchema.safeParse(updatePayload);
     if (!parsed.success) {
       setErrorMessage(parsed.error.issues[0]?.message ?? 'Dữ liệu bài viết không hợp lệ.');
       return;
@@ -230,9 +240,38 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
         method: 'PATCH',
         body: JSON.stringify(parsed.data),
       });
-      toast.success('Đã cập nhật bài viết.');
+
+      if (actionKey === 'submit') {
+        await apiFetch<PostWithRelations>(`/admin/posts/${initialData.id}/submit-review`, {
+          method: 'POST',
+          body: JSON.stringify({}),
+        });
+        toast.success('Đã lưu thay đổi và gửi Quản lý duyệt.');
+      } else if (isAdmin && actionKey === 'schedule') {
+        await apiFetch<PostWithRelations>(`/admin/posts/${initialData.id}/review`, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'SCHEDULE', scheduledAt: scheduledIso }),
+        });
+        toast.success('Đã lưu thay đổi và đặt lịch xuất bản.');
+      } else if (isAdmin && actionKey === 'publish') {
+        await apiFetch<PostWithRelations>(`/admin/posts/${initialData.id}/review`, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'PUBLISH_NOW' }),
+        });
+        toast.success('Đã lưu thay đổi và xuất bản bài viết.');
+      } else {
+        toast.success(
+          !isAdmin && (initialData.status === 'PUBLISHED' || initialData.draft)
+            ? 'Đã lưu bản sửa nháp song song.'
+            : 'Đã cập nhật bài viết.'
+        );
+      }
+
       router.push('/posts');
     } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        setVersionConflict(true);
+      }
       const message = error instanceof ApiError ? error.message : 'Không thể cập nhật bài viết.';
       setErrorMessage(message);
       toast.error(message);
@@ -503,12 +542,30 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
         </div>
       </div>
 
+      {mode === 'edit' && !isAdmin && (initialData?.status === 'PUBLISHED' || initialData?.draft) ? (
+        <div
+          role="status"
+          className="rounded-xl border border-brand-secondary/25 bg-blue-50/70 px-4 py-3 text-xs leading-relaxed text-brand-secondary"
+        >
+          Bài viết đã xuất bản. Thay đổi của bạn được lưu thành bản sửa nháp riêng để Quản lý duyệt, không làm gián đoạn nội dung đang hiển thị trên website.
+        </div>
+      ) : null}
+
       {errorMessage ? (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
         >
-          {errorMessage}
+          <span>{errorMessage}</span>
+          {versionConflict ? (
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="inline-flex min-h-9 cursor-pointer items-center rounded-lg bg-red-700 px-3 text-xs font-semibold text-white hover:bg-red-800"
+            >
+              Tải lại bài viết
+            </button>
+          ) : null}
         </div>
       ) : null}
 

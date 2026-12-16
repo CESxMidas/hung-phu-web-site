@@ -328,6 +328,43 @@ export interface PostBrandInfo {
   deletedAt?: string | null;
 }
 
+export const PostDraftStatusSchema = z.enum(['DRAFT', 'PENDING_REVIEW', 'REJECTED']);
+export type PostDraftStatus = z.infer<typeof PostDraftStatusSchema>;
+
+export interface PostDraftInfo {
+  id: string;
+  postId: string;
+  titleVi: string;
+  titleEn: string;
+  excerptVi: string | null;
+  excerptEn: string | null;
+  contentVi: string;
+  contentEn: string;
+  thumbnailUrl: string | null;
+  brandId: string | null;
+  status: PostDraftStatus;
+  rejectionReason: string | null;
+  baseVersion: number;
+  version: number;
+  createdById: string | null;
+  updatedById: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PostRevisionInfo {
+  id: string;
+  postId: string;
+  version: number;
+  actorId: string | null;
+  actor: PostAuthorInfo | null;
+  action: string;
+  snapshot: Record<string, unknown>;
+  changedFields: string[];
+  note: string | null;
+  createdAt: string;
+}
+
 export interface PostWithRelations {
   id: string;
   slug: string;
@@ -343,11 +380,15 @@ export interface PostWithRelations {
   publishedAt: string | null;
   scheduledAt: string | null;
   authorId: string | null;
+  updatedById?: string | null;
   brandId: string | null;
+  version: number;
   createdAt: string;
   updatedAt: string;
   author: PostAuthorInfo | null;
   brand: PostBrandInfo | null;
+  draft?: PostDraftInfo | null;
+  isPubliclyVisible?: boolean;
 }
 
 const IsoDateTimeOptionalSchema = z
@@ -357,64 +398,128 @@ const IsoDateTimeOptionalSchema = z
   .nullable()
   .optional();
 
-export const CreatePostRequestSchema = z.object({
-  slug: SlugSchema,
-  titleVi: z.string().trim().min(2, 'Tiêu đề tiếng Việt tối thiểu 2 ký tự').max(200),
-  titleEn: z.string().trim().min(2, 'Tiêu đề tiếng Anh tối thiểu 2 ký tự').max(200),
-  excerptVi: z.string().trim().max(500).nullable().optional(),
-  excerptEn: z.string().trim().max(500).nullable().optional(),
-  contentVi: z.string().trim().min(10, 'Nội dung tiếng Việt tối thiểu 10 ký tự'),
-  contentEn: z.string().trim().min(10, 'Nội dung tiếng Anh tối thiểu 10 ký tự'),
-  thumbnailUrl: z.string().trim().url('URL ảnh đại diện không hợp lệ').nullable().optional(),
-  brandId: z.string().uuid('Hệ sinh thái không hợp lệ').nullable().optional(),
-  status: PostStatusSchema.default('DRAFT'),
-  scheduledAt: IsoDateTimeOptionalSchema,
-});
+export const CreatePostRequestSchema = z
+  .object({
+    slug: SlugSchema,
+    titleVi: z.string().trim().min(2, 'Tiêu đề tiếng Việt tối thiểu 2 ký tự').max(200),
+    titleEn: z.string().trim().min(2, 'Tiêu đề tiếng Anh tối thiểu 2 ký tự').max(200),
+    excerptVi: z.string().trim().max(500).nullable().optional(),
+    excerptEn: z.string().trim().max(500).nullable().optional(),
+    contentVi: z.string().trim().min(10, 'Nội dung tiếng Việt tối thiểu 10 ký tự'),
+    contentEn: z.string().trim().min(10, 'Nội dung tiếng Anh tối thiểu 10 ký tự'),
+    thumbnailUrl: z.string().trim().url('URL ảnh đại diện không hợp lệ').nullable().optional(),
+    brandId: z.string().uuid('Hệ sinh thái không hợp lệ').nullable().optional(),
+    status: z.enum(['DRAFT', 'PENDING_REVIEW', 'PUBLISHED']).default('DRAFT'),
+    scheduledAt: IsoDateTimeOptionalSchema,
+  })
+  .strict();
 
 export type CreatePostRequest = z.infer<typeof CreatePostRequestSchema>;
 
+// DTO cập nhật nội dung dùng Zod .strict() với compare-and-set version locking (cấm sửa authorId, status, publishedAt, updatedById, slug)
 export const UpdatePostRequestSchema = z
   .object({
-    slug: SlugSchema.optional(),
-    titleVi: z.string().trim().min(2).max(200).optional(),
-    titleEn: z.string().trim().min(2).max(200).optional(),
+    version: z.number().int().min(1, 'Thiếu version bài viết'),
+    draftVersion: z.number().int().min(1).optional(),
+    titleVi: z.string().trim().min(2, 'Tiêu đề tiếng Việt tối thiểu 2 ký tự').max(200).optional(),
+    titleEn: z.string().trim().min(2, 'Tiêu đề tiếng Anh tối thiểu 2 ký tự').max(200).optional(),
     excerptVi: z.string().trim().max(500).nullable().optional(),
     excerptEn: z.string().trim().max(500).nullable().optional(),
-    contentVi: z.string().trim().min(10).optional(),
-    contentEn: z.string().trim().min(10).optional(),
+    contentVi: z.string().trim().min(10, 'Nội dung tiếng Việt tối thiểu 10 ký tự').optional(),
+    contentEn: z.string().trim().min(10, 'Nội dung tiếng Anh tối thiểu 10 ký tự').optional(),
     thumbnailUrl: z.string().trim().url('URL ảnh đại diện không hợp lệ').nullable().optional(),
     brandId: z.string().uuid('Hệ sinh thái không hợp lệ').nullable().optional(),
-    status: PostStatusSchema.optional(),
-    scheduledAt: IsoDateTimeOptionalSchema,
   })
-  .refine((data) => Object.values(data).some((value) => value !== undefined), {
-    message: 'Cần cung cấp ít nhất một trường để cập nhật',
-  });
+  .strict()
+  .refine(
+    (data) =>
+      [
+        data.titleVi,
+        data.titleEn,
+        data.excerptVi,
+        data.excerptEn,
+        data.contentVi,
+        data.contentEn,
+        data.thumbnailUrl,
+        data.brandId,
+      ].some((value) => value !== undefined),
+    {
+      message: 'Cần cung cấp ít nhất một trường nội dung để cập nhật',
+    }
+  );
 
 export type UpdatePostRequest = z.infer<typeof UpdatePostRequestSchema>;
 
-export const ReviewPostActionSchema = z.enum(['PUBLISH_NOW', 'SCHEDULE', 'RETURN_TO_DRAFT']);
+export const SubmitPostReviewRequestSchema = z
+  .object({
+    target: z.enum(['POST', 'DRAFT']).optional(),
+  })
+  .strict()
+  .optional()
+  .default({});
+
+export type SubmitPostReviewRequest = z.infer<typeof SubmitPostReviewRequestSchema>;
+
+export const ReviewPostActionSchema = z.enum([
+  'PUBLISH_NOW',
+  'SCHEDULE',
+  'APPROVE_DRAFT',
+  'REJECT',
+  'RETURN_TO_DRAFT',
+]);
 export type ReviewPostAction = z.infer<typeof ReviewPostActionSchema>;
 
 export const ReviewPostRequestSchema = z
   .object({
     action: ReviewPostActionSchema,
+    target: z.enum(['POST', 'DRAFT']).optional(),
     scheduledAt: IsoDateTimeOptionalSchema,
+    rejectionReason: z.string().trim().max(500).nullable().optional(),
+    forceOverwriteStaleDraft: z.boolean().optional(),
   })
-  .refine(
-    (data) => {
-      if (data.action === 'SCHEDULE') {
-        return typeof data.scheduledAt === 'string' && data.scheduledAt.trim().length > 0;
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.action === 'SCHEDULE') {
+      if (typeof data.scheduledAt !== 'string' || data.scheduledAt.trim().length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Vui lòng chọn thời gian hẹn lịch xuất bản',
+          path: ['scheduledAt'],
+        });
       }
-      return true;
-    },
-    {
-      message: 'Vui lòng chọn thời gian hẹn lịch xuất bản',
-      path: ['scheduledAt'],
     }
-  );
+    if (data.action === 'REJECT') {
+      if (!data.rejectionReason || data.rejectionReason.trim().length < 3) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Vui lòng nhập lý do từ chối (tối thiểu 3 ký tự)',
+          path: ['rejectionReason'],
+        });
+      }
+    }
+  });
 
 export type ReviewPostRequest = z.infer<typeof ReviewPostRequestSchema>;
+
+export const UnpublishPostRequestSchema = z
+  .object({
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict()
+  .optional()
+  .default({});
+
+export type UnpublishPostRequest = z.infer<typeof UnpublishPostRequestSchema>;
+
+export const RestorePostRevisionRequestSchema = z
+  .object({
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict()
+  .optional()
+  .default({});
+
+export type RestorePostRevisionRequest = z.infer<typeof RestorePostRevisionRequestSchema>;
 
 export const ContactRequestSchema = z.object({
   fullName: z.string().trim().min(2).max(120),

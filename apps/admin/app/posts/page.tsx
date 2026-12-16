@@ -48,6 +48,13 @@ function StatusBadge({ post }: { post: PostWithRelations }) {
       </span>
     );
   }
+  if (post.status === 'REJECTED') {
+    return (
+      <span className="inline-flex items-center rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-800">
+        Bị từ chối
+      </span>
+    );
+  }
   if (isScheduledInFuture(post)) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-brand-secondary">
@@ -302,9 +309,8 @@ export default function AdminPostsPage() {
               </thead>
               <tbody className="divide-y divide-brand-primary/10">
                 {filteredPosts.map((post) => {
-                  const canDelete =
-                    isAdmin || (post.status === 'DRAFT' && post.authorId === user.id);
-                  const canEdit = isAdmin || post.status !== 'PUBLISHED';
+                  const canDelete = isAdmin || post.authorId === user.id;
+                  const canEdit = true;
 
                   return (
                     <tr key={post.id} className="transition-colors hover:bg-surface-soft/45">
@@ -342,7 +348,14 @@ export default function AdminPostsPage() {
                       </td>
 
                       <td className="px-4 py-3.5 align-middle">
-                        <StatusBadge post={post} />
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <StatusBadge post={post} />
+                          {post.draft ? (
+                            <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900 ring-1 ring-amber-200">
+                              Đang có thay đổi chờ duyệt
+                            </span>
+                          ) : null}
+                        </div>
                       </td>
 
                       <td className="px-4 py-3.5 align-middle text-xs text-text-main/80">
