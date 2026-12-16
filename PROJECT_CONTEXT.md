@@ -18,8 +18,8 @@ Phiên bản đang dùng: Next.js 16.5.1, React 19.3.1, Tailwind 4.3.3, Node 24,
 Repo GitHub: `hung-phu-web-site` (Private). Dùng một nhánh duy nhất **`main`** (dự án solo, đã gộp toàn bộ code vào `main` và xóa các nhánh cũ). Nhánh `main` có CI GitHub Actions chạy `prisma:generate`, `lint`, `typecheck`, `test`, `build`.
 Đã làm xong và chạy được:
 - Monorepo: `apps/web`, `apps/admin`, `apps/api`, `packages/config` (tsconfig, eslint, `theme.css` chứa token màu Tailwind v4), `packages/shared` (Zod, cấu hình giả cho thông tin chưa chốt), `packages/ui` (Button), `infra/`, `docs/`, `design/`.
-- `apps/api`: Swagger tại `/docs` (hỗ trợ cookie auth), `GET /health` (kiểm tra Postgres qua `PrismaService`, `SELECT 1`), CORS theo `CORS_ORIGINS`, `trust proxy`, `OriginCheckGuard` chống CSRF, `AuthModule` (JWT cookie `httpOnly` `hp_access_token`, `LoginRateLimitService` 5 lần/IP/15 phút, `AuthGuard` kiểm tra `isActive` từ DB, `RolesGuard`, `forgot-password` / `reset-password` qua Resend REST API + SHA-256 token 15 phút, `change-password`), `UsersModule` (`ADMIN`-only CRUD), `BrandsModule` (công khai `GET /brands`, `GET /brands/:slug`; quản trị `GET /admin/brands`, `PATCH /admin/brands/:id` cho `ADMIN`/`EDITOR`), Jest unit/controller tests (23 test pass).
-- `apps/admin`: cổng 3001, `Providers` (`MotionConfig reducedMotion="user"` + `sonner` `Toaster`), `react-hook-form` + `zodResolver`, `AuthCard`, `PasswordField`, `PasswordStrengthMeter`, trang `/login`, `/forgot-password`, `/reset-password`, `AdminShell`, `/dashboard`, `/account` (đổi mật khẩu).
+- `apps/api`: Swagger tại `/docs` (hỗ trợ cookie auth), `GET /health`, CORS theo `CORS_ORIGINS`, `trust proxy`, `OriginCheckGuard` chống CSRF, `AuthModule` (JWT cookie `httpOnly` `hp_access_token` kèm `tokenVersion` đá phiên cũ, `LoginRateLimitService` 5 lần/15 phút + dọn RAM, `AuthGuard`, `RolesGuard`, `PermissionsGuard` 5 quyền chi tiết, `forgot-password` / `reset-password` / `activate` qua Resend REST API, `change-password`, `complete-profile`), `UsersModule` (`ADMIN`-only CRUD: tìm kiếm, sắp xếp cũ→mới, tạo Cách A sinh `slug` tiếng Việt + `devInviteUrl` 48h, khóa/mở khóa, xóa cứng giữ bài viết `onDelete: SetNull`), `BrandsModule` (công khai + quản trị), `MediaModule` (`POST /media/upload-signature` ký SHA-1 Cloudinary `hungphu/avatars`), Jest tests (10 suites, 35 test pass).
+- `apps/admin`: cổng 3001, `Providers` (`MotionConfig reducedMotion="user"` + `sonner`), layout 50/50 `AuthSplitLayout` với logo & ảnh Khu đô thị Hưng Phú, `/login`, `/forgot-password`, `/reset-password`, `/activate`, `/onboarding` (bắt buộc cho `EDITOR` mới, upload avatar trực tiếp Cloudinary + fallback URL), `AdminShell` (menu theo quyền, chặn `/dashboard` nếu chưa hoàn thiện hồ sơ), `/dashboard`, `/users`, `/brands`, `/brands/[id]`, `/account`.
 - Prisma 7 (`prisma.config.ts`, `schema.prisma` với `users`, `brands`, `posts`, `contacts`, `seed.ts` dùng `bcryptjs`), `PrismaModule` (`@Global()`), và schema Zod tương ứng trong `packages/shared`.
 - `docker-compose.yml`: Postgres 16 (cổng mặc định **5433**), healthcheck, volume.
 - CI: `.github/workflows/ci.yml` (sinh Prisma client, lint, typecheck, test, build trên Pull Request).
@@ -28,7 +28,7 @@ Repo GitHub: `hung-phu-web-site` (Private). Dùng một nhánh duy nhất **`mai
   - Đồng nhất phiên bản ESLint giữa `apps/web` (`^10`) và `packages/ui` (`^9.25.0`).
   - Ghi chú ngắn trong `README.md`: chạy `pnpm build` (hoặc `pnpm dev` ở gốc) trước khi chạy `pnpm --filter @hungphu/web dev` riêng để `packages/ui/dist` và `packages/shared/dist` có sẵn.
 - **Lưu ý triển khai:** `apps/admin` và `apps/api` phải dùng cùng tên miền gốc để cookie `httpOnly` (`sameSite: 'lax'`) hoạt động; khi chạy sau Nginx/reverse proxy phải bật `trust proxy` trong NestJS/Express để rate limit lấy đúng IP thật của client.
-**Chưa làm:** gộp quản lý thương hiệu (`/brands`) từ `feature/admin-brands`, trang công khai thật (`apps/web`), form liên hệ, bài viết (`posts`), nội dung, SEO, đa ngôn ngữ, kiểm thử E2E Playwright, triển khai.
+**Chưa làm:** trang công khai thật (`apps/web`), form liên hệ, bài viết (`posts`), nội dung, SEO, đa ngôn ngữ, kiểm thử E2E Playwright, triển khai.
 
 ## 4. Môi trường của người dùng
 - Windows, PowerShell, VS Code. Mọi lệnh hướng dẫn nên là PowerShell (ví dụ `Copy-Item`, `Select-String`, `Test-Path`, không dùng `cp`, `grep`).
@@ -59,10 +59,9 @@ Repo GitHub: `hung-phu-web-site` (Private). Dùng một nhánh duy nhất **`mai
 Hotline, số Zalo, email công ty, tên miền, nhà cung cấp hosting và chi phí, dữ liệu Tiệc cưới, font chữ chính thức, file logo vector, liên kết website khách sạn. Repo đã nối với Vercel (link `hung-phu-web-site.vercel.app`): khi triển khai monorepo cần đặt Root Directory `apps/web` và lệnh build qua Turborepo.
 
 ## 8. Việc tiếp theo (làm lần lượt trên `main`)
-1. **Gộp `feature/admin-brands` & `feature/admin-auth-ux` vào `main`**, nối link `/brands` trong `AdminShell`.
-2. **Trang công khai (`apps/web`):** trang chủ, trang thương hiệu lấy dữ liệu từ api; đa ngôn ngữ; SEO; trang 404, 500.
-3. **Form liên hệ** end-to-end, kiểm thử E2E Playwright, CI.
-4. Chuẩn bị triển khai khi Tổng giám đốc chốt hosting và tên miền; viết `docs/deploy-guide.md`.
+1. **Trang công khai (`apps/web`):** trang chủ, trang thương hiệu lấy dữ liệu từ api; đa ngôn ngữ; SEO; trang 404, 500.
+2. **Form liên hệ** end-to-end, kiểm thử E2E Playwright, CI.
+3. Chuẩn bị triển khai khi Tổng giám đốc chốt hosting và tên miền; viết `docs/deploy-guide.md`.
 
 ## 9. Cách làm việc với người dùng
 - Người dùng làm một mình, đang vừa làm vừa học: giải thích ngắn gọn vì sao, đưa lệnh PowerShell chạy được ngay, nói rõ chạy ở đâu (thư mục gốc hay trong app) và kết quả mong đợi.
