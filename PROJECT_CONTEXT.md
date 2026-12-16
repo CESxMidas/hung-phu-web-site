@@ -24,11 +24,12 @@ Repo GitHub: `hung-phu-web-site` (Private). Dùng một nhánh duy nhất **`mai
 - `docker-compose.yml`: Postgres 16 (cổng mặc định **5433**), healthcheck, volume.
 - CI: `.github/workflows/ci.yml` (sinh Prisma client, lint, typecheck, test, build trên Pull Request).
 - Font Be Vietnam Pro nạp bằng `next/font`. Màu: Emerald #123D35, Navy #244C78, Champagne Gold #C5A46D, Ivory #F2EFE6, White, Charcoal #343B3A.
+- `apps/web`: cổng 3000, đa ngôn ngữ `/vi` & `/en` (chuyển ngôn ngữ giữ đúng trang `/vi/thuong-hieu/[slug]` ↔ `/en/brands/[slug]`), `SiteHeader` + `Footer` + `BrandCard` (`packages/ui`), Trang chủ (Hero Khu đô thị Hưng Phú, Hệ sinh thái 4 cột nối thật `GET /brands` với `cache: 'no-store'`, Tòa nhà Thương mại Hưng Phú), Trang chi tiết thương hiệu + `generateMetadata` (`hreflang` vi/en, Open Graph), trang 404/500 thân thiện, cấu hình `res.cloudinary.com` trong `next.config.ts`.
 - **Việc dọn dẹp nhỏ (chưa cần gấp):**
   - Đồng nhất phiên bản ESLint giữa `apps/web` (`^10`) và `packages/ui` (`^9.25.0`).
   - Ghi chú ngắn trong `README.md`: chạy `pnpm build` (hoặc `pnpm dev` ở gốc) trước khi chạy `pnpm --filter @hungphu/web dev` riêng để `packages/ui/dist` và `packages/shared/dist` có sẵn.
 - **Lưu ý triển khai:** `apps/admin` và `apps/api` phải dùng cùng tên miền gốc để cookie `httpOnly` (`sameSite: 'lax'`) hoạt động; khi chạy sau Nginx/reverse proxy phải bật `trust proxy` trong NestJS/Express để rate limit lấy đúng IP thật của client.
-**Chưa làm:** trang công khai thật (`apps/web`), form liên hệ, bài viết (`posts`), nội dung, SEO, đa ngôn ngữ, kiểm thử E2E Playwright, triển khai.
+**Chưa làm:** form liên hệ end-to-end (frontend + backend + SMTP + reCAPTCHA/Turnstile), quản lý bài viết (`posts`) & trang tin tức, `sitemap.xml`/`robots.txt`/schema.org đầy đủ, kiểm thử E2E Playwright, triển khai chính thức.
 
 ## 4. Môi trường của người dùng
 - Windows, PowerShell, VS Code. Mọi lệnh hướng dẫn nên là PowerShell (ví dụ `Copy-Item`, `Select-String`, `Test-Path`, không dùng `cp`, `grep`).
@@ -59,9 +60,10 @@ Repo GitHub: `hung-phu-web-site` (Private). Dùng một nhánh duy nhất **`mai
 Hotline, số Zalo, email công ty, tên miền, nhà cung cấp hosting và chi phí, dữ liệu Tiệc cưới, font chữ chính thức, file logo vector, liên kết website khách sạn. Repo đã nối với Vercel (link `hung-phu-web-site.vercel.app`): khi triển khai monorepo cần đặt Root Directory `apps/web` và lệnh build qua Turborepo.
 
 ## 8. Việc tiếp theo (làm lần lượt trên `main`)
-1. **Trang công khai (`apps/web`):** trang chủ, trang thương hiệu lấy dữ liệu từ api; đa ngôn ngữ; SEO; trang 404, 500.
-2. **Form liên hệ** end-to-end, kiểm thử E2E Playwright, CI.
-3. Chuẩn bị triển khai khi Tổng giám đốc chốt hosting và tên miền; viết `docs/deploy-guide.md`.
+1. **Form liên hệ** end-to-end (`POST /contacts` lưu DB + SMTP + chống spam + trang Liên hệ `/vi/lien-he`, `/en/contact`).
+2. **Bài viết (`posts`):** API + quản lý bài viết trong `apps/admin` + trang tin tức trên `apps/web`.
+3. **SEO nâng cao & kiểm thử E2E:** `sitemap.xml`, `robots.txt`, schema.org, Playwright E2E, CI.
+4. Chuẩn bị triển khai khi Tổng giám đốc chốt hosting và tên miền; viết `docs/deploy-guide.md`.
 
 ## 9. Cách làm việc với người dùng
 - Người dùng làm một mình, đang vừa làm vừa học: giải thích ngắn gọn vì sao, đưa lệnh PowerShell chạy được ngay, nói rõ chạy ở đâu (thư mục gốc hay trong app) và kết quả mong đợi.
