@@ -7,7 +7,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { AuthUser } from '@hungphu/shared';
 import { Button } from '@hungphu/ui';
-import { LayoutDashboard, LogOut, UserCog, Users } from 'lucide-react';
+import { Building2, LayoutDashboard, LogOut, UserCog, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api-client';
 
@@ -39,6 +39,12 @@ export function AdminShell({ user, children }: AdminShellProps) {
 
   const navItems = [
     { href: '/dashboard', label: 'Tổng quan', icon: LayoutDashboard, visible: true },
+    {
+      href: '/brands',
+      label: 'Thương hiệu',
+      icon: Building2,
+      visible: user.role === 'ADMIN' || user.permissions.includes('MANAGE_BRANDS'),
+    },
     { href: '/users', label: 'Quản lý nhân viên', icon: Users, visible: user.role === 'ADMIN' },
     { href: '/account', label: 'Tài khoản & Đổi mật khẩu', icon: UserCog, visible: true },
   ].filter((item) => item.visible);
