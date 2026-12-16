@@ -1,8 +1,13 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service';
 import { BrandsService } from './brands.service';
 
 describe('BrandsService', () => {
+  const txBrand = {
+    updateMany: jest.fn(),
+    create: jest.fn(),
+  };
+
   const mockPrisma = {
     brand: {
       findMany: jest.fn(),
@@ -10,10 +15,15 @@ describe('BrandsService', () => {
       findUnique: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
       delete: jest.fn(),
-      aggregate: jest.fn(),
     },
-    $transaction: jest.fn((ops: unknown[]) => Promise.all(ops)),
+    $transaction: jest.fn((arg: unknown) => {
+      if (typeof arg === 'function') {
+        return (arg as (tx: { brand: typeof txBrand }) => Promise<unknown>)({ brand: txBrand });
+      }
+      return Promise.all(arg as unknown[]);
+    }),
   } as unknown as PrismaService;
 
   let service: BrandsService;
@@ -23,66 +33,62 @@ describe('BrandsService', () => {
     service = new BrandsService(mockPrisma);
   });
 
-  it('findPublicAll filters by isActive: true and sorts by sortOrder asc', async () => {
+  it('findPublicAll filters by isActive: true and scheduledAt <= now, ordered by sortOrder asc, createdAt desc', async () => {
     (mockPrisma.brand.findMany as jest.Mock).mockResolvedValue([]);
 
     await service.findPublicAll();
 
     expect(mockPrisma.brand.findMany).toHaveBeenCalledWith({
-      where: { isActive: true },
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      where: {
+        isActive: true,
+        OR: [{ scheduledAt: null }, { scheduledAt: { lte: expect.any(Date) } }],
+      },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
     });
   });
 
-  it('findPublicBySlug throws NotFoundException when brand is missing or inactive', async () => {
+  it('findPublicBySlug filters out inactive or future-scheduled brands and throws NotFoundException', async () => {
     (mockPrisma.brand.findFirst as jest.Mock).mockResolvedValue(null);
 
-    await expect(service.findPublicBySlug('unknown-brand')).rejects.toThrow(NotFoundException);
+    await expect(service.findPublicBySlug('future-eco')).rejects.toThrow(NotFoundException);
     expect(mockPrisma.brand.findFirst).toHaveBeenCalledWith({
-      where: { slug: 'unknown-brand', isActive: true },
+      where: {
+        slug: 'future-eco',
+        isActive: true,
+        OR: [{ scheduledAt: null }, { scheduledAt: { lte: expect.any(Date) } }],
+      },
     });
   });
 
-  it('create throws ConflictException when slug already exists', async () => {
-    (mockPrisma.brand.findUnique as jest.Mock).mockResolvedValue({ id: 'existing-id' });
-
-    await expect(
-      service.create({
-        slug: 'lomora-coffee',
-        nameVi: 'Cà phê Lomora',
-        nameEn: 'Lomora Coffee',
-        descriptionVi: 'Mô tả',
-        descriptionEn: 'Desc',
-        isActive: true,
-        sortOrder: 0,
-      })
-    ).rejects.toThrow(ConflictException);
-    expect(mockPrisma.brand.create).not.toHaveBeenCalled();
-  });
-
-  it('create saves new brand with provided sortOrder', async () => {
-    (mockPrisma.brand.findUnique as jest.Mock).mockResolvedValue(null);
-    (mockPrisma.brand.create as jest.Mock).mockResolvedValue({ id: 'new-id', sortOrder: 5 });
+  it('create shifts existing brands +1, inserts new brand at sortOrder 1, and auto-deduplicates slug', async () => {
+    (mockPrisma.brand.findUnique as jest.Mock)
+      .mockResolvedValueOnce({ id: 'existing-id' })
+      .mockResolvedValueOnce(null);
+    txBrand.updateMany.mockResolvedValue({ count: 4 });
+    txBrand.create.mockResolvedValue({ id: 'new-id', slug: 'lomora-coffee-2', sortOrder: 1 });
 
     const created = await service.create({
-      slug: 'du-lich-hung-phu',
-      nameVi: 'Du lịch Hưng Phú',
-      nameEn: 'Hung Phu Travel',
+      slug: 'lomora-coffee',
+      nameVi: 'Cà phê Lomora',
+      nameEn: 'Lomora Coffee',
       descriptionVi: 'Mô tả',
       descriptionEn: 'Desc',
       isActive: true,
-      sortOrder: 5,
+      scheduledAt: null,
     });
 
-    expect(created).toEqual({ id: 'new-id', sortOrder: 5 });
-    expect(mockPrisma.brand.create).toHaveBeenCalledWith(
+    expect(txBrand.updateMany).toHaveBeenCalledWith({
+      data: { sortOrder: { increment: 1 } },
+    });
+    expect(txBrand.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          slug: 'du-lich-hung-phu',
-          sortOrder: 5,
+          slug: 'lomora-coffee-2',
+          sortOrder: 1,
         }),
       })
     );
+    expect(created).toEqual({ id: 'new-id', slug: 'lomora-coffee-2', sortOrder: 1 });
   });
 
   it('updateById throws NotFoundException when brand does not exist', async () => {
@@ -94,16 +100,20 @@ describe('BrandsService', () => {
     expect(mockPrisma.brand.update).not.toHaveBeenCalled();
   });
 
-  it('updateById updates brand when found', async () => {
+  it('updateById clears scheduledAt when isActive is turned off', async () => {
     const id = '00000000-0000-4000-8000-000000000001';
-    const updated = { id, slug: 'lomora-coffee', nameVi: 'Cà phê Lomora Mới' };
-    (mockPrisma.brand.findUnique as jest.Mock).mockResolvedValue({ id });
+    const updated = { id, slug: 'lomora-coffee', isActive: false, scheduledAt: null };
+    (mockPrisma.brand.findUnique as jest.Mock).mockResolvedValue({
+      id,
+      slug: 'lomora-coffee',
+      isActive: true,
+    });
     (mockPrisma.brand.update as jest.Mock).mockResolvedValue(updated);
 
-    await expect(service.updateById(id, { nameVi: 'Cà phê Lomora Mới' })).resolves.toEqual(updated);
+    await expect(service.updateById(id, { isActive: false })).resolves.toEqual(updated);
     expect(mockPrisma.brand.update).toHaveBeenCalledWith({
       where: { id },
-      data: { nameVi: 'Cà phê Lomora Mới' },
+      data: { isActive: false, scheduledAt: null },
     });
   });
 

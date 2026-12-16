@@ -205,6 +205,7 @@ export const BrandSchema = z.object({
   externalUrl: z.string().url().nullable().optional(),
   logoUrl: z.string().url().nullable().optional(),
   isActive: z.boolean().default(true),
+  scheduledAt: z.coerce.date().nullable().optional(),
   sortOrder: z.number().int().default(0),
 });
 
@@ -219,7 +220,8 @@ export const CreateBrandRequestSchema = z.object({
   externalUrl: z.string().url('Liên kết ngoài không hợp lệ').nullable().optional(),
   logoUrl: z.string().url('URL ảnh không hợp lệ').nullable().optional(),
   isActive: z.boolean().default(true),
-  sortOrder: z.number().int().min(0).default(0),
+  scheduledAt: z.coerce.date().nullable().optional(),
+  sortOrder: z.number().int().min(0).optional(),
 });
 
 export type CreateBrandRequest = z.infer<typeof CreateBrandRequestSchema>;
@@ -234,6 +236,7 @@ export const UpdateBrandRequestSchema = z
     externalUrl: z.string().url().nullable().optional(),
     logoUrl: z.string().url().nullable().optional(),
     isActive: z.boolean().optional(),
+    scheduledAt: z.coerce.date().nullable().optional(),
     sortOrder: z.number().int().min(0).optional(),
   })
   .refine((data) => Object.values(data).some((value) => value !== undefined), {

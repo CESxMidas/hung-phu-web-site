@@ -20,31 +20,17 @@ import { AdminShell } from '@/components/AdminShell';
 import { PageShellSkeleton, TableSkeleton } from '@/components/ui/Skeletons';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { usePageTitle } from '@/lib/use-page-title';
+import {
+  formatVnDateTime,
+  fromVnDatetimeLocalToIso,
+  isFutureDate,
+  toVnDatetimeLocal,
+} from '@/lib/vn-datetime';
 
 type StatusFilter = 'ALL' | PostStatus;
 
 function isScheduledInFuture(post: PostWithRelations): boolean {
-  if (post.status !== 'PUBLISHED' || !post.scheduledAt) {
-    return false;
-  }
-  return new Date(post.scheduledAt).getTime() > Date.now();
-}
-
-function formatDateVi(iso: string | null): string {
-  if (!iso) {
-    return '—';
-  }
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return '—';
-  }
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
+  return post.status === 'PUBLISHED' && isFutureDate(post.scheduledAt);
 }
 
 function StatusBadge({ post }: { post: PostWithRelations }) {
@@ -164,16 +150,16 @@ export default function AdminPostsPage() {
 
     let scheduledAt: string | null = null;
     if (action === 'SCHEDULE') {
-      if (!reviewScheduleLocal.trim()) {
-        toast.error('Vui lòng chọn ngày giờ đặt lịch xuất bản.');
+      const converted = fromVnDatetimeLocalToIso(reviewScheduleLocal);
+      if (!converted) {
+        toast.error('Vui lòng chọn ngày giờ đặt lịch theo giờ Việt Nam (UTC+7).');
         return;
       }
-      const parsed = new Date(reviewScheduleLocal);
-      if (Number.isNaN(parsed.getTime()) || parsed.getTime() <= Date.now()) {
+      if (new Date(converted).getTime() <= Date.now()) {
         toast.error('Thời gian đặt lịch phải ở trong tương lai.');
         return;
       }
-      scheduledAt = parsed.toISOString();
+      scheduledAt = converted;
     }
 
     setReviewing(true);
@@ -356,7 +342,7 @@ export default function AdminPostsPage() {
                       </td>
 
                       <td className="px-4 py-3.5 align-middle text-xs text-text-main/80">
-                        {formatDateVi(post.scheduledAt ?? post.publishedAt ?? post.updatedAt)}
+                        {formatVnDateTime(post.scheduledAt ?? post.publishedAt ?? post.updatedAt)}
                       </td>
 
                       <td className="px-4 py-3.5 text-right align-middle">
@@ -366,7 +352,7 @@ export default function AdminPostsPage() {
                               type="button"
                               onClick={() => {
                                 setReviewTarget(post);
-                                setReviewScheduleLocal('');
+                                setReviewScheduleLocal(toVnDatetimeLocal(post.scheduledAt));
                               }}
                               className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand-secondary/10 px-3 text-xs font-semibold text-brand-secondary hover:bg-brand-secondary/20"
                             >
@@ -422,7 +408,7 @@ export default function AdminPostsPage() {
                 htmlFor="review-schedule-input"
                 className="mb-1.5 block text-xs font-semibold text-brand-primary"
               >
-                Chọn thời điểm nếu muốn đặt lịch xuất bản
+                Chọn thời điểm đặt lịch xuất bản (Giờ Việt Nam — UTC+7)
               </label>
               <input
                 id="review-schedule-input"

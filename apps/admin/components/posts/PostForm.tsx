@@ -3,13 +3,13 @@
 import {
   CalendarClock,
   CheckCircle2,
+  Globe,
   ImagePlus,
   Link2,
   Loader2,
   Lock,
   Save,
   Send,
-  Unlock,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -25,6 +25,7 @@ import {
   slugifyVietnamese,
 } from '@hungphu/shared';
 import { ApiError, apiFetch } from '@/lib/api-client';
+import { fromVnDatetimeLocalToIso, toVnDatetimeLocal } from '@/lib/vn-datetime';
 
 interface UploadSignatureResponse {
   signature: string;
@@ -40,18 +41,6 @@ interface PostFormProps {
   initialData?: PostWithRelations;
 }
 
-function toDatetimeLocalValue(iso: string | null | undefined): string {
-  if (!iso) {
-    return '';
-  }
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
 export function PostForm({ mode, actor, initialData }: PostFormProps) {
   const router = useRouter();
   const isAdmin = actor.role === 'ADMIN';
@@ -60,7 +49,6 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
   const [titleVi, setTitleVi] = useState(initialData?.titleVi ?? '');
   const [titleEn, setTitleEn] = useState(initialData?.titleEn ?? '');
   const [slug, setSlug] = useState(initialData?.slug ?? '');
-  const [slugLocked, setSlugLocked] = useState(mode === 'edit');
   const [excerptVi, setExcerptVi] = useState(initialData?.excerptVi ?? '');
   const [excerptEn, setExcerptEn] = useState(initialData?.excerptEn ?? '');
   const [contentVi, setContentVi] = useState(initialData?.contentVi ?? '');
@@ -68,7 +56,7 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
   const [thumbnailUrl, setThumbnailUrl] = useState(initialData?.thumbnailUrl ?? '');
   const [brandId, setBrandId] = useState(initialData?.brandId ?? '');
   const [scheduledLocal, setScheduledLocal] = useState(
-    toDatetimeLocalValue(initialData?.scheduledAt)
+    toVnDatetimeLocal(initialData?.scheduledAt)
   );
   const [showManualUrl, setShowManualUrl] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -95,9 +83,7 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
 
   function handleTitleViChange(value: string): void {
     setTitleVi(value);
-    if (!slugLocked) {
-      setSlug(slugifyVietnamese(value));
-    }
+    setSlug(slugifyVietnamese(value));
   }
 
   async function handleCoverUpload(event: ChangeEvent<HTMLInputElement>): Promise<void> {
@@ -165,20 +151,20 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
 
     let scheduledIso: string | null = null;
     if (useSchedule) {
-      if (!scheduledLocal.trim()) {
-        setErrorMessage('Vui lòng chọn ngày giờ đặt lịch xuất bản.');
+      const converted = fromVnDatetimeLocalToIso(scheduledLocal);
+      if (!converted) {
+        setErrorMessage('Vui lòng chọn ngày giờ đặt lịch theo giờ Việt Nam (UTC+7).');
         return;
       }
-      const parsedDate = new Date(scheduledLocal);
-      if (Number.isNaN(parsedDate.getTime()) || parsedDate.getTime() <= Date.now()) {
+      if (new Date(converted).getTime() <= Date.now()) {
         setErrorMessage('Thời gian đặt lịch phải ở trong tương lai.');
         return;
       }
-      scheduledIso = parsedDate.toISOString();
+      scheduledIso = converted;
     }
 
     const payload = {
-      slug: slug.trim(),
+      slug: slugifyVietnamese(titleVi.trim()) || slug.trim(),
       titleVi: titleVi.trim(),
       titleEn: titleEn.trim(),
       excerptVi: excerptVi.trim() || null,
@@ -347,14 +333,14 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
                 className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-brand-primary"
               >
                 <CalendarClock className="h-4 w-4" aria-hidden="true" />
-                <span>Đặt lịch xuất bản (chỉ Quản lý)</span>
+                <span>Hẹn giờ tự động đăng bài (Giờ Việt Nam — UTC+7)</span>
               </label>
               <input
                 id="post-scheduled-at"
                 type="datetime-local"
                 value={scheduledLocal}
                 onChange={(event) => setScheduledLocal(event.target.value)}
-                className="min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
+                className="min-h-11 w-full cursor-pointer rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
               />
               <p className="mt-1.5 text-xs text-text-main/70">
                 Chọn thời điểm tương lai rồi bấm nút &ldquo;Lên lịch xuất bản&rdquo; bên dưới. Bài sẽ tự động hiển thị đúng giờ trên trang Tin tức.
@@ -404,50 +390,41 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
             </div>
           </div>
 
-          <div>
-            <div className="mb-1 flex items-center justify-between gap-2">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
               <label htmlFor="post-slug" className="text-sm font-medium text-text-main">
-                Đường dẫn (Slug) <span className="text-red-600">*</span>
+                Đường dẫn (Slug tự sinh)
               </label>
-              <button
-                type="button"
-                onClick={() => {
-                  const nextLocked = !slugLocked;
-                  setSlugLocked(nextLocked);
-                  if (!nextLocked && titleVi.trim()) {
-                    setSlug(slugifyVietnamese(titleVi));
-                  }
-                }}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-brand-secondary hover:bg-surface-soft"
-              >
-                {slugLocked ? (
-                  <>
-                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Đang khóa slug</span>
-                  </>
-                ) : (
-                  <>
-                    <Unlock className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Tự sinh theo tiêu đề VI</span>
-                  </>
-                )}
-              </button>
+              <span className="inline-flex items-center gap-1 rounded-full bg-surface-soft px-2.5 py-0.5 text-xs font-medium text-text-main/70">
+                <Lock className="h-3 w-3" aria-hidden="true" />
+                <span>Tự động theo tiêu đề tiếng Việt</span>
+              </span>
             </div>
 
-            <div className="flex items-center rounded-xl border border-brand-primary/20 bg-surface-soft/50 px-3.5 focus-within:border-brand-primary focus-within:bg-surface">
-              <span className="select-none font-mono text-xs text-text-main/55">/tin-tuc/</span>
-              <input
-                id="post-slug"
-                type="text"
-                required
-                value={slug}
-                onChange={(event) => {
-                  setSlugLocked(true);
-                  setSlug(event.target.value);
-                }}
-                placeholder="khai-truong-khong-gian-moi-lomora"
-                className="min-h-11 w-full bg-transparent pl-1 font-mono text-sm text-text-main focus:outline-none"
-              />
+            <input
+              id="post-slug"
+              type="text"
+              readOnly
+              value={slug}
+              placeholder="tu-dong-sinh-tu-tieu-de-tieng-viet"
+              className="min-h-11 w-full cursor-not-allowed rounded-xl border border-brand-primary/15 bg-surface-soft/80 px-3.5 font-mono text-sm text-text-main/80 focus:outline-none"
+            />
+
+            <div className="rounded-xl border border-brand-primary/12 bg-surface-soft/60 px-3.5 py-2.5 text-xs">
+              <p className="mb-1.5 flex items-center gap-1.5 font-semibold text-brand-primary">
+                <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Đường dẫn công khai tự sinh (Việt – Anh):</span>
+              </p>
+              <div className="space-y-1 font-mono text-[12px] text-text-main/80">
+                <p className="truncate">
+                  <span className="font-sans font-semibold text-brand-primary">VI:</span>{' '}
+                  /vi/tin-tuc/{slug || 'tieu-de-bai-viet'}
+                </p>
+                <p className="truncate">
+                  <span className="font-sans font-semibold text-brand-secondary">EN:</span>{' '}
+                  /en/news/{slug || 'tieu-de-bai-viet'}
+                </p>
+              </div>
             </div>
           </div>
 

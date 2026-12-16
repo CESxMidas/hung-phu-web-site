@@ -111,7 +111,7 @@ export class PostsService {
           : {}),
       },
       include: POST_INCLUDE,
-      orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+      orderBy: [{ createdAt: 'desc' }, { updatedAt: 'desc' }],
     });
   }
 

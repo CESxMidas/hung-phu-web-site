@@ -7,6 +7,26 @@ body {
   color: var(--color-text-main);
 }
 
+button,
+[role='button'],
+[role='switch'],
+a[href],
+select,
+summary,
+label[for],
+input[type='checkbox'],
+input[type='radio'] {
+  cursor: pointer;
+}
+
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled,
+[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
 ::selection {
   background-color: color-mix(in srgb, var(--color-brand-primary) 18%, transparent);
   color: var(--color-brand-primary);

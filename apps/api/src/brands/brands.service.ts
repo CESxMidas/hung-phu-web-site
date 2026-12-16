@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import type {
   CreateBrandRequest,
   ReorderBrandsRequest,
@@ -11,16 +11,26 @@ import { PrismaService } from '../prisma/prisma.service';
 export class BrandsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  // Chỉ hiển thị các hệ sinh thái đang bật và đã đến (hoặc không có) thời điểm hẹn giờ
   async findPublicAll(): Promise<PrismaBrand[]> {
+    const now = new Date();
     return this.prisma.brand.findMany({
-      where: { isActive: true },
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      where: {
+        isActive: true,
+        OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
+      },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
     });
   }
 
   async findPublicBySlug(slug: string): Promise<PrismaBrand> {
+    const now = new Date();
     const brand = await this.prisma.brand.findFirst({
-      where: { slug, isActive: true },
+      where: {
+        slug,
+        isActive: true,
+        OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
+      },
     });
 
     if (!brand) {
@@ -32,58 +42,88 @@ export class BrandsService {
 
   async findAllAdmin(): Promise<PrismaBrand[]> {
     return this.prisma.brand.findMany({
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
     });
   }
 
-  async create(input: CreateBrandRequest): Promise<PrismaBrand> {
-    const existing = await this.prisma.brand.findUnique({
-      where: { slug: input.slug },
-      select: { id: true },
-    });
+  private async ensureUniqueSlug(baseSlug: string, excludeId?: string): Promise<string> {
+    let candidate = baseSlug;
+    let suffix = 2;
 
-    if (existing) {
-      throw new ConflictException('Slug hệ sinh thái đã tồn tại');
+    while (true) {
+      const existing = await this.prisma.brand.findUnique({
+        where: { slug: candidate },
+        select: { id: true },
+      });
+
+      if (!existing || (excludeId && existing.id === excludeId)) {
+        return candidate;
+      }
+
+      candidate = `${baseSlug}-${suffix}`;
+      suffix += 1;
     }
+  }
 
-    return this.prisma.brand.create({
-      data: {
-        slug: input.slug,
-        nameVi: input.nameVi,
-        nameEn: input.nameEn,
-        descriptionVi: input.descriptionVi,
-        descriptionEn: input.descriptionEn,
-        externalUrl: input.externalUrl ?? null,
-        logoUrl: input.logoUrl ?? null,
-        isActive: input.isActive,
-        sortOrder: input.sortOrder,
-      },
+  // Thêm mới mặc định đẩy lên đầu danh sách (sortOrder = 1) và dịch các bản ghi cũ +1
+  async create(input: CreateBrandRequest): Promise<PrismaBrand> {
+    const uniqueSlug = await this.ensureUniqueSlug(input.slug);
+    const scheduledAt = input.isActive ? (input.scheduledAt ?? null) : null;
+
+    return this.prisma.$transaction(async (tx) => {
+      await tx.brand.updateMany({
+        data: {
+          sortOrder: { increment: 1 },
+        },
+      });
+
+      return tx.brand.create({
+        data: {
+          slug: uniqueSlug,
+          nameVi: input.nameVi,
+          nameEn: input.nameEn,
+          descriptionVi: input.descriptionVi,
+          descriptionEn: input.descriptionEn,
+          externalUrl: input.externalUrl ?? null,
+          logoUrl: input.logoUrl ?? null,
+          isActive: input.isActive,
+          scheduledAt,
+          sortOrder: 1,
+        },
+      });
     });
   }
 
   async updateById(id: string, input: UpdateBrandRequest): Promise<PrismaBrand> {
     const existing = await this.prisma.brand.findUnique({
       where: { id },
-      select: { id: true, slug: true },
+      select: { id: true, slug: true, isActive: true },
     });
 
     if (!existing) {
       throw new NotFoundException('Brand not found');
     }
 
-    if (input.slug && input.slug !== existing.slug) {
-      const slugConflict = await this.prisma.brand.findUnique({
-        where: { slug: input.slug },
-        select: { id: true },
-      });
-      if (slugConflict) {
-        throw new ConflictException('Slug hệ sinh thái đã tồn tại');
-      }
-    }
+    const nextSlug =
+      input.slug && input.slug !== existing.slug
+        ? await this.ensureUniqueSlug(input.slug, id)
+        : input.slug;
+
+    const nextIsActive = input.isActive ?? existing.isActive;
+    const nextScheduledAt =
+      nextIsActive === false
+        ? null
+        : input.scheduledAt !== undefined
+          ? input.scheduledAt
+          : undefined;
 
     return this.prisma.brand.update({
       where: { id },
-      data: input,
+      data: {
+        ...input,
+        ...(nextSlug !== undefined ? { slug: nextSlug } : {}),
+        ...(nextScheduledAt !== undefined ? { scheduledAt: nextScheduledAt } : {}),
+      },
     });
   }
 
