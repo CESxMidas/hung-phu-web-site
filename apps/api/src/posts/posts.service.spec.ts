@@ -701,4 +701,76 @@ describe('PostsService', () => {
       }),
     });
   });
+
+  it('computes server-side isPubliclyVisible accurately on admin queries', async () => {
+    const publicBrand = {
+      id: 'brand-public',
+      slug: 'lomora',
+      nameVi: 'Lomora',
+      nameEn: 'Lomora',
+      isActive: true,
+      scheduledAt: null,
+      deletedAt: null,
+    };
+    const hiddenBrand = {
+      ...publicBrand,
+      id: 'brand-hidden',
+      isActive: false,
+    };
+
+    const past = new Date(Date.now() - 60_000);
+    const future = new Date(Date.now() + 3_600_000);
+
+    (mockPrisma.post.findMany as jest.Mock).mockResolvedValueOnce([
+      makePostRecord({
+        id: 'p-live',
+        status: 'PUBLISHED',
+        publishedAt: past,
+        scheduledAt: null,
+        brandId: publicBrand.id,
+        brand: publicBrand,
+      }),
+      makePostRecord({
+        id: 'p-future',
+        status: 'PUBLISHED',
+        publishedAt: past,
+        scheduledAt: future,
+        brandId: publicBrand.id,
+        brand: publicBrand,
+      }),
+      makePostRecord({
+        id: 'p-hidden-brand',
+        status: 'PUBLISHED',
+        publishedAt: past,
+        scheduledAt: null,
+        brandId: hiddenBrand.id,
+        brand: hiddenBrand,
+      }),
+      makePostRecord({
+        id: 'p-draft',
+        status: 'DRAFT',
+        publishedAt: null,
+        scheduledAt: null,
+        brand: null,
+      }),
+    ]);
+
+    const list = await service.findAllAdmin();
+    expect(list.find((item) => item.id === 'p-live')?.isPubliclyVisible).toBe(true);
+    expect(list.find((item) => item.id === 'p-future')?.isPubliclyVisible).toBe(false);
+    expect(list.find((item) => item.id === 'p-hidden-brand')?.isPubliclyVisible).toBe(false);
+    expect(list.find((item) => item.id === 'p-draft')?.isPubliclyVisible).toBe(false);
+
+    (mockPrisma.post.findFirst as jest.Mock).mockResolvedValueOnce(
+      makePostRecord({
+        id: 'p-live-detail',
+        status: 'PUBLISHED',
+        publishedAt: past,
+        scheduledAt: null,
+        brand: null,
+      })
+    );
+    const detail = await service.findByIdAdmin('p-live-detail');
+    expect(detail.isPubliclyVisible).toBe(true);
+  });
 });

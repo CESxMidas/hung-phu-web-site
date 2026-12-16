@@ -391,6 +391,49 @@ export interface PostWithRelations {
   isPubliclyVisible?: boolean;
 }
 
+export interface DashboardPendingItem {
+  kind: 'POST' | 'DRAFT';
+  postId: string;
+  slug: string;
+  titleVi: string;
+  titleEn: string;
+  authorName: string | null;
+  brandNameVi: string | null;
+  updatedAt: string;
+}
+
+export interface DashboardSummaryResponse {
+  scope: 'ADMIN' | 'EDITOR';
+  ecosystems: {
+    total: number;
+    publicCount: number;
+    scheduledCount: number;
+    hiddenCount: number;
+  } | null;
+  pendingReview: {
+    total: number;
+    pendingPosts: number;
+    pendingDrafts: number;
+  } | null;
+  posts: {
+    publishedCount: number;
+    scheduledCount: number;
+  } | null;
+  staff: {
+    total: number;
+    activeCount: number;
+    pendingActivationCount: number;
+  } | null;
+  myPosts: {
+    total: number;
+    draftCount: number;
+    pendingCount: number;
+    rejectedCount: number;
+    publishedCount: number;
+  } | null;
+  pendingItems: DashboardPendingItem[];
+}
+
 const IsoDateTimeOptionalSchema = z
   .string()
   .trim()

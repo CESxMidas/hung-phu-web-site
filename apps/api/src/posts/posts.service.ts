@@ -1427,7 +1427,7 @@ export class PostsService {
     if (post.scheduledAt && post.scheduledAt.getTime() > now.getTime()) {
       return false;
     }
-    if (post.brandId !== null && !isBrandRecordPublic(post.brand, now)) {
+    if ((post.brandId !== null || post.brand !== null) && !isBrandRecordPublic(post.brand, now)) {
       return false;
     }
     return true;
