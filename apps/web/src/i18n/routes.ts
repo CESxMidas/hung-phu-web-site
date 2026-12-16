@@ -10,6 +10,10 @@ export function getHomePath(locale: Locale): string {
   return `/${locale}`;
 }
 
+export function getEcosystemListPath(locale: Locale): string {
+  return locale === 'vi' ? '/vi/he-sinh-thai' : '/en/ecosystems';
+}
+
 export function getEcosystemDetailPath(locale: Locale, slug: string): string {
   return locale === 'vi' ? `/vi/he-sinh-thai/${slug}` : `/en/ecosystems/${slug}`;
 }
@@ -41,6 +45,15 @@ export function getNewsDetailPath(locale: Locale, slug: string): string {
 // Chuyển đổi URL giữa /vi và /en nhưng vẫn giữ nguyên đúng trang đang xem
 export function switchLocalePath(pathname: string, targetLocale: Locale): string {
   const clean = pathname.replace(/\/+$/, '') || '/vi';
+
+  if (
+    clean === '/vi/he-sinh-thai' ||
+    clean === '/en/ecosystems' ||
+    clean === '/vi/thuong-hieu' ||
+    clean === '/en/brands'
+  ) {
+    return getEcosystemListPath(targetLocale);
+  }
 
   const viEcoMatch = /^\/vi\/(?:he-sinh-thai|thuong-hieu)\/([^/]+)$/.exec(clean);
   if (viEcoMatch?.[1]) {

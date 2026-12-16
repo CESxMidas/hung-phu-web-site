@@ -1,7 +1,7 @@
 import { type Locale, type NavItem, SITE_PLACEHOLDER_CONFIG } from '@hungphu/shared';
 import {
   getContactAnchorPath,
-  getEcosystemAnchorPath,
+  getEcosystemListPath,
   getHomePath,
   getNewsListPath,
   getPrivacyPath,
@@ -33,8 +33,13 @@ export interface WebDictionary {
     imageAlt: string;
   };
   ecosystem: {
+    metaTitle: string;
+    metaDescription: string;
     title: string;
     subtitle: string;
+    viewAll: string;
+    searchPlaceholder: string;
+    searchButton: string;
     cardCta: string;
     emptyNotice: string;
     apiUnavailableNotice: string;
@@ -127,7 +132,7 @@ export function getDictionary(locale: Locale): WebDictionary {
         navigationAriaLabel: 'Primary navigation',
         navItems: [
           { key: 'home', href: getHomePath('en'), label: 'Home' },
-          { key: 'ecosystem', href: getEcosystemAnchorPath('en'), label: 'Ecosystem' },
+          { key: 'ecosystem', href: getEcosystemListPath('en'), label: 'Ecosystem' },
           { key: 'news', href: getNewsListPath('en'), label: 'News' },
           { key: 'contact', href: getContactAnchorPath('en'), label: 'Contact' },
         ],
@@ -142,9 +147,15 @@ export function getDictionary(locale: Locale): WebDictionary {
         imageAlt: 'Aerial view of Hung Phu Urban Area',
       },
       ecosystem: {
+        metaTitle: 'Hung Phu Ecosystem | Service Directory',
+        metaDescription:
+          'All commercial and service units currently operating at Hung Phu Urban Area.',
         title: 'Hung Phu Ecosystem',
         subtitle:
           'Key services operating daily for residents and visitors at Hung Phu Urban Area.',
+        viewAll: 'View all',
+        searchPlaceholder: 'Search by name or description...',
+        searchButton: 'Search',
         cardCta: 'View details',
         emptyNotice: 'Ecosystem information is being updated.',
         apiUnavailableNotice:
@@ -192,7 +203,7 @@ export function getDictionary(locale: Locale): WebDictionary {
         addressValue: 'Hung Phu Urban Area (Address updating)',
         navItems: [
           { key: 'home', href: getHomePath('en'), label: 'Home' },
-          { key: 'ecosystem', href: getEcosystemAnchorPath('en'), label: 'Ecosystem' },
+          { key: 'ecosystem', href: getEcosystemListPath('en'), label: 'Ecosystem' },
           { key: 'news', href: getNewsListPath('en'), label: 'News' },
           { key: 'privacy', href: getPrivacyPath('en'), label: 'Privacy Policy' },
         ],
@@ -267,7 +278,7 @@ export function getDictionary(locale: Locale): WebDictionary {
       navigationAriaLabel: 'Điều hướng chính',
       navItems: [
         { key: 'home', href: getHomePath('vi'), label: 'Trang chủ' },
-        { key: 'ecosystem', href: getEcosystemAnchorPath('vi'), label: 'Hệ sinh thái' },
+        { key: 'ecosystem', href: getEcosystemListPath('vi'), label: 'Hệ sinh thái' },
         { key: 'news', href: getNewsListPath('vi'), label: 'Tin tức' },
         { key: 'contact', href: getContactAnchorPath('vi'), label: 'Liên hệ' },
       ],
@@ -282,9 +293,15 @@ export function getDictionary(locale: Locale): WebDictionary {
       imageAlt: 'Toàn cảnh Khu đô thị Hưng Phú',
     },
     ecosystem: {
+      metaTitle: 'Hệ sinh thái Hưng Phú | Danh sách đơn vị',
+      metaDescription:
+        'Các đơn vị thương mại, ẩm thực, bán lẻ và dịch vụ đang hoạt động tại Khu đô thị Hưng Phú.',
       title: 'Hệ sinh thái Hưng Phú',
       subtitle:
         'Các đơn vị dịch vụ đang hoạt động phục vụ cư dân và khách ghé thăm Khu đô thị Hưng Phú.',
+      viewAll: 'Xem tất cả',
+      searchPlaceholder: 'Tìm theo tên hoặc mô tả...',
+      searchButton: 'Tìm kiếm',
       cardCta: 'Xem chi tiết',
       emptyNotice: 'Danh sách Hệ sinh thái đang được cập nhật.',
       apiUnavailableNotice:
@@ -332,7 +349,7 @@ export function getDictionary(locale: Locale): WebDictionary {
       addressValue: 'Khu đô thị Hưng Phú (Đang cập nhật địa chỉ chính thức)',
       navItems: [
         { key: 'home', href: getHomePath('vi'), label: 'Trang chủ' },
-        { key: 'ecosystem', href: getEcosystemAnchorPath('vi'), label: 'Hệ sinh thái' },
+        { key: 'ecosystem', href: getEcosystemListPath('vi'), label: 'Hệ sinh thái' },
         { key: 'news', href: getNewsListPath('vi'), label: 'Tin tức' },
         { key: 'privacy', href: getPrivacyPath('vi'), label: 'Chính sách bảo mật' },
       ],

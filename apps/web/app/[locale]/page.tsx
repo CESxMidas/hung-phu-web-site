@@ -12,6 +12,7 @@ import {
   getContactAnchorPath,
   getEcosystemAnchorPath,
   getEcosystemDetailPath,
+  getEcosystemListPath,
   getHomePath,
   getNewsDetailPath,
   getNewsListPath,
@@ -78,7 +79,7 @@ export default async function LocalizedHomePage({ params, searchParams }: HomePa
           field.toLowerCase().includes(normalizedQuery)
         )
       )
-    : brands;
+    : brands.slice(0, 4);
 
   return (
     <main>
@@ -160,7 +161,15 @@ export default async function LocalizedHomePage({ params, searchParams }: HomePa
                   <span>{dict.ecosystem.clearFilter}</span>
                 </Link>
               </div>
-            ) : null}
+            ) : (
+              <Link
+                href={getEcosystemListPath(locale)}
+                className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-secondary hover:text-brand-primary"
+              >
+                <span>{dict.ecosystem.viewAll}</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            )}
           </div>
 
           {unavailable ? (

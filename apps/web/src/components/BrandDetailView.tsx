@@ -6,8 +6,8 @@ import { SafeBrandImage } from '@/src/components/SafeBrandImage';
 import { WebBrandCard } from '@/src/components/WebBrandCard';
 import { getDictionary } from '@/src/i18n/dictionaries';
 import {
-  getEcosystemAnchorPath,
   getEcosystemDetailPath,
+  getEcosystemListPath,
   getNewsDetailPath,
 } from '@/src/i18n/routes';
 import { isEcosystemUpdating } from '@/src/lib/ecosystem-status';
@@ -59,7 +59,7 @@ export function BrandDetailView({
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
       <Link
-        href={getEcosystemAnchorPath(locale)}
+        href={getEcosystemListPath(locale)}
         className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand-secondary hover:text-brand-primary"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
