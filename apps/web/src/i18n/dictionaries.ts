@@ -103,7 +103,7 @@ export function getDictionary(locale: Locale): WebDictionary {
         brandName: 'HUNG PHU',
         slogan: 'Elevated Living',
         searchLabel: 'Search',
-        searchPlaceholder: 'Search brands, services...',
+        searchPlaceholder: 'Search ecosystems, services...',
         searchSubmitLabel: 'Search',
         menuToggleLabel: 'Toggle menu',
         navigationAriaLabel: 'Primary navigation',
@@ -127,12 +127,12 @@ export function getDictionary(locale: Locale): WebDictionary {
         subtitle:
           'Four core destinations serving residents and visitors of Hung Phu Urban Area every day.',
         cardCta: 'View details',
-        emptyNotice: 'Brand information is being updated.',
+        emptyNotice: 'Ecosystem information is being updated.',
         apiUnavailableNotice:
-          'Brand data is temporarily unavailable. Please try reloading shortly.',
+          'Ecosystem data is temporarily unavailable. Please try reloading shortly.',
         filteringBy: 'Filtering by',
         clearFilter: 'Clear filter',
-        noSearchResults: 'No brands matched your search keyword.',
+        noSearchResults: 'No ecosystem units matched your search keyword.',
         updatingBadge: 'Updating',
       },
       building: {
@@ -151,7 +151,7 @@ export function getDictionary(locale: Locale): WebDictionary {
       brandDetail: {
         backToEcosystem: 'Back to Ecosystem',
         visitExternalSite: 'Visit official website',
-        otherBrandsTitle: 'Other Brands in the Ecosystem',
+        otherBrandsTitle: 'Other Destinations in the Ecosystem',
         otherBrandsSubtitle: 'Explore more services available at Hung Phu Urban Area.',
         cardCta: 'View details',
         statusUpdating: 'Information is being updated.',
@@ -178,7 +178,7 @@ export function getDictionary(locale: Locale): WebDictionary {
       errors: {
         notFoundTitle: 'Page not found',
         notFoundDescription:
-          'The page or brand you are looking for does not exist or is no longer available.',
+          'The page or ecosystem destination you are looking for does not exist or is no longer available.',
         serverErrorTitle: 'Something went wrong',
         serverErrorDescription:
           'We encountered a temporary issue loading this page. Please try again in a moment.',
@@ -223,7 +223,7 @@ export function getDictionary(locale: Locale): WebDictionary {
       brandName: 'HƯNG PHÚ',
       slogan: SITE_PLACEHOLDER_CONFIG.sloganVi,
       searchLabel: 'Tìm kiếm',
-      searchPlaceholder: 'Tìm thương hiệu, dịch vụ...',
+      searchPlaceholder: 'Tìm hệ sinh thái, dịch vụ...',
       searchSubmitLabel: 'Tìm',
       menuToggleLabel: 'Mở menu điều hướng',
       navigationAriaLabel: 'Điều hướng chính',
@@ -245,14 +245,14 @@ export function getDictionary(locale: Locale): WebDictionary {
     ecosystem: {
       title: 'Hệ sinh thái Hưng Phú',
       subtitle:
-        'Bốn thương hiệu trọng điểm phục vụ nhu cầu hằng ngày của cư dân và khách ghé thăm Khu đô thị Hưng Phú.',
+        'Các đơn vị trọng điểm trong Hệ sinh thái phục vụ nhu cầu hằng ngày của cư dân và khách ghé thăm Khu đô thị Hưng Phú.',
       cardCta: 'Xem chi tiết',
-      emptyNotice: 'Danh sách thương hiệu đang được cập nhật.',
+      emptyNotice: 'Danh sách Hệ sinh thái đang được cập nhật.',
       apiUnavailableNotice:
-        'Không thể tải dữ liệu thương hiệu lúc này. Vui lòng tải lại trang sau ít phút.',
+        'Không thể tải dữ liệu Hệ sinh thái lúc này. Vui lòng tải lại trang sau ít phút.',
       filteringBy: 'Đang lọc theo',
       clearFilter: 'Xóa bộ lọc',
-      noSearchResults: 'Không tìm thấy thương hiệu phù hợp với từ khóa bạn nhập.',
+      noSearchResults: 'Không tìm thấy đơn vị nào trong Hệ sinh thái phù hợp với từ khóa bạn nhập.',
       updatingBadge: 'Đang cập nhật',
     },
     building: {
@@ -271,7 +271,7 @@ export function getDictionary(locale: Locale): WebDictionary {
     brandDetail: {
       backToEcosystem: 'Quay lại Hệ sinh thái',
       visitExternalSite: 'Truy cập website chính thức',
-      otherBrandsTitle: 'Các thương hiệu khác trong hệ sinh thái',
+      otherBrandsTitle: 'Các đơn vị khác trong Hệ sinh thái',
       otherBrandsSubtitle: 'Khám phá thêm những tiện ích và dịch vụ tại Khu đô thị Hưng Phú.',
       cardCta: 'Xem chi tiết',
       statusUpdating: 'Thông tin đang được cập nhật.',
@@ -298,7 +298,7 @@ export function getDictionary(locale: Locale): WebDictionary {
     errors: {
       notFoundTitle: 'Không tìm thấy trang',
       notFoundDescription:
-        'Trang hoặc thương hiệu bạn đang tìm không tồn tại hoặc tạm thời chưa hiển thị.',
+        'Trang hoặc mục Hệ sinh thái bạn đang tìm không tồn tại hoặc tạm thời chưa hiển thị.',
       serverErrorTitle: 'Đã xảy ra sự cố tạm thời',
       serverErrorDescription:
         'Hệ thống đang gặp trục trặc khi tải nội dung. Vui lòng thử lại sau ít phút.',

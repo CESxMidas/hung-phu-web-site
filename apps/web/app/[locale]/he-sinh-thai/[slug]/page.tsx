@@ -1,0 +1,68 @@
+import type { Metadata } from 'next';
+import { notFound, redirect } from 'next/navigation';
+import { SITE_PLACEHOLDER_CONFIG } from '@hungphu/shared';
+import { BrandDetailView } from '@/src/components/BrandDetailView';
+import { getDictionary } from '@/src/i18n/dictionaries';
+import { getEcosystemDetailPath, isSupportedLocale } from '@/src/i18n/routes';
+import { fetchPublicBrandBySlug, fetchPublicBrands } from '@/src/lib/api';
+
+interface ViEcosystemPageProps {
+  params: Promise<{ locale: string; slug: string }>;
+}
+
+export async function generateMetadata({ params }: ViEcosystemPageProps): Promise<Metadata> {
+  const { locale, slug } = await params;
+  if (!isSupportedLocale(locale) || locale !== 'vi') {
+    return {};
+  }
+
+  const brand = await fetchPublicBrandBySlug(slug);
+  if (!brand) {
+    return {};
+  }
+
+  const dict = getDictionary('vi');
+  const baseUrl = SITE_PLACEHOLDER_CONFIG.domain.replace(/\/+$/, '');
+  const title = `${brand.nameVi} | ${dict.meta.brandTitleSuffix}`;
+
+  return {
+    title,
+    description: brand.descriptionVi,
+    alternates: {
+      canonical: `${baseUrl}${getEcosystemDetailPath('vi', slug)}`,
+      languages: {
+        vi: `${baseUrl}${getEcosystemDetailPath('vi', slug)}`,
+        en: `${baseUrl}${getEcosystemDetailPath('en', slug)}`,
+      },
+    },
+    openGraph: {
+      title,
+      description: brand.descriptionVi,
+      type: 'article',
+      locale: 'vi_VN',
+      images: [brand.logoUrl || '/images/hung-phu-building.jpg'],
+    },
+  };
+}
+
+export default async function ViEcosystemDetailPage({ params }: ViEcosystemPageProps) {
+  const { locale, slug } = await params;
+  if (!isSupportedLocale(locale)) {
+    notFound();
+  }
+  if (locale === 'en') {
+    redirect(getEcosystemDetailPath('en', slug));
+  }
+
+  const [brand, { brands }] = await Promise.all([
+    fetchPublicBrandBySlug(slug),
+    fetchPublicBrands(),
+  ]);
+
+  if (!brand) {
+    notFound();
+  }
+
+  const otherBrands = brands.filter((item) => item.slug !== brand.slug);
+  return <BrandDetailView locale="vi" brand={brand} otherBrands={otherBrands} />;
+}

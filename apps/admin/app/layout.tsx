@@ -12,8 +12,14 @@ const beVietnamPro = Be_Vietnam_Pro({
 });
 
 export const metadata: Metadata = {
-  title: 'Hưng Phú Admin',
+  title: {
+    default: 'Hưng Phú CMS',
+    template: '%s | Hưng Phú CMS',
+  },
   description: 'Trang quản trị hệ sinh thái Hưng Phú',
+  icons: {
+    icon: '/images/hung-phu-logo.webp',
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

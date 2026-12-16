@@ -26,7 +26,9 @@ import {
 } from '@hungphu/shared';
 import { Button } from '@hungphu/ui';
 import { AdminShell } from '@/components/AdminShell';
+import { PageShellSkeleton } from '@/components/ui/Skeletons';
 import { ApiError, apiFetch } from '@/lib/api-client';
+import { usePageTitle } from '@/lib/use-page-title';
 
 interface StaffRow extends AuthUser {
   hasPassword: boolean;
@@ -34,6 +36,7 @@ interface StaffRow extends AuthUser {
 }
 
 export default function AdminUsersPage() {
+  usePageTitle('Quản lý nhân viên');
   const router = useRouter();
   const [me, setMe] = useState<AuthUser | null>(null);
   const [users, setUsers] = useState<StaffRow[]>([]);
@@ -251,11 +254,7 @@ export default function AdminUsersPage() {
   }
 
   if (loading) {
-    return (
-      <main className="mx-auto flex w-full max-w-6xl flex-1 items-center justify-center px-4 py-12">
-        <p className="text-sm text-text-main">Đang tải danh sách nhân viên...</p>
-      </main>
-    );
+    return <PageShellSkeleton />;
   }
 
   if (!me) {

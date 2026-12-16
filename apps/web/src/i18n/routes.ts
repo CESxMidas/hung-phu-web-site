@@ -10,8 +10,12 @@ export function getHomePath(locale: Locale): string {
   return `/${locale}`;
 }
 
+export function getEcosystemDetailPath(locale: Locale, slug: string): string {
+  return locale === 'vi' ? `/vi/he-sinh-thai/${slug}` : `/en/ecosystems/${slug}`;
+}
+
 export function getBrandDetailPath(locale: Locale, slug: string): string {
-  return locale === 'vi' ? `/vi/thuong-hieu/${slug}` : `/en/brands/${slug}`;
+  return getEcosystemDetailPath(locale, slug);
 }
 
 export function getEcosystemAnchorPath(locale: Locale): string {
@@ -30,14 +34,14 @@ export function getPrivacyPath(locale: Locale): string {
 export function switchLocalePath(pathname: string, targetLocale: Locale): string {
   const clean = pathname.replace(/\/+$/, '') || '/vi';
 
-  const viBrandMatch = /^\/vi\/thuong-hieu\/([^/]+)$/.exec(clean);
-  if (viBrandMatch?.[1]) {
-    return getBrandDetailPath(targetLocale, viBrandMatch[1]);
+  const viEcoMatch = /^\/vi\/(?:he-sinh-thai|thuong-hieu)\/([^/]+)$/.exec(clean);
+  if (viEcoMatch?.[1]) {
+    return getEcosystemDetailPath(targetLocale, viEcoMatch[1]);
   }
 
-  const enBrandMatch = /^\/en\/brands\/([^/]+)$/.exec(clean);
-  if (enBrandMatch?.[1]) {
-    return getBrandDetailPath(targetLocale, enBrandMatch[1]);
+  const enEcoMatch = /^\/en\/(?:ecosystems|brands)\/([^/]+)$/.exec(clean);
+  if (enEcoMatch?.[1]) {
+    return getEcosystemDetailPath(targetLocale, enEcoMatch[1]);
   }
 
   if (clean === '/vi/chinh-sach-bao-mat' || clean === '/en/privacy-policy') {

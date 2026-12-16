@@ -15,9 +15,12 @@ import { Button } from '@hungphu/ui';
 import { AdminShell } from '@/components/AdminShell';
 import { PasswordField } from '@/components/auth/PasswordField';
 import { PasswordStrengthMeter } from '@/components/auth/PasswordStrengthMeter';
+import { FormSkeleton } from '@/components/ui/Skeletons';
 import { ApiError, apiFetch } from '@/lib/api-client';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export default function AdminChangePasswordPage() {
+  usePageTitle('Đổi mật khẩu');
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -89,8 +92,8 @@ export default function AdminChangePasswordPage() {
 
   if (loading) {
     return (
-      <main className="mx-auto flex w-full max-w-5xl flex-1 items-center justify-center px-4 py-12">
-        <p className="text-sm text-text-main">Đang tải trang đổi mật khẩu...</p>
+      <main className="mx-auto w-full max-w-2xl flex-1 p-4 sm:p-6 lg:p-8">
+        <FormSkeleton fields={3} />
       </main>
     );
   }

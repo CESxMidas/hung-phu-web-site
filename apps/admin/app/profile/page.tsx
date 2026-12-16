@@ -21,7 +21,9 @@ import {
 } from '@hungphu/shared';
 import { Button } from '@hungphu/ui';
 import { AdminShell } from '@/components/AdminShell';
+import { FormSkeleton } from '@/components/ui/Skeletons';
 import { ApiError, apiFetch } from '@/lib/api-client';
+import { usePageTitle } from '@/lib/use-page-title';
 
 interface UploadSignatureResponse {
   signature: string;
@@ -32,6 +34,7 @@ interface UploadSignatureResponse {
 }
 
 export default function AdminProfilePage() {
+  usePageTitle('Hồ sơ cá nhân');
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -175,8 +178,8 @@ export default function AdminProfilePage() {
 
   if (loading) {
     return (
-      <main className="mx-auto flex w-full max-w-5xl flex-1 items-center justify-center px-4 py-12">
-        <p className="text-sm text-text-main">Đang tải hồ sơ cá nhân...</p>
+      <main className="mx-auto w-full max-w-5xl flex-1 p-4 sm:p-6 lg:p-8">
+        <FormSkeleton fields={5} />
       </main>
     );
   }

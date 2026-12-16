@@ -1,14 +1,17 @@
 'use client';
 
-import { ArrowRight, Building2, UserCog, Users } from 'lucide-react';
+import { ArrowRight, Building2, FileText, UserCog, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { AuthUser } from '@hungphu/shared';
 import { AdminShell } from '@/components/AdminShell';
+import { CardSkeleton } from '@/components/ui/Skeletons';
 import { ApiError, apiFetch } from '@/lib/api-client';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export default function AdminDashboardPage() {
+  usePageTitle('Tổng quan');
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -45,8 +48,8 @@ export default function AdminDashboardPage() {
 
   if (loading) {
     return (
-      <main className="mx-auto flex w-full max-w-5xl flex-1 items-center justify-center px-4 py-12">
-        <p className="text-sm text-text-main">Đang tải trang tổng quan...</p>
+      <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6 lg:p-8">
+        <CardSkeleton count={3} />
       </main>
     );
   }
@@ -56,15 +59,23 @@ export default function AdminDashboardPage() {
   }
 
   const canManageBrands = user.role === 'ADMIN' || user.permissions.includes('MANAGE_BRANDS');
+  const canManagePosts = user.role === 'ADMIN' || user.permissions.includes('MANAGE_POSTS');
   const isAdmin = user.role === 'ADMIN';
 
   const quickActions = [
     {
-      href: '/brands',
-      title: 'Quản lý thương hiệu',
-      description: 'Cập nhật mô tả song ngữ Việt / Anh, thứ tự và trạng thái hiển thị.',
+      href: '/ecosystems',
+      title: 'Quản lý Hệ sinh thái',
+      description: 'Cập nhật mô tả song ngữ Việt / Anh, ảnh đại diện 4:3, thứ tự và trạng thái hiển thị.',
       icon: Building2,
       visible: canManageBrands,
+    },
+    {
+      href: '/posts',
+      title: 'Quản lý Bài viết',
+      description: 'Soạn thảo tin tức song ngữ, gửi chờ duyệt và lên lịch xuất bản lên trang công khai.',
+      icon: FileText,
+      visible: canManagePosts,
     },
     {
       href: '/users',

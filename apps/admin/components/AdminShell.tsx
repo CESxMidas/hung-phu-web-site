@@ -5,6 +5,7 @@ import * as Tooltip from '@radix-ui/react-tooltip';
 import {
   Building2,
   ChevronDown,
+  FileText,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -114,10 +115,16 @@ export function AdminShell({ user, children }: AdminShellProps) {
       title: 'Nội dung',
       items: [
         {
-          href: '/brands',
-          label: 'Thương hiệu',
+          href: '/ecosystems',
+          label: 'Hệ sinh thái',
           icon: Building2,
           visible: user.role === 'ADMIN' || user.permissions.includes('MANAGE_BRANDS'),
+        },
+        {
+          href: '/posts',
+          label: 'Bài viết',
+          icon: FileText,
+          visible: user.role === 'ADMIN' || user.permissions.includes('MANAGE_POSTS'),
         },
       ],
     },

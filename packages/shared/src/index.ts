@@ -26,10 +26,24 @@ export type Permission = z.infer<typeof PermissionSchema>;
 export const PERMISSION_LABELS: Record<Permission, string> = {
   MANAGE_BANNERS: 'Quản lý Banner',
   MANAGE_POSTS: 'Quản lý Bài viết',
-  MANAGE_BRANDS: 'Quản lý Thương hiệu',
+  MANAGE_BRANDS: 'Quản lý Hệ sinh thái',
   MANAGE_CONTACTS: 'Quản lý Liên hệ',
   MANAGE_MEDIA: 'Quản lý Thư viện ảnh',
 };
+
+export function slugifyVietnamese(input: string): string {
+  const normalized = input
+    .trim()
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+  return normalized || 'item';
+}
 
 export const AuthUserSchema = z.object({
   id: z.string().uuid(),
@@ -170,20 +184,20 @@ export type PostStatus = z.infer<typeof PostStatusSchema>;
 export const ContactStatusSchema = z.enum(['NEW', 'EMAIL_FAILED', 'PROCESSED']);
 export type ContactStatus = z.infer<typeof ContactStatusSchema>;
 
-export const BrandSlugSchema = z.enum([
-  'lomora-coffee',
-  'ecomax-hung-phu',
-  'five-star-chicken',
-  'wedding-banquet',
-  'travel',
-  'hotel',
-]);
+export const SlugSchema = z
+  .string()
+  .trim()
+  .min(2, 'Slug tối thiểu 2 ký tự')
+  .max(100, 'Slug tối đa 100 ký tự')
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug chỉ gồm chữ thường không dấu, số và dấu gạch ngang');
+
+export const BrandSlugSchema = SlugSchema;
 
 export type BrandSlug = z.infer<typeof BrandSlugSchema>;
 
 export const BrandSchema = z.object({
   id: z.string().uuid(),
-  slug: BrandSlugSchema,
+  slug: SlugSchema,
   nameVi: z.string().min(1),
   nameEn: z.string().min(1),
   descriptionVi: z.string(),
@@ -196,8 +210,23 @@ export const BrandSchema = z.object({
 
 export type Brand = z.infer<typeof BrandSchema>;
 
+export const CreateBrandRequestSchema = z.object({
+  slug: SlugSchema,
+  nameVi: z.string().trim().min(1, 'Vui lòng nhập tên tiếng Việt'),
+  nameEn: z.string().trim().min(1, 'Vui lòng nhập tên tiếng Anh'),
+  descriptionVi: z.string().trim().min(1, 'Vui lòng nhập mô tả tiếng Việt'),
+  descriptionEn: z.string().trim().min(1, 'Vui lòng nhập mô tả tiếng Anh'),
+  externalUrl: z.string().url('Liên kết ngoài không hợp lệ').nullable().optional(),
+  logoUrl: z.string().url('URL ảnh không hợp lệ').nullable().optional(),
+  isActive: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).default(0),
+});
+
+export type CreateBrandRequest = z.infer<typeof CreateBrandRequestSchema>;
+
 export const UpdateBrandRequestSchema = z
   .object({
+    slug: SlugSchema.optional(),
     nameVi: z.string().trim().min(1).optional(),
     nameEn: z.string().trim().min(1).optional(),
     descriptionVi: z.string().trim().optional(),
@@ -212,6 +241,33 @@ export const UpdateBrandRequestSchema = z
   });
 
 export type UpdateBrandRequest = z.infer<typeof UpdateBrandRequestSchema>;
+
+export const ReorderBrandsRequestSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        sortOrder: z.number().int().min(0),
+      })
+    )
+    .min(1),
+});
+
+export type ReorderBrandsRequest = z.infer<typeof ReorderBrandsRequestSchema>;
+
+export const ALLOWED_MEDIA_FOLDERS = [
+  'hungphu/avatars',
+  'hungphu/ecosystems',
+  'hungphu/posts',
+] as const;
+
+export const MediaFolderSchema = z.enum(ALLOWED_MEDIA_FOLDERS);
+export type MediaFolder = z.infer<typeof MediaFolderSchema>;
+
+export const UploadSignatureRequestSchema = z.object({
+  folder: MediaFolderSchema.default('hungphu/avatars'),
+});
+export type UploadSignatureRequest = z.infer<typeof UploadSignatureRequestSchema>;
 
 export const PostSchema = z.object({
   id: z.string().uuid(),

@@ -16,10 +16,12 @@ import { Button } from '@hungphu/ui';
 import { AuthSplitLayout } from '@/components/auth/AuthSplitLayout';
 import { PasswordField } from '@/components/auth/PasswordField';
 import { ApiError, apiFetch } from '@/lib/api-client';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const REMEMBERED_EMAIL_KEY = 'hp_admin_remembered_email';
 
 export default function AdminLoginPage() {
+  usePageTitle('Đăng nhập');
   const router = useRouter();
   const [checkingSession, setCheckingSession] = useState(true);
   const [rememberEmail, setRememberEmail] = useState(false);

@@ -15,30 +15,43 @@ describe('MediaService', () => {
     delete process.env.CLOUDINARY_API_SECRET;
 
     const service = new MediaService();
-    expect(() => service.createAvatarUploadSignature(1700000000)).toThrow(
+    expect(() => service.createUploadSignature('hungphu/avatars', 1700000000)).toThrow(
       ServiceUnavailableException
     );
   });
 
-  it('returns valid Cloudinary SHA-1 signature without exposing API_SECRET', () => {
+  it('returns valid Cloudinary SHA-1 signature for default and custom folders without exposing API_SECRET', () => {
     process.env.CLOUDINARY_CLOUD_NAME = 'hungphu-cloud';
     process.env.CLOUDINARY_API_KEY = '123456';
     process.env.CLOUDINARY_API_SECRET = 'super_secret_value';
 
     const service = new MediaService();
-    const result = service.createAvatarUploadSignature(1700000000);
+    const defaultResult = service.createUploadSignature(undefined, 1700000000);
+    const ecosystemResult = service.createUploadSignature('hungphu/ecosystems', 1700000000);
 
-    const expectedSig = createHash('sha1')
+    const expectedDefaultSig = createHash('sha1')
       .update('folder=hungphu/avatars&timestamp=1700000000super_secret_value')
       .digest('hex');
 
-    expect(result).toEqual({
-      signature: expectedSig,
+    const expectedEcoSig = createHash('sha1')
+      .update('folder=hungphu/ecosystems&timestamp=1700000000super_secret_value')
+      .digest('hex');
+
+    expect(defaultResult).toEqual({
+      signature: expectedDefaultSig,
       timestamp: 1700000000,
       cloudName: 'hungphu-cloud',
       apiKey: '123456',
       folder: 'hungphu/avatars',
     });
-    expect(JSON.stringify(result)).not.toContain('super_secret_value');
+    expect(ecosystemResult).toEqual({
+      signature: expectedEcoSig,
+      timestamp: 1700000000,
+      cloudName: 'hungphu-cloud',
+      apiKey: '123456',
+      folder: 'hungphu/ecosystems',
+    });
+    expect(JSON.stringify(defaultResult)).not.toContain('super_secret_value');
+    expect(JSON.stringify(ecosystemResult)).not.toContain('super_secret_value');
   });
 });
