@@ -376,6 +376,12 @@ importers:
       '@hungphu/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      lucide-react:
+        specifier: ^1.91.0
+        version: 1.91.0(@types/react@19.3.3)(react@19.3.1)
+      motion:
+        specifier: ^15.0.2
+        version: 15.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next:
         specifier: 16.5.1
         version: 16.5.1(@babel/core@7.29.17(supports-color@7.2.0))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -449,6 +455,9 @@ importers:
       '@hungphu/shared':
         specifier: workspace:*
         version: link:../shared
+      lucide-react:
+        specifier: ^1.91.0
+        version: 1.91.0(@types/react@19.3.3)(react@19.3.1)
     devDependencies:
       '@hungphu/config':
         specifier: workspace:*

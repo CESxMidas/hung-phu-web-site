@@ -1,21 +1,25 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import hungPhuLogo from '@hungphu/assets/images/hung-phu-logo.webp';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 import type { Locale, NavItem } from '@hungphu/shared';
 import { Button, Header } from '@hungphu/ui';
-import { NAVIGATION_I18N } from '../i18n/navigation';
+import { getDictionary } from '@/src/i18n/dictionaries';
+import { switchLocalePath } from '@/src/i18n/routes';
 
-export function SiteHeader() {
+interface SiteHeaderProps {
+  locale: Locale;
+}
+
+export function SiteHeader({ locale }: SiteHeaderProps) {
   const pathname = usePathname();
-  const [locale, setLocale] = useState<Locale>('vi');
+  const router = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const dict = NAVIGATION_I18N[locale];
+  const dict = getDictionary(locale).header;
 
   useEffect(() => {
     if (!searchOpen) return;
@@ -29,6 +33,13 @@ export function SiteHeader() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [searchOpen]);
+
+  function handleLocaleChange(nextLocale: Locale): void {
+    if (nextLocale === locale) {
+      return;
+    }
+    router.push(switchLocalePath(pathname, nextLocale));
+  }
 
   const renderLink = (
     item: NavItem,
@@ -55,35 +66,38 @@ export function SiteHeader() {
         navItems={dict.navItems}
         activeHref={pathname}
         locale={locale}
-        onLocaleChange={setLocale}
+        onLocaleChange={handleLocaleChange}
         searchLabel={dict.searchLabel}
         menuToggleLabel={dict.menuToggleLabel}
         navigationAriaLabel={dict.navigationAriaLabel}
         logo={
-          <span className="inline-flex items-center rounded-lg bg-surface px-2 py-1 shadow-sm">
+          <span className="inline-flex items-center rounded-lg bg-surface px-2 py-1">
             <Image
-              src={hungPhuLogo}
+              src="/images/hung-phu-logo.webp"
               alt={`${dict.brandName} - ${dict.slogan}`}
+              width={44}
+              height={44}
               priority
-              className="h-10 w-auto object-contain"
+              className="h-10 w-10 object-contain"
             />
           </span>
         }
         onSearchClick={() => setSearchOpen((prev) => !prev)}
         renderLink={renderLink}
       />
+
       <div
         aria-hidden={!searchOpen}
         className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${
           searchOpen
-            ? 'grid-rows-[1fr] border-b border-brand-accent/30 bg-surface opacity-100 shadow-sm'
+            ? 'grid-rows-[1fr] border-b border-brand-accent/30 bg-surface opacity-100'
             : 'pointer-events-none grid-rows-[0fr] opacity-0'
         }`}
       >
         <div className="overflow-hidden">
           <form
             role="search"
-            action="/tim-kiem"
+            action={`/${locale}#he-sinh-thai`}
             className="mx-auto flex max-w-2xl items-center gap-2 px-4 py-3"
           >
             <input

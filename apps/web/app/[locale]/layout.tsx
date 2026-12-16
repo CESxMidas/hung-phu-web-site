@@ -1,0 +1,28 @@
+import type { ReactNode } from 'react';
+import { notFound } from 'next/navigation';
+import { MotionProvider } from '@/src/components/MotionProvider';
+import { SiteFooter } from '@/src/components/SiteFooter';
+import { SiteHeader } from '@/src/components/SiteHeader';
+import { isSupportedLocale } from '@/src/i18n/routes';
+
+interface LocaleLayoutProps {
+  children: ReactNode;
+  params: Promise<{ locale: string }>;
+}
+
+export default async function LocaleLayout({ children, params }: LocaleLayoutProps) {
+  const { locale } = await params;
+  if (!isSupportedLocale(locale)) {
+    notFound();
+  }
+
+  return (
+    <MotionProvider>
+      <div className="flex min-h-screen flex-col">
+        <SiteHeader locale={locale} />
+        <div className="flex-1">{children}</div>
+        <SiteFooter locale={locale} />
+      </div>
+    </MotionProvider>
+  );
+}

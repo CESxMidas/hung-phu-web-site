@@ -2,11 +2,14 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   transpilePackages: ['@hungphu/ui', '@hungphu/shared'],
-  experimental: {
-    agentFeedback: true,
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'res.cloudinary.com',
+      },
+    ],
   },
-  cacheComponents: true,
-  partialPrefetching: true,
 };
 
 export default nextConfig;
