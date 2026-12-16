@@ -89,7 +89,7 @@ export default function AdminBrandsPage() {
         {brands.map((brand) => (
           <article
             key={brand.id}
-            className="flex flex-col justify-between gap-4 rounded-xl border border-brand-primary/15 bg-surface p-4 shadow-sm sm:flex-row sm:items-center sm:p-5"
+            className="flex flex-col justify-between gap-4 rounded-2xl border border-brand-primary/12 bg-surface p-4 sm:flex-row sm:items-center sm:p-5"
           >
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">

@@ -101,63 +101,92 @@ export default function AdminAccountPage() {
 
   return (
     <AdminShell user={user}>
-      <div className="grid gap-6 lg:grid-cols-3">
-        <section className="rounded-2xl border border-brand-primary/15 bg-surface p-6 shadow-sm">
-          <h1 className="text-xl font-bold text-brand-primary">Thông tin tài khoản</h1>
-          <dl className="mt-4 space-y-3 text-sm">
-            <div>
-              <dt className="text-text-main/70">Họ tên</dt>
-              <dd className="font-semibold text-text-main">{user.fullName}</dd>
-            </div>
-            <div>
-              <dt className="text-text-main/70">Email</dt>
-              <dd className="font-medium text-text-main">{user.email}</dd>
-            </div>
-            <div>
-              <dt className="text-text-main/70">Vai trò</dt>
-              <dd className="font-semibold text-brand-secondary">{user.role}</dd>
-            </div>
-          </dl>
-        </section>
-
-        <section className="rounded-2xl border border-brand-primary/15 bg-surface p-6 shadow-sm lg:col-span-2">
-          <h2 className="text-xl font-bold text-brand-primary">Đổi mật khẩu</h2>
-          <p className="mt-1 text-sm text-text-main/80">
-            Mật khẩu mới phải khác mật khẩu hiện tại và đạt đủ 4 tiêu chí bảo mật.
+      <div className="space-y-6">
+        <header>
+          <h1 className="text-2xl font-bold tracking-tight text-brand-primary">
+            Tài khoản & Bảo mật
+          </h1>
+          <p className="mt-1 text-sm text-text-main/75">
+            Thông tin hồ sơ đang đăng nhập và cài đặt đổi mật khẩu.
           </p>
+        </header>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="mt-5 space-y-4" noValidate>
-            <PasswordField
-              label="Mật khẩu hiện tại"
-              autoComplete="current-password"
-              error={errors.currentPassword?.message}
-              {...register('currentPassword')}
-            />
+        <div className="grid gap-6 lg:grid-cols-3">
+          <section className="rounded-2xl border border-brand-primary/12 bg-surface p-6">
+            <h2 className="text-base font-semibold text-brand-primary">Hồ sơ cá nhân</h2>
+            <dl className="mt-4 space-y-3 text-sm">
+              <div>
+                <dt className="text-xs text-text-main/65">Họ tên</dt>
+                <dd className="mt-0.5 font-semibold text-text-main">{user.fullName}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-text-main/65">Email</dt>
+                <dd className="mt-0.5 font-medium text-text-main">{user.email}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-text-main/65">Định danh (slug)</dt>
+                <dd className="mt-0.5 font-mono text-xs text-brand-secondary">@{user.slug}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-text-main/65">Vai trò</dt>
+                <dd className="mt-0.5 font-semibold text-brand-secondary">
+                  {user.role === 'ADMIN' ? 'Quản lý (ADMIN)' : 'Nhân viên (EDITOR)'}
+                </dd>
+              </div>
+              {user.phone ? (
+                <div>
+                  <dt className="text-xs text-text-main/65">Số điện thoại</dt>
+                  <dd className="mt-0.5 font-medium text-text-main">{user.phone}</dd>
+                </div>
+              ) : null}
+              {user.dateOfBirth ? (
+                <div>
+                  <dt className="text-xs text-text-main/65">Ngày sinh</dt>
+                  <dd className="mt-0.5 font-medium text-text-main">{user.dateOfBirth}</dd>
+                </div>
+              ) : null}
+            </dl>
+          </section>
 
-            <PasswordField
-              label="Mật khẩu mới"
-              autoComplete="new-password"
-              error={errors.newPassword?.message}
-              {...register('newPassword')}
-            />
+          <section className="rounded-2xl border border-brand-primary/12 bg-surface p-6 lg:col-span-2">
+            <h2 className="text-base font-semibold text-brand-primary">Đổi mật khẩu</h2>
+            <p className="mt-1 text-sm text-text-main/75">
+              Mật khẩu mới phải khác mật khẩu hiện tại và đạt đủ 4 tiêu chí bảo mật.
+            </p>
 
-            <PasswordStrengthMeter password={newPasswordValue} />
+            <form onSubmit={handleSubmit(onSubmit)} className="mt-5 space-y-4" noValidate>
+              <PasswordField
+                label="Mật khẩu hiện tại"
+                autoComplete="current-password"
+                error={errors.currentPassword?.message}
+                {...register('currentPassword')}
+              />
 
-            <PasswordField
-              label="Xác nhận mật khẩu mới"
-              autoComplete="new-password"
-              error={errors.confirmPassword?.message}
-              {...register('confirmPassword')}
-            />
+              <PasswordField
+                label="Mật khẩu mới"
+                autoComplete="new-password"
+                error={errors.newPassword?.message}
+                {...register('newPassword')}
+              />
 
-            <div className="pt-2">
-              <Button type="submit" className="gap-2" disabled={isSubmitting}>
-                {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-                <span>{isSubmitting ? 'Đang lưu...' : 'Đổi mật khẩu'}</span>
-              </Button>
-            </div>
-          </form>
-        </section>
+              <PasswordStrengthMeter password={newPasswordValue} />
+
+              <PasswordField
+                label="Xác nhận mật khẩu mới"
+                autoComplete="new-password"
+                error={errors.confirmPassword?.message}
+                {...register('confirmPassword')}
+              />
+
+              <div className="pt-2">
+                <Button type="submit" className="gap-2" disabled={isSubmitting}>
+                  {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                  <span>{isSubmitting ? 'Đang lưu...' : 'Đổi mật khẩu'}</span>
+                </Button>
+              </div>
+            </form>
+          </section>
+        </div>
       </div>
     </AdminShell>
   );
