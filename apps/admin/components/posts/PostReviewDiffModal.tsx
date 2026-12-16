@@ -1,0 +1,388 @@
+'use client';
+
+import {
+  AlertTriangle,
+  CalendarClock,
+  CheckCircle2,
+  GitCompareArrows,
+  Loader2,
+  RotateCcw,
+  X,
+  XCircle,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import type { PostWithRelations, ReviewPostAction } from '@hungphu/shared';
+import { ApiError, apiFetch } from '@/lib/api-client';
+import { fromVnDatetimeLocalToIso, toVnDatetimeLocal } from '@/lib/vn-datetime';
+
+interface PostReviewDiffModalProps {
+  post: PostWithRelations | null;
+  onClose: () => void;
+  onPostUpdated: (post: PostWithRelations) => void;
+}
+
+const DIFF_FIELDS = [
+  { key: 'titleVi', label: 'Tiêu đề (VI)' },
+  { key: 'titleEn', label: 'Tiêu đề (EN)' },
+  { key: 'excerptVi', label: 'Tóm tắt (VI)' },
+  { key: 'excerptEn', label: 'Tóm tắt (EN)' },
+  { key: 'contentVi', label: 'Nội dung (VI)' },
+  { key: 'contentEn', label: 'Nội dung (EN)' },
+  { key: 'thumbnailUrl', label: 'Ảnh bìa' },
+  { key: 'brandId', label: 'Mã Hệ sinh thái' },
+] as const;
+
+function displayValue(val: string | null | undefined): string {
+  if (!val || val.trim().length === 0) {
+    return '(Trống)';
+  }
+  return val.length > 220 ? `${val.slice(0, 220)}…` : val;
+}
+
+function PostReviewDiffContent({
+  post,
+  onClose,
+  onPostUpdated,
+}: Omit<PostReviewDiffModalProps, 'post'> & { post: PostWithRelations }) {
+  const [target, setTarget] = useState<'POST' | 'DRAFT'>(() =>
+    post.draft?.status === 'PENDING_REVIEW' ? 'DRAFT' : 'POST'
+  );
+  const [scheduleLocal, setScheduleLocal] = useState(() => toVnDatetimeLocal(post.scheduledAt));
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [forceOverwriteStaleDraft, setForceOverwriteStaleDraft] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const diffItems = useMemo(() => {
+    if (!post.draft) {
+      return [];
+    }
+    return DIFF_FIELDS.filter(({ key }) => post[key] !== post.draft?.[key]).map(
+      ({ key, label }) => ({
+        key,
+        label,
+        before: displayValue(post[key]),
+        after: displayValue(post.draft?.[key]),
+      })
+    );
+  }, [post]);
+
+  const activeDraft = post.draft ?? null;
+  const hasPendingDraft = activeDraft?.status === 'PENDING_REVIEW';
+  const hasPendingPost = post.status === 'PENDING_REVIEW';
+  const isDraftMode = target === 'DRAFT' && activeDraft !== null;
+  const isStaleDraft = Boolean(
+    isDraftMode && activeDraft && activeDraft.baseVersion !== post.version
+  );
+
+  async function submitReview(action: ReviewPostAction): Promise<void> {
+    if (action === 'APPROVE_DRAFT' && isStaleDraft && !forceOverwriteStaleDraft) {
+      toast.error(
+        'Bản sửa đang dựa trên phiên bản cũ. Vui lòng tích xác nhận ghi đè trước khi gộp.'
+      );
+      return;
+    }
+
+    let scheduledAt: string | null = null;
+    if (action === 'SCHEDULE') {
+      const converted = fromVnDatetimeLocalToIso(scheduleLocal);
+      if (!converted) {
+        toast.error('Vui lòng chọn ngày giờ đặt lịch theo giờ Việt Nam (UTC+7).');
+        return;
+      }
+      if (new Date(converted).getTime() <= Date.now()) {
+        toast.error('Thời gian đặt lịch phải ở trong tương lai.');
+        return;
+      }
+      scheduledAt = converted;
+    }
+
+    if (action === 'REJECT' && rejectionReason.trim().length < 3) {
+      toast.error('Vui lòng nhập lý do từ chối (tối thiểu 3 ký tự).');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const updated = await apiFetch<PostWithRelations>(`/admin/posts/${post.id}/review`, {
+        method: 'POST',
+        body: JSON.stringify({
+          action,
+          target: isDraftMode ? 'DRAFT' : 'POST',
+          ...(action === 'SCHEDULE' ? { scheduledAt } : {}),
+          ...(action === 'REJECT' ? { rejectionReason: rejectionReason.trim() } : {}),
+          ...(action === 'APPROVE_DRAFT' && isStaleDraft
+            ? { forceOverwriteStaleDraft: true }
+            : {}),
+        }),
+      });
+      onPostUpdated(updated);
+      toast.success(
+        action === 'PUBLISH_NOW'
+          ? 'Đã duyệt và xuất bản bài viết.'
+          : action === 'SCHEDULE'
+            ? 'Đã duyệt và đặt lịch xuất bản bài viết.'
+            : action === 'APPROVE_DRAFT'
+              ? 'Đã gộp bản sửa song song vào bài viết.'
+              : action === 'REJECT'
+                ? 'Đã từ chối và gửi lý do lại cho tác giả.'
+                : 'Đã trả về trạng thái Nháp.'
+      );
+      onClose();
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : 'Không thể duyệt bài viết.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="review-diff-modal-title"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
+    >
+      <div
+        onClick={(event) => event.stopPropagation()}
+        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-brand-primary/15 bg-surface shadow-2xl"
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-brand-primary/10 px-6 py-4">
+          <div className="min-w-0">
+            <h2 id="review-diff-modal-title" className="text-lg font-bold text-brand-primary">
+              {isDraftMode ? 'Duyệt bản sửa song song (Draft)' : 'Duyệt & Xuất bản bài viết'}
+            </h2>
+            <p className="mt-0.5 truncate text-sm font-medium text-text-main">{post.titleVi}</p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng hộp thoại duyệt bài"
+            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-brand-primary/15 text-text-main/70 hover:bg-surface-soft"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+          {hasPendingDraft && hasPendingPost ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-primary/12 bg-surface-soft/60 p-2">
+              <button
+                type="button"
+                onClick={() => setTarget('DRAFT')}
+                className={`min-h-11 cursor-pointer rounded-xl px-3.5 text-xs font-semibold ${
+                  target === 'DRAFT' ? 'bg-brand-primary text-white' : 'text-text-main'
+                }`}
+              >
+                Duyệt bản sửa song song
+              </button>
+              <button
+                type="button"
+                onClick={() => setTarget('POST')}
+                className={`min-h-11 cursor-pointer rounded-xl px-3.5 text-xs font-semibold ${
+                  target === 'POST' ? 'bg-brand-primary text-white' : 'text-text-main'
+                }`}
+              >
+                Duyệt bài gốc
+              </button>
+            </div>
+          ) : null}
+
+          {isDraftMode && activeDraft ? (
+            <div className="space-y-4">
+              {post.status !== 'PUBLISHED' ? (
+                <div className="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50 p-3.5 text-xs text-brand-secondary">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <p>
+                    Bài gốc hiện chưa ở trạng thái <strong>Đã xuất bản</strong> ({post.status}).
+                    Gộp bản sửa chỉ cập nhật nội dung bài gốc và <strong>không</strong> tự động đẩy
+                    lên trang công khai.
+                  </p>
+                </div>
+              ) : null}
+
+              {isStaleDraft ? (
+                <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <p>
+                      Cảnh báo xung đột phiên bản: bản sửa được tạo từ{' '}
+                      <strong>v{activeDraft.baseVersion}</strong>, nhưng bài gốc đã cập nhật lên{' '}
+                      <strong>v{post.version}</strong>.
+                    </p>
+                  </div>
+                  <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={forceOverwriteStaleDraft}
+                      onChange={(event) => setForceOverwriteStaleDraft(event.target.checked)}
+                      className="h-4 w-4 accent-brand-primary"
+                    />
+                    <span>Tôi đã kiểm tra diff và xác nhận ghi đè bài gốc hiện tại</span>
+                  </label>
+                </div>
+              ) : null}
+
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-brand-primary">
+                  <GitCompareArrows className="h-4 w-4" aria-hidden="true" />
+                  <span>Các trường thay đổi ({diffItems.length})</span>
+                </div>
+
+                {diffItems.length === 0 ? (
+                  <p className="rounded-xl border border-brand-primary/10 bg-surface-soft/50 p-3 text-xs text-text-main/75">
+                    Nội dung bản sửa hiện trùng khớp với bài gốc.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {diffItems.map((diff) => (
+                      <div
+                        key={diff.key}
+                        className="rounded-xl border border-brand-primary/12 bg-surface-soft/45 p-3 text-xs"
+                      >
+                        <p className="font-semibold text-brand-primary">{diff.label}</p>
+                        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                          <div className="rounded-lg border border-red-200/80 bg-red-50/60 p-2.5">
+                            <p className="mb-1 text-[11px] font-semibold text-red-800">
+                              Bản đang có
+                            </p>
+                            <p className="whitespace-pre-line break-words text-text-main/85">
+                              {diff.before}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/60 p-2.5">
+                            <p className="mb-1 text-[11px] font-semibold text-brand-primary">
+                              Đề xuất mới
+                            </p>
+                            <p className="whitespace-pre-line break-words text-text-main">
+                              {diff.after}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-brand-primary/12 bg-surface-soft/70 p-4">
+              <label
+                htmlFor="review-schedule-input"
+                className="mb-1.5 block text-xs font-semibold text-brand-primary"
+              >
+                Đặt lịch xuất bản (Giờ Việt Nam — UTC+7, nếu chọn &ldquo;Đặt lịch đăng&rdquo;)
+              </label>
+              <input
+                id="review-schedule-input"
+                type="datetime-local"
+                value={scheduleLocal}
+                onChange={(event) => setScheduleLocal(event.target.value)}
+                className="min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
+              />
+            </div>
+          )}
+
+          <div className="rounded-xl border border-red-200/70 bg-red-50/40 p-4">
+            <label
+              htmlFor="review-rejection-reason"
+              className="mb-1.5 block text-xs font-semibold text-red-900"
+            >
+              Lý do từ chối (bắt buộc tối thiểu 3 ký tự nếu bấm &ldquo;Từ chối&rdquo;)
+            </label>
+            <textarea
+              id="review-rejection-reason"
+              rows={2}
+              value={rejectionReason}
+              onChange={(event) => setRejectionReason(event.target.value)}
+              placeholder="Ví dụ: Vui lòng bổ sung mô tả tiếng Anh và kiểm tra lại ảnh bìa..."
+              className="w-full rounded-xl border border-red-200 bg-surface px-3.5 py-2.5 text-sm text-text-main focus:border-red-500 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-brand-primary/10 bg-surface px-6 py-4">
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={onClose}
+            className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-brand-primary/20 px-4 text-sm font-medium text-text-main hover:bg-surface-soft"
+          >
+            Đóng
+          </button>
+
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => void submitReview('RETURN_TO_DRAFT')}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 text-sm font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+          >
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            <span>Trả về nháp</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => void submitReview('REJECT')}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-red-700 px-3.5 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50"
+          >
+            <XCircle className="h-4 w-4" aria-hidden="true" />
+            <span>Từ chối</span>
+          </button>
+
+          {isDraftMode ? (
+            <button
+              type="button"
+              disabled={submitting || (isStaleDraft && !forceOverwriteStaleDraft)}
+              onClick={() => void submitReview('APPROVE_DRAFT')}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {submitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>Gộp bản sửa</span>
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void submitReview('SCHEDULE')}
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-brand-secondary px-4 text-sm font-semibold text-white hover:bg-brand-secondary/90 disabled:opacity-50"
+              >
+                <CalendarClock className="h-4 w-4" aria-hidden="true" />
+                <span>Đặt lịch đăng</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void submitReview('PUBLISH_NOW')}
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-primary/90 disabled:opacity-50"
+              >
+                {submitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>Xuất bản ngay</span>
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function PostReviewDiffModal(props: PostReviewDiffModalProps) {
+  if (!props.post) {
+    return null;
+  }
+  return <PostReviewDiffContent key={props.post.id} {...props} post={props.post} />;
+}

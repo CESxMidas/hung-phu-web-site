@@ -1,13 +1,95 @@
 'use client';
 
-import { ArrowRight, Building2, FileText, UserCog, Users } from 'lucide-react';
+import {
+  ArrowRight,
+  Building2,
+  ClipboardCheck,
+  Clock,
+  Eye,
+  FileCheck2,
+  FileText,
+  Loader2,
+  UserCog,
+  Users,
+} from 'lucide-react';
 import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import type { DashboardSummaryResponse, PostWithRelations } from '@hungphu/shared';
 import { useAdminSession } from '@/components/AdminSessionProvider';
+import { PostQuickViewModal } from '@/components/posts/PostQuickViewModal';
+import { PostReviewDiffModal } from '@/components/posts/PostReviewDiffModal';
+import { CardSkeleton } from '@/components/ui/Skeletons';
+import { ApiError, apiFetch } from '@/lib/api-client';
 import { usePageTitle } from '@/lib/use-page-title';
+import { formatVnShortDateTime } from '@/lib/vn-datetime';
 
 export default function AdminDashboardPage() {
   usePageTitle('Tổng quan');
   const { user } = useAdminSession();
+  const [summary, setSummary] = useState<DashboardSummaryResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadingPostId, setLoadingPostId] = useState<string | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<PostWithRelations | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<PostWithRelations | null>(null);
+
+  const refreshSummary = useCallback(async (): Promise<void> => {
+    try {
+      const data = await apiFetch<DashboardSummaryResponse>('/admin/dashboard/summary');
+      setSummary(data);
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : 'Không thể tải số liệu tổng quan.');
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function initSummary(): Promise<void> {
+      try {
+        const data = await apiFetch<DashboardSummaryResponse>('/admin/dashboard/summary');
+        if (active) {
+          setSummary(data);
+        }
+      } catch (error) {
+        if (active) {
+          toast.error(
+            error instanceof ApiError ? error.message : 'Không thể tải số liệu tổng quan.'
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void initSummary();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function openPendingPost(postId: string, mode: 'PREVIEW' | 'REVIEW'): Promise<void> {
+    setLoadingPostId(postId);
+    try {
+      const post = await apiFetch<PostWithRelations>(`/admin/posts/${postId}`);
+      if (mode === 'PREVIEW') {
+        setPreviewTarget(post);
+      } else {
+        setReviewTarget(post);
+      }
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : 'Không thể tải bài viết.');
+    } finally {
+      setLoadingPostId(null);
+    }
+  }
+
+  function handlePostUpdated(updated: PostWithRelations): void {
+    setPreviewTarget((prev) => (prev?.id === updated.id ? updated : prev));
+    void refreshSummary();
+  }
 
   const canManageBrands = user.role === 'ADMIN' || user.permissions.includes('MANAGE_BRANDS');
   const canManagePosts = user.role === 'ADMIN' || user.permissions.includes('MANAGE_POSTS');
@@ -45,24 +127,278 @@ export default function AdminDashboardPage() {
   ].filter((item) => item.visible);
 
   return (
-    <div className="space-y-6">
-        <header>
-          <h1 className="text-2xl font-bold tracking-tight text-brand-primary">
-            Tổng quan hệ thống
-          </h1>
-          <p className="mt-1 text-sm text-text-main/75">
-            Chọn nhanh phân hệ quản trị phù hợp với quyền hạn của bạn.
-          </p>
+    <>
+      <div className="space-y-8">
+        <header className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-brand-primary">
+              Tổng quan hệ thống
+            </h1>
+            <p className="mt-1 text-sm text-text-main/75">
+              {isAdmin
+                ? 'Theo dõi toàn bộ trạng thái nội dung, hàng đợi chờ duyệt và nhân sự CMS.'
+                : 'Theo dõi nhanh các đầu việc và bài viết thuộc phạm vi quyền hạn của bạn.'}
+            </p>
+          </div>
+          {canManagePosts ? (
+            <Link
+              href="/posts/new"
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white shadow-sm hover:bg-brand-primary/90"
+            >
+              <span>Viết bài mới</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          ) : null}
         </header>
 
-        <section aria-label="Lối tắt quản trị" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {loading ? (
+          <CardSkeleton count={4} />
+        ) : summary ? (
+          <>
+            {summary.scope === 'ADMIN' ? (
+              <section
+                aria-label="Chỉ số tổng quan quản trị"
+                className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+              >
+                <div className="rounded-2xl border border-brand-primary/12 bg-surface p-5 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-text-main/60">
+                      Hệ sinh thái
+                    </span>
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-primary/10 text-brand-primary">
+                      <Building2 className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                  </div>
+                  <p className="mt-3 text-3xl font-bold text-brand-primary">
+                    {summary.ecosystems?.total ?? 0}
+                  </p>
+                  <p className="mt-1.5 text-xs text-text-main/75">
+                    {summary.ecosystems?.publicCount ?? 0} hiển thị ·{' '}
+                    {summary.ecosystems?.scheduledCount ?? 0} hẹn giờ ·{' '}
+                    {summary.ecosystems?.hiddenCount ?? 0} ẩn
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-amber-300/60 bg-surface p-5 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-amber-900/80">
+                      Chờ duyệt
+                    </span>
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-900">
+                      <Clock className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                  </div>
+                  <p className="mt-3 text-3xl font-bold text-amber-900">
+                    {summary.pendingReview?.total ?? 0}
+                  </p>
+                  <p className="mt-1.5 text-xs text-text-main/75">
+                    {summary.pendingReview?.pendingPosts ?? 0} bài mới ·{' '}
+                    {summary.pendingReview?.pendingDrafts ?? 0} bản sửa chờ duyệt
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-brand-primary/12 bg-surface p-5 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-text-main/60">
+                      Bài viết công khai
+                    </span>
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-secondary/10 text-brand-secondary">
+                      <FileCheck2 className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                  </div>
+                  <p className="mt-3 text-3xl font-bold text-brand-secondary">
+                    {(summary.posts?.publishedCount ?? 0) + (summary.posts?.scheduledCount ?? 0)}
+                  </p>
+                  <p className="mt-1.5 text-xs text-text-main/75">
+                    {summary.posts?.publishedCount ?? 0} đã đăng ·{' '}
+                    {summary.posts?.scheduledCount ?? 0} đang lên lịch
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-brand-primary/12 bg-surface p-5 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-text-main/60">
+                      Nhân sự CMS
+                    </span>
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-accent/25 text-brand-primary">
+                      <Users className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                  </div>
+                  <p className="mt-3 text-3xl font-bold text-brand-primary">
+                    {summary.staff?.total ?? 0}
+                  </p>
+                  <p className="mt-1.5 text-xs text-text-main/75">
+                    {summary.staff?.activeCount ?? 0} hoạt động ·{' '}
+                    {summary.staff?.pendingActivationCount ?? 0} chờ kích hoạt
+                  </p>
+                </div>
+              </section>
+            ) : (
+              <section
+                aria-label="Chỉ số công việc của bạn"
+                className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+              >
+                {summary.myPosts ? (
+                  <>
+                    <div className="rounded-2xl border border-brand-primary/12 bg-surface p-5 shadow-sm">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-text-main/60">
+                        Bài viết của tôi
+                      </span>
+                      <p className="mt-3 text-3xl font-bold text-brand-primary">
+                        {summary.myPosts.total}
+                      </p>
+                      <p className="mt-1.5 text-xs text-text-main/75">
+                        {summary.myPosts.publishedCount} đã xuất bản
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-amber-300/60 bg-surface p-5 shadow-sm">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-amber-900/80">
+                        Đang chờ duyệt
+                      </span>
+                      <p className="mt-3 text-3xl font-bold text-amber-900">
+                        {summary.myPosts.pendingCount}
+                      </p>
+                      <p className="mt-1.5 text-xs text-text-main/75">
+                        Bao gồm bài mới và bản sửa
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-red-200 bg-surface p-5 shadow-sm">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-red-800/85">
+                        Cần chỉnh sửa lại
+                      </span>
+                      <p className="mt-3 text-3xl font-bold text-red-700">
+                        {summary.myPosts.rejectedCount}
+                      </p>
+                      <p className="mt-1.5 text-xs text-text-main/75">
+                        Bài hoặc bản sửa bị từ chối
+                      </p>
+                    </div>
+                  </>
+                ) : null}
+
+                {summary.ecosystems ? (
+                  <div className="rounded-2xl border border-brand-primary/12 bg-surface p-5 shadow-sm">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-text-main/60">
+                      Hệ sinh thái
+                    </span>
+                    <p className="mt-3 text-3xl font-bold text-brand-primary">
+                      {summary.ecosystems.total}
+                    </p>
+                    <p className="mt-1.5 text-xs text-text-main/75">
+                      {summary.ecosystems.publicCount} hiển thị ·{' '}
+                      {summary.ecosystems.scheduledCount} hẹn giờ ·{' '}
+                      {summary.ecosystems.hiddenCount} ẩn
+                    </p>
+                  </div>
+                ) : null}
+              </section>
+            )}
+
+            {summary.scope === 'ADMIN' ? (
+              <section
+                aria-label="Hàng đợi chờ duyệt"
+                className="rounded-2xl border border-brand-primary/12 bg-surface p-5 shadow-sm"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-primary/10 pb-4">
+                  <div>
+                    <h2 className="text-lg font-bold text-brand-primary">
+                      Hàng đợi bài viết chờ duyệt
+                    </h2>
+                    <p className="mt-0.5 text-xs text-text-main/70">
+                      10 bài viết hoặc bản sửa song song mới gửi gần nhất cần Quản trị viên xử lý.
+                    </p>
+                  </div>
+                  <Link
+                    href="/posts"
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-brand-primary/20 px-3.5 text-xs font-semibold text-brand-primary hover:bg-surface-soft"
+                  >
+                    <span>Xem tất cả bài viết</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </div>
+
+                {summary.pendingItems.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-text-main/70">
+                    Hiện không có bài viết hay bản sửa nào đang chờ duyệt.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-brand-primary/10">
+                    {summary.pendingItems.map((item) => {
+                      const isLoadingRow = loadingPostId === item.postId;
+                      return (
+                        <div
+                          key={`${item.kind}-${item.postId}`}
+                          className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                  item.kind === 'DRAFT'
+                                    ? 'bg-blue-100 text-brand-secondary'
+                                    : 'bg-amber-100 text-amber-900'
+                                }`}
+                              >
+                                {item.kind === 'DRAFT' ? 'Bản sửa chờ duyệt' : 'Bài mới chờ duyệt'}
+                              </span>
+                              <span className="text-xs text-text-main/65">
+                                {item.brandNameVi ?? 'Tin chung Hưng Phú'}
+                              </span>
+                              <span className="text-xs text-text-main/60">
+                                · {item.authorName ?? 'Nhân sự CMS'}
+                              </span>
+                            </div>
+                            <p className="truncate text-sm font-semibold text-brand-primary">
+                              {item.titleVi}
+                            </p>
+                            <p className="text-xs text-text-main/60">
+                              Cập nhật: {formatVnShortDateTime(item.updatedAt)} VN · /{item.slug}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={isLoadingRow}
+                              onClick={() => void openPendingPost(item.postId, 'PREVIEW')}
+                              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-brand-primary/20 px-3 text-xs font-semibold text-brand-primary hover:bg-surface-soft disabled:opacity-50"
+                            >
+                              {isLoadingRow ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                              <span>Xem nhanh</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isLoadingRow}
+                              onClick={() => void openPendingPost(item.postId, 'REVIEW')}
+                              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-brand-secondary px-3.5 text-xs font-semibold text-white hover:bg-brand-secondary/90 disabled:opacity-50"
+                            >
+                              <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Duyệt ngay</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            ) : null}
+          </>
+        ) : null}
+
+        <section aria-label="Lối tắt quản trị" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {quickActions.map((action) => {
             const Icon = action.icon;
             return (
               <Link
                 key={action.href}
                 href={action.href}
-                className="group flex flex-col justify-between rounded-2xl border border-brand-primary/12 bg-surface p-5 transition-colors hover:border-brand-primary/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+                className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-brand-primary/12 bg-surface p-5 transition-colors hover:border-brand-primary/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
               >
                 <div>
                   <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-primary/10 text-brand-primary">
@@ -88,5 +424,22 @@ export default function AdminDashboardPage() {
           })}
         </section>
       </div>
+
+      <PostQuickViewModal
+        post={previewTarget}
+        isAdmin={isAdmin}
+        onClose={() => setPreviewTarget(null)}
+        onPostUpdated={handlePostUpdated}
+        onOpenReview={(target) => setReviewTarget(target)}
+      />
+
+      {isAdmin ? (
+        <PostReviewDiffModal
+          post={reviewTarget}
+          onClose={() => setReviewTarget(null)}
+          onPostUpdated={handlePostUpdated}
+        />
+      ) : null}
+    </>
   );
 }
