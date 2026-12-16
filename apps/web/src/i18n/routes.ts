@@ -23,7 +23,7 @@ export function getContactAnchorPath(locale: Locale): string {
 }
 
 export function getPrivacyPath(locale: Locale): string {
-  return locale === 'vi' ? '/vi#lien-he' : '/en#lien-he';
+  return locale === 'vi' ? '/vi/chinh-sach-bao-mat' : '/en/privacy-policy';
 }
 
 // Chuyển đổi URL giữa /vi và /en nhưng vẫn giữ nguyên đúng trang đang xem
@@ -38,6 +38,10 @@ export function switchLocalePath(pathname: string, targetLocale: Locale): string
   const enBrandMatch = /^\/en\/brands\/([^/]+)$/.exec(clean);
   if (enBrandMatch?.[1]) {
     return getBrandDetailPath(targetLocale, enBrandMatch[1]);
+  }
+
+  if (clean === '/vi/chinh-sach-bao-mat' || clean === '/en/privacy-policy') {
+    return getPrivacyPath(targetLocale);
   }
 
   if (clean === '/vi' || clean === '/en' || clean === '/') {

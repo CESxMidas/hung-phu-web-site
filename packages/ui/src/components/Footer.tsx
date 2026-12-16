@@ -6,6 +6,7 @@ export interface FooterProps {
   locale: Locale;
   companyName: string;
   slogan: string;
+  description?: string;
   logo: ReactNode;
   hotlineLabel: string;
   hotlineValue: string;
@@ -25,6 +26,7 @@ export interface FooterProps {
 export function Footer({
   companyName,
   slogan,
+  description,
   logo,
   hotlineLabel,
   hotlineValue,
@@ -52,6 +54,9 @@ export function Footer({
               <p className="mt-0.5 text-sm font-medium text-brand-secondary">{slogan}</p>
             </div>
           </div>
+          {description ? (
+            <p className="max-w-sm text-sm leading-relaxed text-text-main/75">{description}</p>
+          ) : null}
         </div>
 
         {/* Cột 2: Liên kết điều hướng */}

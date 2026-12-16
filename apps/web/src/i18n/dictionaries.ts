@@ -37,6 +37,10 @@ export interface WebDictionary {
     cardCta: string;
     emptyNotice: string;
     apiUnavailableNotice: string;
+    filteringBy: string;
+    clearFilter: string;
+    noSearchResults: string;
+    updatingBadge: string;
   };
   building: {
     title: string;
@@ -56,6 +60,7 @@ export interface WebDictionary {
   footer: {
     companyName: string;
     slogan: string;
+    description: string;
     navigationTitle: string;
     contactTitle: string;
     hotlineLabel: string;
@@ -73,6 +78,14 @@ export interface WebDictionary {
     serverErrorDescription: string;
     backHome: string;
     tryAgain: string;
+  };
+  privacy: {
+    metaTitle: string;
+    metaDescription: string;
+    title: string;
+    subtitle: string;
+    backHome: string;
+    sections: { heading: string; body: string }[];
   };
 }
 
@@ -117,6 +130,10 @@ export function getDictionary(locale: Locale): WebDictionary {
         emptyNotice: 'Brand information is being updated.',
         apiUnavailableNotice:
           'Brand data is temporarily unavailable. Please try reloading shortly.',
+        filteringBy: 'Filtering by',
+        clearFilter: 'Clear filter',
+        noSearchResults: 'No brands matched your search keyword.',
+        updatingBadge: 'Updating',
       },
       building: {
         title: 'Hung Phu Commercial Complex',
@@ -142,6 +159,8 @@ export function getDictionary(locale: Locale): WebDictionary {
       footer: {
         companyName: SITE_PLACEHOLDER_CONFIG.companyNameEn,
         slogan: 'Elevated Living',
+        description:
+          'Integrated coffee, supermarket, dining, and banquet hospitality ecosystem serving Hung Phu Urban Area residents every day.',
         navigationTitle: 'Navigation',
         contactTitle: 'Contact Information',
         hotlineLabel: 'Hotline',
@@ -165,6 +184,29 @@ export function getDictionary(locale: Locale): WebDictionary {
           'We encountered a temporary issue loading this page. Please try again in a moment.',
         backHome: 'Back to Home',
         tryAgain: 'Try again',
+      },
+      privacy: {
+        metaTitle: 'Privacy Policy | Hung Phu Ecosystem',
+        metaDescription:
+          'How Hung Phu Investment - Service - Tourism Co., Ltd collects, stores, and protects contact information.',
+        title: 'Privacy Policy',
+        subtitle:
+          'Commitment to protecting personal contact information submitted on the Hung Phu Ecosystem website.',
+        backHome: 'Back to Home',
+        sections: [
+          {
+            heading: '1. Information We Collect',
+            body: 'When you submit an inquiry or contact request, we only collect the information you explicitly provide (full name, phone number, email address, subject, and message) with your affirmative consent.',
+          },
+          {
+            heading: '2. Purpose & 24-Month Retention',
+            body: 'Contact data is used solely to respond to resident inquiries, partnership requests, and service support. We retain submitted contact records for up to 24 months and never sell or share them with unrelated third parties.',
+          },
+          {
+            heading: '3. Right to Request Deletion Within 72 Hours',
+            body: 'You may request access, correction, or permanent deletion of your submitted contact data at any time via our official hotline or email. Verified deletion requests are completed within 72 hours.',
+          },
+        ],
       },
     };
   }
@@ -208,6 +250,10 @@ export function getDictionary(locale: Locale): WebDictionary {
       emptyNotice: 'Danh sách thương hiệu đang được cập nhật.',
       apiUnavailableNotice:
         'Không thể tải dữ liệu thương hiệu lúc này. Vui lòng tải lại trang sau ít phút.',
+      filteringBy: 'Đang lọc theo',
+      clearFilter: 'Xóa bộ lọc',
+      noSearchResults: 'Không tìm thấy thương hiệu phù hợp với từ khóa bạn nhập.',
+      updatingBadge: 'Đang cập nhật',
     },
     building: {
       title: 'Tòa nhà Thương mại Hưng Phú',
@@ -233,6 +279,8 @@ export function getDictionary(locale: Locale): WebDictionary {
     footer: {
       companyName: SITE_PLACEHOLDER_CONFIG.companyNameVi,
       slogan: SITE_PLACEHOLDER_CONFIG.sloganVi,
+      description:
+        'Hệ sinh thái cà phê, siêu thị, ẩm thực và tiệc cưới đồng bộ phục vụ cộng đồng cư dân Khu đô thị Hưng Phú mỗi ngày.',
       navigationTitle: 'Điều hướng',
       contactTitle: 'Thông tin liên hệ',
       hotlineLabel: 'Hotline',
@@ -256,6 +304,29 @@ export function getDictionary(locale: Locale): WebDictionary {
         'Hệ thống đang gặp trục trặc khi tải nội dung. Vui lòng thử lại sau ít phút.',
       backHome: 'Về trang chủ',
       tryAgain: 'Thử lại',
+    },
+    privacy: {
+      metaTitle: 'Chính sách bảo mật | Hệ sinh thái Hưng Phú',
+      metaDescription:
+        'Quy định thu thập, lưu trữ 24 tháng và quyền yêu cầu xóa dữ liệu liên hệ trong 72 giờ của Công ty TNHH Đầu tư – Dịch vụ – Du lịch Hưng Phú.',
+      title: 'Chính sách bảo mật',
+      subtitle:
+        'Cam kết bảo vệ thông tin cá nhân của cư dân và khách hàng khi gửi yêu cầu liên hệ trên website Hệ sinh thái Hưng Phú.',
+      backHome: 'Về trang chủ',
+      sections: [
+        {
+          heading: '1. Phạm vi thu thập thông tin',
+          body: 'Khi bạn gửi yêu cầu liên hệ hoặc hợp tác, chúng tôi chỉ thu thập các thông tin do bạn chủ động cung cấp (họ tên, số điện thoại, email, chủ đề và nội dung) sau khi bạn tích chọn đồng ý thu thập dữ liệu.',
+        },
+        {
+          heading: '2. Mục đích sử dụng & Thời hạn lưu trữ 24 tháng',
+          body: 'Thông tin chỉ được sử dụng để phản hồi thắc mắc, hỗ trợ cư dân và trao đổi hợp tác dịch vụ. Dữ liệu liên hệ được lưu trữ tối đa 24 tháng và không chia sẻ hay mua bán cho bên thứ ba không liên quan.',
+        },
+        {
+          heading: '3. Quyền yêu cầu xóa dữ liệu trong 72 giờ',
+          body: 'Bạn có quyền yêu cầu kiểm tra, chỉnh sửa hoặc xóa vĩnh viễn thông tin liên hệ của mình bất kỳ lúc nào qua Hotline hoặc email chính thức. Yêu cầu xóa dữ liệu hợp lệ sẽ được xử lý hoàn tất trong vòng 72 giờ.',
+        },
+      ],
     },
   };
 }

@@ -17,6 +17,7 @@ export function SiteFooter({ locale }: SiteFooterProps) {
         locale={locale}
         companyName={dict.companyName}
         slogan={dict.slogan}
+        description={dict.description}
         logo={
           <Image
             src="/images/hung-phu-logo.webp"

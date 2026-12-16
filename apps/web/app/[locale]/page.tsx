@@ -2,20 +2,23 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2, X } from 'lucide-react';
 import { SITE_PLACEHOLDER_CONFIG } from '@hungphu/shared';
+import { FadeInSection } from '@/src/components/FadeInSection';
 import { WebBrandCard } from '@/src/components/WebBrandCard';
 import { getDictionary } from '@/src/i18n/dictionaries';
 import {
   getBrandDetailPath,
   getContactAnchorPath,
   getEcosystemAnchorPath,
+  getHomePath,
   isSupportedLocale,
 } from '@/src/i18n/routes';
 import { fetchPublicBrands } from '@/src/lib/api';
 
 interface HomePageProps {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<{ q?: string }>;
 }
 
 export async function generateMetadata({ params }: HomePageProps): Promise<Metadata> {
@@ -47,14 +50,26 @@ export async function generateMetadata({ params }: HomePageProps): Promise<Metad
   };
 }
 
-export default async function LocalizedHomePage({ params }: HomePageProps) {
+export default async function LocalizedHomePage({ params, searchParams }: HomePageProps) {
   const { locale } = await params;
   if (!isSupportedLocale(locale)) {
     notFound();
   }
 
+  const resolvedSearch = await searchParams;
+  const query = resolvedSearch.q?.trim() ?? '';
+  const normalizedQuery = query.toLowerCase();
+
   const dict = getDictionary(locale);
   const { brands, unavailable } = await fetchPublicBrands();
+
+  const filteredBrands = normalizedQuery
+    ? brands.filter((brand) =>
+        [brand.nameVi, brand.nameEn, brand.descriptionVi, brand.descriptionEn].some((field) =>
+          field.toLowerCase().includes(normalizedQuery)
+        )
+      )
+    : brands;
 
   return (
     <main>
@@ -89,14 +104,14 @@ export default async function LocalizedHomePage({ params }: HomePageProps) {
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 <Link
                   href={getEcosystemAnchorPath(locale)}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-primary px-6 py-2.5 text-sm font-semibold text-white ring-1 ring-white/25 transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-accent px-6 py-2.5 text-sm font-semibold text-brand-primary transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   <span>{dict.hero.primaryCta}</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link
                   href={getContactAnchorPath(locale)}
-                  className="inline-flex min-h-11 items-center rounded-lg bg-surface px-6 py-2.5 text-sm font-semibold text-brand-primary transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex min-h-11 items-center rounded-lg border border-white/40 bg-white/15 px-6 py-2.5 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   {dict.hero.secondaryCta}
                 </Link>
@@ -111,51 +126,76 @@ export default async function LocalizedHomePage({ params }: HomePageProps) {
         id="he-sinh-thai"
         className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8 lg:py-20"
       >
-        <div className="max-w-2xl">
-          <h2 className="text-2xl font-bold tracking-tight text-brand-primary sm:text-3xl">
-            {dict.ecosystem.title}
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-text-main/80 sm:text-base">
-            {dict.ecosystem.subtitle}
-          </p>
-        </div>
+        <FadeInSection>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <h2 className="text-2xl font-bold tracking-tight text-brand-primary sm:text-3xl">
+                {dict.ecosystem.title}
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-text-main/80 sm:text-base">
+                {dict.ecosystem.subtitle}
+              </p>
+            </div>
 
-        {unavailable ? (
-          <div
-            role="status"
-            className="mt-8 rounded-2xl border border-brand-primary/15 bg-surface p-6 text-sm text-text-main/80"
-          >
-            {dict.ecosystem.apiUnavailableNotice}
+            {query ? (
+              <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-brand-primary/20 bg-surface px-4 py-1.5 text-sm text-text-main">
+                <span>
+                  {dict.ecosystem.filteringBy}:{' '}
+                  <strong className="font-semibold text-brand-primary">{query}</strong>
+                </span>
+                <Link
+                  href={getHomePath(locale)}
+                  className="inline-flex min-h-9 items-center gap-1 rounded-full bg-surface-soft px-2.5 text-xs font-medium text-brand-secondary hover:bg-brand-primary/10 hover:text-brand-primary"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{dict.ecosystem.clearFilter}</span>
+                </Link>
+              </div>
+            ) : null}
           </div>
-        ) : brands.length === 0 ? (
-          <div className="mt-8 rounded-2xl border border-brand-primary/15 bg-surface p-6 text-sm text-text-main/80">
-            {dict.ecosystem.emptyNotice}
-          </div>
-        ) : (
-          <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {brands.map((brand) => {
-              const name = locale === 'vi' ? brand.nameVi : brand.nameEn;
-              const description = locale === 'vi' ? brand.descriptionVi : brand.descriptionEn;
-              const href = getBrandDetailPath(locale, brand.slug);
 
-              return (
-                <WebBrandCard
-                  key={brand.id}
-                  name={name}
-                  description={description}
-                  imageUrl={brand.logoUrl}
-                  href={href}
-                  ctaLabel={dict.ecosystem.cardCta}
-                />
-              );
-            })}
-          </div>
-        )}
+          {unavailable ? (
+            <div
+              role="status"
+              className="mt-8 rounded-2xl border border-brand-primary/15 bg-surface p-6 text-sm text-text-main/80"
+            >
+              {dict.ecosystem.apiUnavailableNotice}
+            </div>
+          ) : filteredBrands.length === 0 ? (
+            <div className="mt-8 rounded-2xl border border-brand-primary/15 bg-surface p-6 text-sm text-text-main/80">
+              {query ? dict.ecosystem.noSearchResults : dict.ecosystem.emptyNotice}
+            </div>
+          ) : (
+            <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {filteredBrands.map((brand) => {
+                const name = locale === 'vi' ? brand.nameVi : brand.nameEn;
+                const description = locale === 'vi' ? brand.descriptionVi : brand.descriptionEn;
+                const href = getBrandDetailPath(locale, brand.slug);
+                const isUpdating =
+                  description.trim().toLowerCase() === 'đang cập nhật' ||
+                  description.trim().toLowerCase() === 'updating' ||
+                  (brand.slug === 'wedding-banquet' && description.trim().length < 55);
+
+                return (
+                  <WebBrandCard
+                    key={brand.id}
+                    name={name}
+                    description={description}
+                    imageUrl={brand.logoUrl}
+                    statusBadge={isUpdating ? dict.ecosystem.updatingBadge : undefined}
+                    href={href}
+                    ctaLabel={dict.ecosystem.cardCta}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </FadeInSection>
       </section>
 
       {/* Giới thiệu Tòa nhà Thương mại Hưng Phú */}
       <section className="border-t border-brand-primary/10 bg-surface py-14 sm:py-16 lg:py-20">
-        <div className="mx-auto grid w-full max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
+        <FadeInSection className="mx-auto grid w-full max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
           <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-surface-soft lg:col-span-6">
             <Image
               src="/images/hung-phu-building.jpg"
@@ -197,7 +237,7 @@ export default async function LocalizedHomePage({ params }: HomePageProps) {
               </Link>
             </div>
           </div>
-        </div>
+        </FadeInSection>
       </section>
     </main>
   );

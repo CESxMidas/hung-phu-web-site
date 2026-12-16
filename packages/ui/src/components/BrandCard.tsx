@@ -11,6 +11,7 @@ export interface BrandCardProps {
   ctaLabel: string;
   imageUrl?: string | null;
   fallbackImageUrl?: string;
+  statusBadge?: string;
   renderLink?: (href: string, className: string, children: ReactNode) => ReactNode;
 }
 
@@ -23,6 +24,7 @@ export function BrandCard({
   ctaLabel,
   imageUrl,
   fallbackImageUrl = DEFAULT_FALLBACK_IMAGE,
+  statusBadge,
   renderLink,
 }: BrandCardProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -56,6 +58,11 @@ export function BrandCard({
           }}
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none"
         />
+        {statusBadge ? (
+          <span className="absolute left-3 top-3 inline-flex items-center rounded-full bg-brand-accent px-3 py-1 text-xs font-semibold text-brand-primary shadow-sm">
+            {statusBadge}
+          </span>
+        ) : null}
       </div>
 
       <div className="flex flex-1 flex-col justify-between p-5">
