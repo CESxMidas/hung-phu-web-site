@@ -5,12 +5,13 @@ import * as Tooltip from '@radix-ui/react-tooltip';
 import {
   Building2,
   ChevronDown,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  UserCog,
+  UserCircle,
   Users,
   X,
   type LucideIcon,
@@ -129,7 +130,8 @@ export function AdminShell({ user, children }: AdminShellProps) {
           icon: Users,
           visible: user.role === 'ADMIN',
         },
-        { href: '/account', label: 'Tài khoản', icon: UserCog, visible: true },
+        { href: '/profile', label: 'Hồ sơ cá nhân', icon: UserCircle, visible: true },
+        { href: '/change-password', label: 'Đổi mật khẩu', icon: KeyRound, visible: true },
       ],
     },
   ]
@@ -455,11 +457,21 @@ export function AdminShell({ user, children }: AdminShellProps) {
 
                     <DropdownMenu.Item asChild>
                       <Link
-                        href="/account"
+                        href="/profile"
                         className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-text-main outline-none hover:bg-surface-soft focus:bg-surface-soft"
                       >
-                        <UserCog className="h-4 w-4 text-brand-primary" aria-hidden="true" />
-                        <span>Thông tin tài khoản & Đổi mật khẩu</span>
+                        <UserCircle className="h-4 w-4 text-brand-primary" aria-hidden="true" />
+                        <span>Hồ sơ cá nhân</span>
+                      </Link>
+                    </DropdownMenu.Item>
+
+                    <DropdownMenu.Item asChild>
+                      <Link
+                        href="/change-password"
+                        className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-text-main outline-none hover:bg-surface-soft focus:bg-surface-soft"
+                      >
+                        <KeyRound className="h-4 w-4 text-brand-primary" aria-hidden="true" />
+                        <span>Đổi mật khẩu</span>
                       </Link>
                     </DropdownMenu.Item>
 

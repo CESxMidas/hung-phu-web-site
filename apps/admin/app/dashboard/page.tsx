@@ -74,9 +74,9 @@ export default function AdminDashboardPage() {
       visible: isAdmin,
     },
     {
-      href: '/account',
-      title: 'Tài khoản & Bảo mật',
-      description: 'Xem thông tin hồ sơ cá nhân và đổi mật khẩu định kỳ.',
+      href: '/profile',
+      title: 'Hồ sơ cá nhân',
+      description: 'Cập nhật họ tên, ảnh đại diện, số điện thoại và thông tin cá nhân.',
       icon: UserCog,
       visible: true,
     },

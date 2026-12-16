@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Patch,
   Post,
   Req,
   Res,
@@ -30,6 +31,8 @@ import {
   LoginRequestSchema,
   type ResetPasswordRequest,
   ResetPasswordRequestSchema,
+  type UpdateProfileRequest,
+  UpdateProfileRequestSchema,
 } from '@hungphu/shared';
 import type { Request, Response } from 'express';
 import {
@@ -149,5 +152,18 @@ export class AuthController {
     @Body(new ZodValidationPipe(CompleteProfileRequestSchema)) body: CompleteProfileRequest
   ): Promise<{ user: AuthUser }> {
     return this.authService.completeProfile(user.id, body);
+  }
+
+  @Patch('profile')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AuthGuard)
+  @ApiCookieAuth(ACCESS_TOKEN_COOKIE_NAME)
+  @ApiOkResponse({ description: 'Updated authenticated user profile' })
+  @ApiUnauthorizedResponse({ description: 'Missing or invalid authentication cookie' })
+  updateProfile(
+    @CurrentUser() user: AuthUser,
+    @Body(new ZodValidationPipe(UpdateProfileRequestSchema)) body: UpdateProfileRequest
+  ): Promise<{ user: AuthUser }> {
+    return this.authService.updateProfile(user.id, body);
   }
 }

@@ -271,4 +271,40 @@ describe('AuthService & LoginRateLimitService', () => {
     );
     expect(mockPrisma.passwordResetToken.update).toHaveBeenCalledTimes(1);
   });
+
+  it('updateProfile updates own profile fields and returns clean AuthUser', async () => {
+    (mockPrisma.user.update as jest.Mock).mockResolvedValueOnce({
+      id: 'user-1',
+      slug: 'hung-phu-admin',
+      email: 'admin@hungphu.vn',
+      fullName: 'Nguyễn Quản Lý',
+      role: 'ADMIN',
+      permissions: [],
+      avatarUrl: 'https://res.cloudinary.com/demo/image/upload/avatar.webp',
+      phone: '0912345678',
+      dateOfBirth: new Date('1995-05-20T00:00:00.000Z'),
+      profileCompleted: true,
+      isActive: true,
+    });
+
+    const res = await authService.updateProfile('user-1', {
+      fullName: 'Nguyễn Quản Lý',
+      avatarUrl: 'https://res.cloudinary.com/demo/image/upload/avatar.webp',
+      phone: '0912345678',
+      dateOfBirth: '1995-05-20',
+    });
+
+    expect(res.user.fullName).toBe('Nguyễn Quản Lý');
+    expect(res.user.dateOfBirth).toBe('1995-05-20');
+    expect(res.user.profileCompleted).toBe(true);
+    expect(mockPrisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'user-1' },
+        data: expect.objectContaining({
+          fullName: 'Nguyễn Quản Lý',
+          profileCompleted: true,
+        }),
+      })
+    );
+  });
 });

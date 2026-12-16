@@ -143,6 +143,27 @@ export const CompleteProfileRequestSchema = z.object({
 });
 export type CompleteProfileRequest = z.infer<typeof CompleteProfileRequestSchema>;
 
+export const UpdateProfileRequestSchema = z.object({
+  fullName: z.string().trim().min(2, 'Họ tên tối thiểu 2 ký tự').max(100, 'Họ tên tối đa 100 ký tự'),
+  avatarUrl: z.string().trim().url('URL ảnh đại diện không hợp lệ').nullable().optional(),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\d{9,15}$/, 'Số điện thoại phải gồm 9 đến 15 chữ số')
+    .nullable()
+    .optional(),
+  dateOfBirth: z
+    .string()
+    .trim()
+    .refine(
+      (val) => /^\d{4}-\d{2}-\d{2}$/.test(val) && !Number.isNaN(Date.parse(val)),
+      'Ngày sinh không hợp lệ (YYYY-MM-DD)'
+    )
+    .nullable()
+    .optional(),
+});
+export type UpdateProfileRequest = z.infer<typeof UpdateProfileRequestSchema>;
+
 export const PostStatusSchema = z.enum(['DRAFT', 'PENDING_REVIEW', 'PUBLISHED']);
 export type PostStatus = z.infer<typeof PostStatusSchema>;
 

@@ -11,6 +11,7 @@ import {
   PERMISSIONS,
   type Permission,
   type ResetPasswordRequest,
+  type UpdateProfileRequest,
 } from '@hungphu/shared';
 import bcrypt from 'bcryptjs';
 import { MailService } from '../common/mail.service';
@@ -312,6 +313,51 @@ export class AuthService {
         dateOfBirth: new Date(`${input.dateOfBirth}T00:00:00.000Z`),
         profileCompleted: true,
       },
+      select: {
+        id: true,
+        slug: true,
+        email: true,
+        fullName: true,
+        role: true,
+        permissions: true,
+        avatarUrl: true,
+        phone: true,
+        dateOfBirth: true,
+        profileCompleted: true,
+        isActive: true,
+      },
+    });
+
+    return { user: toAuthUser(updated) };
+  }
+
+  async updateProfile(userId: string, input: UpdateProfileRequest): Promise<{ user: AuthUser }> {
+    const data: {
+      fullName: string;
+      avatarUrl?: string | null;
+      phone?: string | null;
+      dateOfBirth?: Date | null;
+      profileCompleted?: boolean;
+    } = {
+      fullName: input.fullName,
+    };
+
+    if (input.avatarUrl !== undefined) {
+      data.avatarUrl = input.avatarUrl;
+    }
+    if (input.phone !== undefined) {
+      data.phone = input.phone;
+    }
+    if (input.dateOfBirth !== undefined) {
+      data.dateOfBirth = input.dateOfBirth ? new Date(`${input.dateOfBirth}T00:00:00.000Z`) : null;
+    }
+    if (input.avatarUrl && input.phone && input.dateOfBirth) {
+      data.profileCompleted = true;
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data,
       select: {
         id: true,
         slug: true,
