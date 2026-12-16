@@ -62,6 +62,9 @@ Tên biến, hàm, thư mục viết bằng tiếng Anh. Nội dung hiển thị
 - Font: dùng font miễn phí hỗ trợ tiếng Việt (gợi ý Be Vietnam Pro hoặc Inter), cấu hình tập trung một chỗ.
 - Mobile-first. Mốc rộng: 640, 768, 1024, 1280, 1536 px. Kiểm tra ở 360, 390, 430, 768, 1024, 1280, 1440, 1920 px.
 - Có hiệu ứng chuyển động nhẹ, tôn trọng `prefers-reduced-motion`.
+- Quy trình thiết kế UI/UX chuẩn:
+  - **Giai đoạn 1 – Khởi tạo & Design System:** Khi tạo dự án mới, trang mới hoặc component phức tạp, luôn đọc `.agents/skills/ui-ux-pro-max/SKILL.md` và `.agents/skills/frontend-design/SKILL.md` trước để chốt bảng màu, typography, phân cấp thị giác và layout chuẩn (tuyệt đối tránh giao diện mẫu mặc định chung chung).
+  - **Giai đoạn 2 – Tinh chỉnh & Hoàn thiện:** Sau khi dựng xong giao diện hoặc khi nhận yêu cầu sửa UI/UX, ưu tiên đọc `.agents/skills/impeccable/SKILL.md` để áp dụng các tiêu chuẩn về khoảng cách, độ tương phản, responsive và chuyển động mượt mà.
 
 ## 6. Yêu cầu chất lượng
 - Tiêu chí: Lighthouse từ 90 ở Performance, SEO, Best Practices, Accessibility; LCP không quá 2,5 giây, INP không quá 200 ms, CLS không quá 0,1.
