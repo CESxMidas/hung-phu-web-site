@@ -195,9 +195,9 @@ export default function AdminProfilePage() {
           </p>
         </header>
 
-        <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
+        <div className="grid gap-6 lg:grid-cols-12 lg:items-stretch">
           {/* Thẻ trái: Profile Summary Card 3 tầng */}
-          <aside className="flex flex-col overflow-hidden rounded-2xl border border-brand-primary/12 bg-surface">
+          <aside className="flex flex-col overflow-hidden rounded-2xl border border-brand-primary/12 bg-surface lg:col-span-5 xl:col-span-4">
             {/* Tầng 1: Header dải màu thương hiệu */}
             <div className="bg-gradient-to-r from-brand-primary/10 via-surface-soft to-brand-accent/15 p-6">
               <div className="flex items-center gap-4">
@@ -308,7 +308,7 @@ export default function AdminProfilePage() {
           </aside>
 
           {/* Thẻ phải: Form chỉnh sửa thông tin gọn sạch */}
-          <section className="flex flex-col rounded-2xl border border-brand-primary/12 bg-surface p-6">
+          <section className="flex flex-col rounded-2xl border border-brand-primary/12 bg-surface p-6 lg:col-span-7 xl:col-span-8">
             <h2 className="text-base font-semibold text-brand-primary">Chỉnh sửa thông tin</h2>
 
             <form
