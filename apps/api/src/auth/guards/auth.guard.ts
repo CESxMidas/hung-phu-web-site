@@ -21,9 +21,11 @@ export class AuthGuard implements CanActivate {
     }
 
     let userId: string | undefined;
+    let tokenVersion: unknown;
     try {
-      const payload = await this.jwtService.verifyAsync<{ sub?: string }>(token);
+      const payload = await this.jwtService.verifyAsync<{ sub?: string; tv?: unknown }>(token);
       userId = payload.sub;
+      tokenVersion = payload.tv;
     } catch {
       throw new UnauthorizedException('Invalid or expired authentication token');
     }
@@ -32,7 +34,7 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException('Invalid authentication token payload');
     }
 
-    // Luôn kiểm tra trạng thái tài khoản từ DB để khóa quyền ngay khi isActive = false
+    // Luôn kiểm tra trạng thái và tokenVersion từ DB để vô hiệu hóa phiên cũ ngay lập tức
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -41,6 +43,7 @@ export class AuthGuard implements CanActivate {
         fullName: true,
         role: true,
         isActive: true,
+        tokenVersion: true,
       },
     });
 
@@ -48,7 +51,17 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException('Account is inactive or not found');
     }
 
-    request.user = user;
+    if (typeof tokenVersion !== 'number' || tokenVersion !== user.tokenVersion) {
+      throw new UnauthorizedException('Session has been revoked');
+    }
+
+    request.user = {
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      role: user.role,
+      isActive: user.isActive,
+    };
     return true;
   }
 }

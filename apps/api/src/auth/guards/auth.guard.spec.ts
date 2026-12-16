@@ -53,32 +53,54 @@ describe('AuthGuard', () => {
   });
 
   it('rejects inactive users even when JWT is valid', async () => {
-    (mockJwtService.verifyAsync as jest.Mock).mockResolvedValue({ sub: 'user-1' });
+    (mockJwtService.verifyAsync as jest.Mock).mockResolvedValue({ sub: 'user-1', tv: 0 });
     (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue({
       id: 'user-1',
       email: 'editor@hungphu.vn',
       fullName: 'Editor',
       role: 'EDITOR',
       isActive: false,
+      tokenVersion: 0,
     });
 
     const { context } = createHttpContext(`${ACCESS_TOKEN_COOKIE_NAME}=valid.token`);
     await expect(guard.canActivate(context)).rejects.toThrow(UnauthorizedException);
   });
 
-  it('attaches clean DB user to request when token and user are valid', async () => {
-    const dbUser = {
+  it('rejects revoked sessions when JWT tv does not match DB tokenVersion', async () => {
+    (mockJwtService.verifyAsync as jest.Mock).mockResolvedValue({ sub: 'user-1', tv: 0 });
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue({
       id: 'user-1',
       email: 'admin@hungphu.vn',
       fullName: 'Admin',
       role: 'ADMIN',
       isActive: true,
-    };
-    (mockJwtService.verifyAsync as jest.Mock).mockResolvedValue({ sub: 'user-1' });
-    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue(dbUser);
+      tokenVersion: 1,
+    });
+
+    const { context } = createHttpContext(`${ACCESS_TOKEN_COOKIE_NAME}=old.token`);
+    await expect(guard.canActivate(context)).rejects.toThrow('Session has been revoked');
+  });
+
+  it('attaches clean DB user to request when token, tv, and user are valid', async () => {
+    (mockJwtService.verifyAsync as jest.Mock).mockResolvedValue({ sub: 'user-1', tv: 2 });
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: 'user-1',
+      email: 'admin@hungphu.vn',
+      fullName: 'Admin',
+      role: 'ADMIN',
+      isActive: true,
+      tokenVersion: 2,
+    });
 
     const { context, request } = createHttpContext(`${ACCESS_TOKEN_COOKIE_NAME}=valid.token`);
     await expect(guard.canActivate(context)).resolves.toBe(true);
-    expect(request.user).toEqual(dbUser);
+    expect(request.user).toEqual({
+      id: 'user-1',
+      email: 'admin@hungphu.vn',
+      fullName: 'Admin',
+      role: 'ADMIN',
+      isActive: true,
+    });
   });
 });

@@ -32,6 +32,7 @@ model User {
   fullName     String   @map("full_name")
   role         UserRole @default(EDITOR)
   isActive     Boolean  @default(true) @map("is_active")
+  tokenVersion Int      @default(0) @map("token_version")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 

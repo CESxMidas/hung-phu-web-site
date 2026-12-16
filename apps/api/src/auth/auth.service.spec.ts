@@ -58,6 +58,7 @@ describe('AuthService & LoginRateLimitService', () => {
       fullName: 'Admin',
       role: 'ADMIN',
       isActive: true,
+      tokenVersion: 0,
       passwordHash: realHash,
     });
 
@@ -72,7 +73,7 @@ describe('AuthService & LoginRateLimitService', () => {
     expect(unknownEmailMessage).toBe(wrongPasswordMessage);
   });
 
-  it('blocks IP with 429 after 5 failed login attempts and resets on success', async () => {
+  it('blocks IP with 429 after 5 failed login attempts and signs sub+tv on success', async () => {
     (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue(null);
     const ip = '10.0.0.1';
 
@@ -97,6 +98,7 @@ describe('AuthService & LoginRateLimitService', () => {
       fullName: 'Admin',
       role: 'ADMIN',
       isActive: true,
+      tokenVersion: 3,
       passwordHash,
     });
     (mockJwtService.signAsync as jest.Mock).mockResolvedValue('signed-jwt');
@@ -108,6 +110,7 @@ describe('AuthService & LoginRateLimitService', () => {
     );
     expect(result.accessToken).toBe('signed-jwt');
     expect(result.user.role).toBe('ADMIN');
+    expect(mockJwtService.signAsync).toHaveBeenCalledWith({ sub: 'user-1', tv: 3 });
   }, 15_000);
 
   it('forgotPassword returns neutral message for unknown user and sends email for active user', async () => {
@@ -138,7 +141,7 @@ describe('AuthService & LoginRateLimitService', () => {
     expect(mockMailService.sendPasswordResetEmail).toHaveBeenCalledTimes(1);
   });
 
-  it('resetPassword rejects expired/used tokens and updates passwordHash for valid token', async () => {
+  it('resetPassword rejects expired tokens and increments tokenVersion on valid token', async () => {
     (mockPrisma.passwordResetToken.findUnique as jest.Mock).mockResolvedValueOnce({
       id: 'tok-1',
       usedAt: null,
@@ -176,11 +179,16 @@ describe('AuthService & LoginRateLimitService', () => {
       '10.0.0.5'
     );
     expect(res.message).toContain('thành công');
-    expect(mockPrisma.user.update).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'user-1' },
+        data: expect.objectContaining({ tokenVersion: { increment: 1 } }),
+      })
+    );
     expect(mockPrisma.passwordResetToken.update).toHaveBeenCalledTimes(1);
   });
 
-  it('changePassword rejects wrong currentPassword and hashes newPassword on success', async () => {
+  it('changePassword rate-limits wrong currentPassword and increments tokenVersion on success', async () => {
     const oldHash = await bcrypt.hash('OldPassword@123', 4);
     (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue({
       id: 'user-1',
@@ -188,20 +196,40 @@ describe('AuthService & LoginRateLimitService', () => {
       passwordHash: oldHash,
     });
 
-    await expect(
-      authService.changePassword('user-1', {
+    for (let i = 0; i < MAX_LOGIN_ATTEMPTS; i += 1) {
+      await expect(
+        authService.changePassword('user-1', {
+          currentPassword: 'WrongPassword@123',
+          newPassword: 'NewPassword@123',
+          confirmPassword: 'NewPassword@123',
+        })
+      ).rejects.toThrow(BadRequestException);
+    }
+
+    try {
+      await authService.changePassword('user-1', {
         currentPassword: 'WrongPassword@123',
         newPassword: 'NewPassword@123',
         confirmPassword: 'NewPassword@123',
-      })
-    ).rejects.toThrow(BadRequestException);
+      });
+      fail('Expected 429 Too Many Requests');
+    } catch (err) {
+      expect(err).toBeInstanceOf(HttpException);
+      expect((err as HttpException).getStatus()).toBe(HttpStatus.TOO_MANY_REQUESTS);
+    }
 
+    rateLimit.reset('change-pw:user-1');
     const res = await authService.changePassword('user-1', {
       currentPassword: 'OldPassword@123',
       newPassword: 'NewPassword@123',
       confirmPassword: 'NewPassword@123',
     });
     expect(res.message).toContain('thành công');
-    expect(mockPrisma.user.update).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'user-1' },
+        data: expect.objectContaining({ tokenVersion: { increment: 1 } }),
+      })
+    );
   });
 });

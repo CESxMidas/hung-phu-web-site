@@ -50,6 +50,7 @@ export class AuthService {
         fullName: true,
         role: true,
         isActive: true,
+        tokenVersion: true,
         passwordHash: true,
       },
     });
@@ -68,7 +69,10 @@ export class AuthService {
 
     this.rateLimit.reset(clientIp);
 
-    const accessToken = await this.jwtService.signAsync({ sub: user.id });
+    const accessToken = await this.jwtService.signAsync({
+      sub: user.id,
+      tv: user.tokenVersion,
+    });
 
     return {
       accessToken,
@@ -163,7 +167,10 @@ export class AuthService {
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: record.user.id },
-        data: { passwordHash },
+        data: {
+          passwordHash,
+          tokenVersion: { increment: 1 },
+        },
       });
 
       await tx.passwordResetToken.update({
@@ -177,6 +184,9 @@ export class AuthService {
   }
 
   async changePassword(userId: string, input: ChangePasswordRequest): Promise<{ message: string }> {
+    const rateKey = `change-pw:${userId}`;
+    this.rateLimit.assertNotRateLimited(rateKey);
+
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -192,13 +202,19 @@ export class AuthService {
 
     const matches = await bcrypt.compare(input.currentPassword, user.passwordHash);
     if (!matches) {
+      this.rateLimit.recordFailure(rateKey);
       throw new BadRequestException('Mật khẩu hiện tại không đúng.');
     }
+
+    this.rateLimit.reset(rateKey);
 
     const passwordHash = await bcrypt.hash(input.newPassword, BCRYPT_COST);
     await this.prisma.user.update({
       where: { id: user.id },
-      data: { passwordHash },
+      data: {
+        passwordHash,
+        tokenVersion: { increment: 1 },
+      },
     });
 
     return { message: 'Đổi mật khẩu thành công.' };

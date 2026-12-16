@@ -6,6 +6,18 @@ interface SendPasswordResetEmailInput {
   resetUrl: string;
 }
 
+const HTML_ESCAPE_MAP: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+export function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (char) => HTML_ESCAPE_MAP[char] ?? char);
+}
+
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
@@ -24,6 +36,9 @@ export class MailService {
       return;
     }
 
+    const safeFullName = escapeHtml(input.fullName);
+    const safeResetUrl = escapeHtml(input.resetUrl);
+
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -35,9 +50,9 @@ export class MailService {
         to: [input.to],
         subject: 'Đặt lại mật khẩu quản trị - Hưng Phú CMS',
         html: [
-          `<p>Xin chào ${input.fullName},</p>`,
+          `<p>Xin chào ${safeFullName},</p>`,
           '<p>Bạn vừa yêu cầu đặt lại mật khẩu cho tài khoản quản trị Hưng Phú CMS.</p>',
-          `<p><a href="${input.resetUrl}">Nhấn vào đây để đặt lại mật khẩu</a> (liên kết có hiệu lực trong 15 phút).</p>`,
+          `<p><a href="${safeResetUrl}">Nhấn vào đây để đặt lại mật khẩu</a> (liên kết có hiệu lực trong 15 phút).</p>`,
           '<p>Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email.</p>',
         ].join(''),
       }),

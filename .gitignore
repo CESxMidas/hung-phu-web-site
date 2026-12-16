@@ -38,3 +38,5 @@ docs/tai-lieu-mat/
 next-env.d.ts
 apps/*/AGENTS.md
 apps/api/src/generated/prisma
+.claude/
+skills-lock.json

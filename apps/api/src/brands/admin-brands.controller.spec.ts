@@ -59,13 +59,14 @@ describe('AdminBrandsController (auth & RBAC)', () => {
   });
 
   it('allows ADMIN on GET /admin/brands and PATCH /admin/brands/:id', async () => {
-    mockJwtService.verifyAsync.mockResolvedValue({ sub: 'admin-1' });
+    mockJwtService.verifyAsync.mockResolvedValue({ sub: 'admin-1', tv: 0 });
     mockPrisma.user.findUnique.mockResolvedValue({
       id: 'admin-1',
       email: 'admin@hungphu.vn',
       fullName: 'Admin',
       role: 'ADMIN',
       isActive: true,
+      tokenVersion: 0,
     });
 
     await request(app.getHttpServer())
@@ -81,13 +82,14 @@ describe('AdminBrandsController (auth & RBAC)', () => {
   });
 
   it('allows EDITOR on GET /admin/brands and PATCH /admin/brands/:id', async () => {
-    mockJwtService.verifyAsync.mockResolvedValue({ sub: 'editor-1' });
+    mockJwtService.verifyAsync.mockResolvedValue({ sub: 'editor-1', tv: 0 });
     mockPrisma.user.findUnique.mockResolvedValue({
       id: 'editor-1',
       email: 'editor@hungphu.vn',
       fullName: 'Editor',
       role: 'EDITOR',
       isActive: true,
+      tokenVersion: 0,
     });
 
     await request(app.getHttpServer())
