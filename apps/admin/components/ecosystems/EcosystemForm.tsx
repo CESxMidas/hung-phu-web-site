@@ -116,7 +116,9 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
 
   function handleNameViChange(value: string): void {
     setNameVi(value);
-    setSlug(slugifyVietnamese(value));
+    if (mode === 'create') {
+      setSlug(slugifyVietnamese(value));
+    }
   }
 
   async function handleCoverUpload(event: ChangeEvent<HTMLInputElement>): Promise<void> {
@@ -279,7 +281,7 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
       scheduledIso = converted;
     }
 
-    const payload = {
+    const createPayload = {
       slug: autoSlug,
       nameVi: nameVi.trim(),
       nameEn: nameEn.trim(),
@@ -293,7 +295,7 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
     };
 
     if (mode === 'create') {
-      const parsed = CreateBrandRequestSchema.safeParse(payload);
+      const parsed = CreateBrandRequestSchema.safeParse(createPayload);
       if (!parsed.success) {
         setErrorMessage(parsed.error.issues[0]?.message ?? 'Dữ liệu không hợp lệ.');
         return;
@@ -303,7 +305,7 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
       try {
         await apiFetch<Brand>('/admin/brands', {
           method: 'POST',
-          body: JSON.stringify(payload),
+          body: JSON.stringify(createPayload),
         });
         toast.success(
           visibilityMode === 'SCHEDULED'
@@ -326,7 +328,20 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
       return;
     }
 
-    const parsed = UpdateBrandRequestSchema.safeParse(payload);
+    // Khi sửa không gửi slug (API dùng .strict() khóa đổi slug để bảo toàn SEO)
+    const updatePayload = {
+      nameVi: nameVi.trim(),
+      nameEn: nameEn.trim(),
+      descriptionVi: descriptionVi.trim(),
+      descriptionEn: descriptionEn.trim(),
+      logoUrl: trimmedLogo ? trimmedLogo : null,
+      galleryUrls,
+      externalUrl: trimmedExternal ? trimmedExternal : null,
+      isActive,
+      scheduledAt: scheduledIso,
+    };
+
+    const parsed = UpdateBrandRequestSchema.safeParse(updatePayload);
     if (!parsed.success) {
       setErrorMessage(parsed.error.issues[0]?.message ?? 'Dữ liệu không hợp lệ.');
       return;
@@ -336,7 +351,7 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
     try {
       await apiFetch<Brand>(`/admin/brands/${initialData.id}`, {
         method: 'PATCH',
-        body: JSON.stringify(payload),
+        body: JSON.stringify(updatePayload),
       });
       toast.success('Đã lưu thay đổi.');
       router.push('/ecosystems');

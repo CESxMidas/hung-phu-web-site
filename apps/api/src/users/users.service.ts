@@ -12,10 +12,13 @@ import {
   PERMISSIONS,
   type Permission,
   type UpdateUserRequest,
+  type UserRole,
+  type UserStatusFilter,
 } from '@hungphu/shared';
 import { hashSecurityToken } from '../auth/auth.service';
 import { MailService } from '../common/mail.service';
 import { slugifyVietnamese } from '../common/slug';
+import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 const INVITE_TOKEN_TTL_MS = 48 * 60 * 60 * 1000;
@@ -87,17 +90,37 @@ export class UsersService {
     private readonly mailService: MailService
   ) {}
 
-  async findAll(search?: string): Promise<PublicUser[]> {
-    const trimmed = search?.trim();
+  async findAll(filters?: {
+    search?: string;
+    role?: UserRole;
+    status?: UserStatusFilter;
+  }): Promise<PublicUser[]> {
+    const trimmed = filters?.search?.trim();
+    const andConditions: Prisma.UserWhereInput[] = [];
+
+    if (trimmed) {
+      andConditions.push({
+        OR: [
+          { fullName: { contains: trimmed, mode: 'insensitive' } },
+          { email: { contains: trimmed, mode: 'insensitive' } },
+        ],
+      });
+    }
+
+    if (filters?.role) {
+      andConditions.push({ role: filters.role });
+    }
+
+    if (filters?.status === 'PENDING_ACTIVATION') {
+      andConditions.push({ passwordHash: null });
+    } else if (filters?.status === 'ACTIVE') {
+      andConditions.push({ passwordHash: { not: null }, isActive: true });
+    } else if (filters?.status === 'LOCKED') {
+      andConditions.push({ passwordHash: { not: null }, isActive: false });
+    }
+
     const rows = await this.prisma.user.findMany({
-      where: trimmed
-        ? {
-            OR: [
-              { fullName: { contains: trimmed, mode: 'insensitive' } },
-              { email: { contains: trimmed, mode: 'insensitive' } },
-            ],
-          }
-        : undefined,
+      where: andConditions.length > 0 ? { AND: andConditions } : undefined,
       select: USER_SELECT,
       orderBy: { createdAt: 'asc' },
     });
@@ -250,11 +273,32 @@ export class UsersService {
 
     const existing = await this.prisma.user.findUnique({
       where: { id: targetUserId },
-      select: { id: true },
+      select: { id: true, role: true, isActive: true },
     });
 
     if (!existing) {
       throw new NotFoundException('User not found');
+    }
+
+    // Chặn khóa hoặc hạ quyền ADMIN cuối cùng đang hoạt động
+    const isDeactivatingAdmin =
+      existing.role === 'ADMIN' && existing.isActive && input.isActive === false;
+    const isDemotingActiveAdmin =
+      existing.role === 'ADMIN' && existing.isActive && input.role === 'EDITOR';
+
+    if (isDeactivatingAdmin || isDemotingActiveAdmin) {
+      const remainingActiveAdmins = await this.prisma.user.count({
+        where: {
+          role: 'ADMIN',
+          isActive: true,
+          id: { not: targetUserId },
+        },
+      });
+      if (remainingActiveAdmins === 0) {
+        throw new BadRequestException(
+          'Không thể khóa hoặc hạ quyền Quản trị viên (ADMIN) cuối cùng đang hoạt động'
+        );
+      }
     }
 
     const data: {
@@ -284,24 +328,6 @@ export class UsersService {
     });
 
     return toPublicUser(updated);
-  }
-
-  async remove(targetUserId: string, actorUserId: string): Promise<{ message: string }> {
-    if (targetUserId === actorUserId) {
-      throw new BadRequestException('Cannot delete your own account');
-    }
-
-    const existing = await this.prisma.user.findUnique({
-      where: { id: targetUserId },
-      select: { id: true },
-    });
-
-    if (!existing) {
-      throw new NotFoundException('User not found');
-    }
-
-    await this.prisma.user.delete({ where: { id: targetUserId } });
-    return { message: 'User deleted permanently' };
   }
 
   private async generateUniqueSlug(fullName: string): Promise<string> {

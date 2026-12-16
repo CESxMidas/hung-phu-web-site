@@ -76,6 +76,7 @@ async function main(): Promise<void> {
         descriptionEn: brand.descriptionEn,
         sortOrder: brand.sortOrder,
         isActive: brand.isActive,
+        deletedAt: null,
       },
       create: brand,
     });

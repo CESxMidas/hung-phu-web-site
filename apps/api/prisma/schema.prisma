@@ -16,7 +16,14 @@ enum UserRole {
 enum PostStatus {
   DRAFT
   PENDING_REVIEW
+  REJECTED
   PUBLISHED
+}
+
+enum PostDraftStatus {
+  DRAFT
+  PENDING_REVIEW
+  REJECTED
 }
 
 enum ContactStatus {
@@ -42,7 +49,11 @@ model User {
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
 
-  posts               Post[]
+  posts               Post[]               @relation("PostAuthor")
+  updatedPosts        Post[]               @relation("PostUpdatedBy")
+  createdDrafts       PostDraft[]          @relation("PostDraftCreatedBy")
+  updatedDrafts       PostDraft[]          @relation("PostDraftUpdatedBy")
+  postRevisions       PostRevision[]       @relation("PostRevisionActor")
   passwordResetTokens PasswordResetToken[]
 
   @@map("users")
@@ -63,49 +74,105 @@ model PasswordResetToken {
 }
 
 model Brand {
-  id            String   @id @default(uuid()) @db.Uuid
-  slug          String   @unique
-  nameVi        String   @map("name_vi")
-  nameEn        String   @map("name_en")
-  descriptionVi String   @map("description_vi")
-  descriptionEn String   @map("description_en")
+  id            String    @id @default(uuid()) @db.Uuid
+  slug          String    @unique
+  nameVi        String    @map("name_vi")
+  nameEn        String    @map("name_en")
+  descriptionVi String    @map("description_vi")
+  descriptionEn String    @map("description_en")
   externalUrl   String?   @map("external_url")
   logoUrl       String?   @map("logo_url")
   galleryUrls   String[]  @default([]) @map("gallery_urls")
   isActive      Boolean   @default(true) @map("is_active")
   scheduledAt   DateTime? @map("scheduled_at")
+  deletedAt     DateTime? @map("deleted_at")
   sortOrder     Int       @default(0) @map("sort_order")
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
 
-  posts Post[]
+  posts      Post[]
+  postDrafts PostDraft[]
 
+  @@index([isActive, scheduledAt, deletedAt])
   @@map("brands")
 }
 
 model Post {
-  id           String     @id @default(uuid()) @db.Uuid
-  slug         String     @unique
-  titleVi      String     @map("title_vi")
-  titleEn      String     @map("title_en")
-  excerptVi    String?    @map("excerpt_vi")
-  excerptEn    String?    @map("excerpt_en")
-  contentVi    String     @map("content_vi")
-  contentEn    String     @map("content_en")
-  thumbnailUrl String?    @map("thumbnail_url")
-  status       PostStatus @default(DRAFT)
-  publishedAt  DateTime?  @map("published_at")
-  scheduledAt  DateTime?  @map("scheduled_at")
-  authorId     String?    @map("author_id") @db.Uuid
-  brandId      String?    @map("brand_id") @db.Uuid
-  createdAt    DateTime   @default(now()) @map("created_at")
-  updatedAt    DateTime   @updatedAt @map("updated_at")
+  id              String     @id @default(uuid()) @db.Uuid
+  slug            String     @unique
+  titleVi         String     @map("title_vi")
+  titleEn         String     @map("title_en")
+  excerptVi       String?    @map("excerpt_vi")
+  excerptEn       String?    @map("excerpt_en")
+  contentVi       String     @map("content_vi")
+  contentEn       String     @map("content_en")
+  thumbnailUrl    String?    @map("thumbnail_url")
+  status          PostStatus @default(DRAFT)
+  rejectionReason String?    @map("rejection_reason")
+  publishedAt     DateTime?  @map("published_at")
+  scheduledAt     DateTime?  @map("scheduled_at")
+  authorId        String?    @map("author_id") @db.Uuid
+  updatedById     String?    @map("updated_by_id") @db.Uuid
+  brandId         String?    @map("brand_id") @db.Uuid
+  version         Int        @default(1)
+  deletedAt       DateTime?  @map("deleted_at")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
 
-  author User?  @relation(fields: [authorId], references: [id], onDelete: SetNull)
-  brand  Brand? @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  author    User?          @relation("PostAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  updatedBy User?          @relation("PostUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  brand     Brand?         @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  draft     PostDraft?
+  revisions PostRevision[]
 
-  @@index([status, publishedAt])
+  @@index([deletedAt, status, publishedAt])
   @@map("posts")
+}
+
+model PostDraft {
+  id              String          @id @default(uuid()) @db.Uuid
+  postId          String          @unique @map("post_id") @db.Uuid
+  titleVi         String          @map("title_vi")
+  titleEn         String          @map("title_en")
+  excerptVi       String?         @map("excerpt_vi")
+  excerptEn       String?         @map("excerpt_en")
+  contentVi       String          @map("content_vi")
+  contentEn       String          @map("content_en")
+  thumbnailUrl    String?         @map("thumbnail_url")
+  brandId         String?         @map("brand_id") @db.Uuid
+  status          PostDraftStatus @default(DRAFT)
+  rejectionReason String?         @map("rejection_reason")
+  baseVersion     Int             @map("base_version")
+  version         Int             @default(1)
+  createdById     String?         @map("created_by_id") @db.Uuid
+  updatedById     String?         @map("updated_by_id") @db.Uuid
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  post      Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  brand     Brand? @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  createdBy User?  @relation("PostDraftCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy User?  @relation("PostDraftUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("post_drafts")
+}
+
+model PostRevision {
+  id            String   @id @default(uuid()) @db.Uuid
+  postId        String   @map("post_id") @db.Uuid
+  version       Int
+  actorId       String?  @map("actor_id") @db.Uuid
+  action        String
+  snapshot      Json
+  changedFields String[] @default([]) @map("changed_fields")
+  note          String?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  post  Post  @relation(fields: [postId], references: [id], onDelete: Restrict)
+  actor User? @relation("PostRevisionActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([postId, createdAt])
+  @@map("post_revisions")
 }
 
 model Contact {

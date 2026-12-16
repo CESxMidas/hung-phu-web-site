@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react';
+import { type ChangeEvent, type FormEvent, useState } from 'react';
 import { toast } from 'sonner';
 import {
   type AuthUser,
@@ -20,8 +20,7 @@ import {
   UpdateProfileRequestSchema,
 } from '@hungphu/shared';
 import { Button } from '@hungphu/ui';
-import { AdminShell } from '@/components/AdminShell';
-import { FormSkeleton } from '@/components/ui/Skeletons';
+import { useAdminSession } from '@/components/AdminSessionProvider';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { usePageTitle } from '@/lib/use-page-title';
 
@@ -36,51 +35,15 @@ interface UploadSignatureResponse {
 export default function AdminProfilePage() {
   usePageTitle('Hồ sơ cá nhân');
   const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { user, setUser } = useAdminSession();
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showManualUrl, setShowManualUrl] = useState(false);
 
-  const [fullName, setFullName] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState('');
-  const [phone, setPhone] = useState('');
-  const [dateOfBirth, setDateOfBirth] = useState('');
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadMe(): Promise<void> {
-      try {
-        const res = await apiFetch<{ user: AuthUser }>('/auth/me');
-        if (!active) {
-          return;
-        }
-        setUser(res.user);
-        setFullName(res.user.fullName);
-        setAvatarUrl(res.user.avatarUrl ?? '');
-        setPhone(res.user.phone ?? '');
-        setDateOfBirth(res.user.dateOfBirth ?? '');
-      } catch (error) {
-        if (active && error instanceof ApiError && error.status === 401) {
-          router.replace('/login');
-          return;
-        }
-        if (active) {
-          router.replace('/login');
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void loadMe();
-    return () => {
-      active = false;
-    };
-  }, [router]);
+  const [fullName, setFullName] = useState(() => user.fullName);
+  const [avatarUrl, setAvatarUrl] = useState(() => user.avatarUrl ?? '');
+  const [phone, setPhone] = useState(() => user.phone ?? '');
+  const [dateOfBirth, setDateOfBirth] = useState(() => user.dateOfBirth ?? '');
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>): Promise<void> {
     const file = event.target.files?.[0];
@@ -176,21 +139,8 @@ export default function AdminProfilePage() {
     }
   }
 
-  if (loading) {
-    return (
-      <main className="mx-auto w-full max-w-5xl flex-1 p-4 sm:p-6 lg:p-8">
-        <FormSkeleton fields={5} />
-      </main>
-    );
-  }
-
-  if (!user) {
-    return null;
-  }
-
   return (
-    <AdminShell user={user}>
-      <div className="space-y-6">
+    <div className="space-y-6">
         <header>
           <h1 className="text-2xl font-bold tracking-tight text-brand-primary">Hồ sơ cá nhân</h1>
           <p className="mt-1 text-sm text-text-main/75">
@@ -435,6 +385,5 @@ export default function AdminProfilePage() {
           </section>
         </div>
       </div>
-    </AdminShell>
   );
 }

@@ -107,8 +107,16 @@ export interface WebDictionary {
     readMore: string;
     backToNews: string;
     emptyNotice: string;
+    emptySearchNotice: string;
     unavailableNotice: string;
     generalCategory: string;
+    searchPlaceholder: string;
+    allBrandsLabel: string;
+    clearFilters: string;
+    resultsSummaryUnit: string;
+    prevPage: string;
+    nextPage: string;
+    pageLabel: string;
   };
 }
 
@@ -254,8 +262,16 @@ export function getDictionary(locale: Locale): WebDictionary {
         readMore: 'Read article',
         backToNews: 'Back to News',
         emptyNotice: 'News articles are being updated.',
+        emptySearchNotice: 'No articles matched your current search or filter.',
         unavailableNotice: 'Unable to load news at the moment. Please try again shortly.',
         generalCategory: 'Hung Phu Ecosystem',
+        searchPlaceholder: 'Search articles by title or summary...',
+        allBrandsLabel: 'All Ecosystems',
+        clearFilters: 'Clear filters',
+        resultsSummaryUnit: 'articles',
+        prevPage: 'Previous',
+        nextPage: 'Next',
+        pageLabel: 'Page',
       },
     };
   }
@@ -400,8 +416,16 @@ export function getDictionary(locale: Locale): WebDictionary {
       readMore: 'Đọc chi tiết',
       backToNews: 'Quay lại danh sách Tin tức',
       emptyNotice: 'Chưa có bài viết nào được xuất bản.',
+      emptySearchNotice: 'Không tìm thấy bài viết nào khớp với từ khóa hoặc bộ lọc hiện tại.',
       unavailableNotice: 'Không thể tải danh sách tin tức lúc này. Vui lòng thử lại sau.',
       generalCategory: 'Hệ sinh thái Hưng Phú',
+      searchPlaceholder: 'Tìm bài viết theo tiêu đề, mô tả...',
+      allBrandsLabel: 'Tất cả Hệ sinh thái',
+      clearFilters: 'Xóa bộ lọc',
+      resultsSummaryUnit: 'bài viết',
+      prevPage: 'Trang trước',
+      nextPage: 'Trang sau',
+      pageLabel: 'Trang',
     },
   };
 }

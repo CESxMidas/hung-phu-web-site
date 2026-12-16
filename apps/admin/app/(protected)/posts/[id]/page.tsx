@@ -3,10 +3,10 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import type { AuthUser, PostWithRelations } from '@hungphu/shared';
-import { AdminShell } from '@/components/AdminShell';
+import type { PostWithRelations } from '@hungphu/shared';
+import { useAdminSession } from '@/components/AdminSessionProvider';
 import { PostForm } from '@/components/posts/PostForm';
-import { FormSkeleton, PageShellSkeleton } from '@/components/ui/Skeletons';
+import { FormSkeleton } from '@/components/ui/Skeletons';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { usePageTitle } from '@/lib/use-page-title';
 
@@ -14,7 +14,7 @@ export default function EditPostPage() {
   usePageTitle('Chỉnh sửa bài viết');
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const { user } = useAdminSession();
   const [post, setPost] = useState<PostWithRelations | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -22,18 +22,15 @@ export default function EditPostPage() {
   useEffect(() => {
     let active = true;
     async function loadData(): Promise<void> {
-      try {
-        const me = await apiFetch<{ user: AuthUser }>('/auth/me');
-        if (!active) {
-          return;
-        }
-        setUser(me.user);
-
-        if (me.user.role !== 'ADMIN' && !me.user.permissions.includes('MANAGE_POSTS')) {
+      if (user.role !== 'ADMIN' && !user.permissions.includes('MANAGE_POSTS')) {
+        if (active) {
           setErrorMessage('Bạn không có quyền chỉnh sửa Bài viết.');
-          return;
+          setLoading(false);
         }
+        return;
+      }
 
+      try {
         const data = await apiFetch<PostWithRelations>(`/admin/posts/${params.id}`);
         if (active) {
           setPost(data);
@@ -59,19 +56,10 @@ export default function EditPostPage() {
     return () => {
       active = false;
     };
-  }, [params.id, router]);
-
-  if (loading && !user) {
-    return <PageShellSkeleton />;
-  }
-
-  if (!user) {
-    return null;
-  }
+  }, [params.id, router, user]);
 
   return (
-    <AdminShell user={user}>
-      <div className="space-y-6">
+    <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-brand-primary">Chỉnh sửa bài viết</h1>
           <p className="mt-1 text-sm text-text-main/75">
@@ -95,6 +83,5 @@ export default function EditPostPage() {
           <PostForm mode="edit" actor={user} initialData={post} />
         )}
       </div>
-    </AdminShell>
   );
 }
