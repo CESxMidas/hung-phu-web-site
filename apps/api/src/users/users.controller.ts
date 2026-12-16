@@ -22,6 +22,8 @@ import {
   CreateUserRequestSchema,
   type UpdateUserRequest,
   UpdateUserRequestSchema,
+  UserRoleSchema,
+  UserStatusFilterSchema,
 } from '@hungphu/shared';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -42,9 +44,25 @@ export class UsersController {
 
   @Get()
   @ApiQuery({ name: 'search', required: false, description: 'Filter by fullName or email' })
-  @ApiOkResponse({ description: 'List all admin/editor accounts ordered oldest to newest' })
-  findAll(@Query('search') search?: string): Promise<PublicUser[]> {
-    return this.usersService.findAll(search);
+  @ApiQuery({ name: 'role', required: false, enum: ['ADMIN', 'EDITOR'] })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: ['PENDING_ACTIVATION', 'ACTIVE', 'LOCKED'],
+  })
+  @ApiOkResponse({ description: 'List filtered admin/editor accounts ordered oldest to newest' })
+  findAll(
+    @Query('search') search?: string,
+    @Query('role') roleRaw?: string,
+    @Query('status') statusRaw?: string
+  ): Promise<PublicUser[]> {
+    const parsedRole = roleRaw ? UserRoleSchema.safeParse(roleRaw) : null;
+    const parsedStatus = statusRaw ? UserStatusFilterSchema.safeParse(statusRaw) : null;
+    return this.usersService.findAll({
+      search,
+      role: parsedRole?.success ? parsedRole.data : undefined,
+      status: parsedStatus?.success ? parsedStatus.data : undefined,
+    });
   }
 
   @Post()

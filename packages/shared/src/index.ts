@@ -434,6 +434,17 @@ export interface DashboardSummaryResponse {
   pendingItems: DashboardPendingItem[];
 }
 
+export interface PaginatedPostsResponse<T = PostWithRelations> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export const UserStatusFilterSchema = z.enum(['PENDING_ACTIVATION', 'ACTIVE', 'LOCKED']);
+export type UserStatusFilter = z.infer<typeof UserStatusFilterSchema>;
+
 const IsoDateTimeOptionalSchema = z
   .string()
   .trim()

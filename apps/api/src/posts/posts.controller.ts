@@ -44,16 +44,22 @@ export class PublicPostsController {
   constructor(private readonly postsService: PostsService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List published posts currently visible to public visitors' })
+  @ApiOperation({ summary: 'List paginated published posts currently visible to public visitors' })
   findAll(
     @Query('brandSlug') brandSlug?: string,
     @Query('q') q?: string,
+    @Query('page') pageRaw?: string,
+    @Query('pageSize') pageSizeRaw?: string,
     @Query('limit') limitRaw?: string
   ) {
+    const parsedPage = pageRaw ? Number.parseInt(pageRaw, 10) : undefined;
+    const parsedPageSize = pageSizeRaw ? Number.parseInt(pageSizeRaw, 10) : undefined;
     const parsedLimit = limitRaw ? Number.parseInt(limitRaw, 10) : undefined;
     return this.postsService.findPublicAll({
       brandSlug,
       q,
+      page: Number.isNaN(parsedPage ?? NaN) ? undefined : parsedPage,
+      pageSize: Number.isNaN(parsedPageSize ?? NaN) ? undefined : parsedPageSize,
       limit: Number.isNaN(parsedLimit ?? NaN) ? undefined : parsedLimit,
     });
   }

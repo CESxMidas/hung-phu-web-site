@@ -30,20 +30,40 @@ describe('UsersService', () => {
     service = new UsersService(mockPrisma, mockMailService);
   });
 
-  it('findAll sorts createdAt asc and filters case-insensitively when search is provided', async () => {
+  it('findAll sorts createdAt asc and filters by search, role, and status server-side', async () => {
     (mockPrisma.user.findMany as jest.Mock).mockResolvedValue([]);
 
-    await service.findAll('nguyen');
+    await service.findAll({ search: 'nguyen', role: 'EDITOR', status: 'PENDING_ACTIVATION' });
 
     expect(mockPrisma.user.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         orderBy: { createdAt: 'asc' },
         where: {
-          OR: [
-            { fullName: { contains: 'nguyen', mode: 'insensitive' } },
-            { email: { contains: 'nguyen', mode: 'insensitive' } },
+          AND: [
+            {
+              OR: [
+                { fullName: { contains: 'nguyen', mode: 'insensitive' } },
+                { email: { contains: 'nguyen', mode: 'insensitive' } },
+              ],
+            },
+            { role: 'EDITOR' },
+            { passwordHash: null },
           ],
         },
+      })
+    );
+
+    await service.findAll({ status: 'ACTIVE' });
+    expect(mockPrisma.user.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { AND: [{ passwordHash: { not: null }, isActive: true }] },
+      })
+    );
+
+    await service.findAll({ status: 'LOCKED' });
+    expect(mockPrisma.user.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { AND: [{ passwordHash: { not: null }, isActive: false }] },
       })
     );
   });

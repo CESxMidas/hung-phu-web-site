@@ -86,6 +86,7 @@ describe('PostsService', () => {
 
   const mockPrisma = {
     post: {
+      count: jest.fn(),
       findMany: jest.fn(),
       findFirst: jest.fn(),
       findUnique: jest.fn(),
@@ -117,10 +118,19 @@ describe('PostsService', () => {
     service = new PostsService(mockPrisma, mockContentEvents);
   });
 
-  it('findPublicAll filters PUBLISHED, non-deleted posts and enforces Policy A', async () => {
+  it('findPublicAll filters PUBLISHED, non-deleted posts, enforces Policy A and paginates', async () => {
+    (mockPrisma.post.count as jest.Mock).mockResolvedValue(0);
     (mockPrisma.post.findMany as jest.Mock).mockResolvedValue([]);
 
-    await service.findPublicAll({ limit: 3 });
+    const res = await service.findPublicAll({ limit: 3 });
+
+    expect(res).toEqual({
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 3,
+      totalPages: 1,
+    });
 
     expect(mockPrisma.post.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -144,12 +154,48 @@ describe('PostsService', () => {
             },
           ]),
         }),
+        skip: 0,
         take: 3,
       })
     );
   });
 
+  it('findPublicAll clamps out-of-range page and escapes wildcard characters in q safely', async () => {
+    (mockPrisma.post.count as jest.Mock).mockResolvedValue(15);
+    (mockPrisma.post.findMany as jest.Mock).mockResolvedValue([]);
+
+    const res = await service.findPublicAll({
+      q: '  100%_test\\promo  ',
+      page: 99,
+      pageSize: 9,
+    });
+
+    expect(res.total).toBe(15);
+    expect(res.totalPages).toBe(2);
+    expect(res.page).toBe(2);
+    expect(res.pageSize).toBe(9);
+    expect(mockPrisma.post.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        skip: 9,
+        take: 9,
+        where: expect.objectContaining({
+          AND: expect.arrayContaining([
+            {
+              OR: [
+                { titleVi: { contains: '100\\%\\_test\\\\promo', mode: 'insensitive' } },
+                { titleEn: { contains: '100\\%\\_test\\\\promo', mode: 'insensitive' } },
+                { excerptVi: { contains: '100\\%\\_test\\\\promo', mode: 'insensitive' } },
+                { excerptEn: { contains: '100\\%\\_test\\\\promo', mode: 'insensitive' } },
+              ],
+            },
+          ]),
+        }),
+      })
+    );
+  });
+
   it('findPublicAll sanitizes brand to null when brand is absent or non-public', async () => {
+    (mockPrisma.post.count as jest.Mock).mockResolvedValue(2);
     (mockPrisma.post.findMany as jest.Mock).mockResolvedValue([
       { id: 'p-1', slug: 'chung', brand: null },
       {
@@ -168,8 +214,8 @@ describe('PostsService', () => {
     ]);
 
     const res = await service.findPublicAll();
-    expect(res[0]?.brand).toBeNull();
-    expect(res[1]?.brand).toEqual({
+    expect(res.items[0]?.brand).toBeNull();
+    expect(res.items[1]?.brand).toEqual({
       id: 'b-1',
       slug: 'lomora-coffee',
       nameVi: 'Cà phê Lomora',

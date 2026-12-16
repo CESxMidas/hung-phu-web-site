@@ -1,4 +1,4 @@
-import type { Brand, PostWithRelations } from '@hungphu/shared';
+import type { Brand, PaginatedPostsResponse, PostWithRelations } from '@hungphu/shared';
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000').replace(
   /\/+$/,
@@ -12,6 +12,10 @@ export interface BrandsFetchResult {
 
 export interface PostsFetchResult {
   posts: PostWithRelations[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
   unavailable: boolean;
 }
 
@@ -51,8 +55,11 @@ export async function fetchPublicBrandBySlug(slug: string): Promise<Brand | null
 export async function fetchPublicPosts(options?: {
   brandSlug?: string;
   q?: string;
+  page?: number;
+  pageSize?: number;
   limit?: number;
 }): Promise<PostsFetchResult> {
+  const fallbackPageSize = options?.pageSize ?? options?.limit ?? 9;
   try {
     const params = new URLSearchParams();
     if (options?.brandSlug) {
@@ -61,7 +68,12 @@ export async function fetchPublicPosts(options?: {
     if (options?.q) {
       params.set('q', options.q);
     }
-    if (options?.limit) {
+    if (options?.page && options.page > 0) {
+      params.set('page', String(options.page));
+    }
+    if (options?.pageSize && options.pageSize > 0) {
+      params.set('pageSize', String(options.pageSize));
+    } else if (options?.limit && options.limit > 0) {
       params.set('limit', String(options.limit));
     }
 
@@ -71,13 +83,34 @@ export async function fetchPublicPosts(options?: {
     });
 
     if (!response.ok) {
-      return { posts: [], unavailable: true };
+      return {
+        posts: [],
+        total: 0,
+        page: 1,
+        pageSize: fallbackPageSize,
+        totalPages: 1,
+        unavailable: true,
+      };
     }
 
-    const data = (await response.json()) as PostWithRelations[];
-    return { posts: Array.isArray(data) ? data : [], unavailable: false };
+    const data = (await response.json()) as PaginatedPostsResponse<PostWithRelations>;
+    return {
+      posts: Array.isArray(data.items) ? data.items : [],
+      total: typeof data.total === 'number' ? data.total : 0,
+      page: typeof data.page === 'number' ? data.page : 1,
+      pageSize: typeof data.pageSize === 'number' ? data.pageSize : fallbackPageSize,
+      totalPages: typeof data.totalPages === 'number' ? data.totalPages : 1,
+      unavailable: false,
+    };
   } catch {
-    return { posts: [], unavailable: true };
+    return {
+      posts: [],
+      total: 0,
+      page: 1,
+      pageSize: fallbackPageSize,
+      totalPages: 1,
+      unavailable: true,
+    };
   }
 }
 

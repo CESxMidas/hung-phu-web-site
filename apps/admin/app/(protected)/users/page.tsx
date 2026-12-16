@@ -12,8 +12,8 @@ import {
   Unlock,
   X,
 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { type FormEvent, Suspense, useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import {
   type AuthUser,
@@ -23,6 +23,9 @@ import {
   type Permission,
   UpdateUserRequestSchema,
   type UserRole,
+  UserRoleSchema,
+  type UserStatusFilter,
+  UserStatusFilterSchema,
 } from '@hungphu/shared';
 import { Button } from '@hungphu/ui';
 import { useAdminSession } from '@/components/AdminSessionProvider';
@@ -35,12 +38,21 @@ interface StaffRow extends AuthUser {
   createdAt: string;
 }
 
-export default function AdminUsersPage() {
+function UsersPageContent() {
   usePageTitle('Quản lý nhân viên');
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { user: me } = useAdminSession();
+
+  const rawSearch = searchParams.get('search') ?? '';
+  const parsedRole = UserRoleSchema.safeParse(searchParams.get('role') ?? '');
+  const activeRole: UserRole | 'ALL' = parsedRole.success ? parsedRole.data : 'ALL';
+  const parsedStatus = UserStatusFilterSchema.safeParse(searchParams.get('status') ?? '');
+  const activeStatus: UserStatusFilter | 'ALL' = parsedStatus.success ? parsedStatus.data : 'ALL';
+
   const [users, setUsers] = useState<StaffRow[]>([]);
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState(rawSearch);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -63,11 +75,47 @@ export default function AdminUsersPage() {
   const [editPermissions, setEditPermissions] = useState<Permission[]>([]);
   const [savingEdit, setSavingEdit] = useState(false);
 
-  const fetchUsers = useCallback(async (keyword: string): Promise<void> => {
-    const query = keyword.trim() ? `?search=${encodeURIComponent(keyword.trim())}` : '';
-    const list = await apiFetch<StaffRow[]>(`/users${query}`);
+  const buildApiPath = useCallback(
+    (keyword: string, role: UserRole | 'ALL', status: UserStatusFilter | 'ALL'): string => {
+      const params = new URLSearchParams();
+      if (keyword.trim()) {
+        params.set('search', keyword.trim());
+      }
+      if (role !== 'ALL') {
+        params.set('role', role);
+      }
+      if (status !== 'ALL') {
+        params.set('status', status);
+      }
+      const qs = params.toString();
+      return qs ? `/users?${qs}` : '/users';
+    },
+    []
+  );
+
+  const refreshList = useCallback(async (): Promise<void> => {
+    const list = await apiFetch<StaffRow[]>(buildApiPath(rawSearch, activeRole, activeStatus));
     setUsers(list);
-  }, []);
+  }, [activeRole, activeStatus, buildApiPath, rawSearch]);
+
+  function updateQueryParams(
+    nextSearch: string,
+    nextRole: UserRole | 'ALL',
+    nextStatus: UserStatusFilter | 'ALL'
+  ): void {
+    const params = new URLSearchParams();
+    if (nextSearch.trim()) {
+      params.set('search', nextSearch.trim());
+    }
+    if (nextRole !== 'ALL') {
+      params.set('role', nextRole);
+    }
+    if (nextStatus !== 'ALL') {
+      params.set('status', nextStatus);
+    }
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }
 
   useEffect(() => {
     let active = true;
@@ -80,7 +128,12 @@ export default function AdminUsersPage() {
       }
 
       try {
-        await fetchUsers('');
+        const list = await apiFetch<StaffRow[]>(
+          buildApiPath(rawSearch, activeRole, activeStatus)
+        );
+        if (active) {
+          setUsers(list);
+        }
       } catch (error) {
         if (active && error instanceof ApiError && error.status === 401) {
           router.replace('/login');
@@ -100,15 +153,11 @@ export default function AdminUsersPage() {
     return () => {
       active = false;
     };
-  }, [fetchUsers, me.role, router]);
+  }, [activeRole, activeStatus, buildApiPath, me.role, rawSearch, router]);
 
-  async function handleSearchSubmit(event: FormEvent): Promise<void> {
+  function handleSearchSubmit(event: FormEvent): void {
     event.preventDefault();
-    try {
-      await fetchUsers(search);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Tìm kiếm thất bại.');
-    }
+    updateQueryParams(searchInput, activeRole, activeStatus);
   }
 
   function togglePermission(
@@ -161,7 +210,7 @@ export default function AdminUsersPage() {
         setInviteModalUrl(res.devInviteUrl);
         setCopiedInvite(false);
       }
-      await fetchUsers(search);
+      await refreshList();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Tạo nhân viên thất bại.');
     } finally {
@@ -199,7 +248,7 @@ export default function AdminUsersPage() {
       });
       toast.success('Đã cập nhật thông tin nhân viên.');
       setEditTarget(null);
-      await fetchUsers(search);
+      await refreshList();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Cập nhật thất bại.');
     } finally {
@@ -240,7 +289,7 @@ export default function AdminUsersPage() {
         body: JSON.stringify({ isActive: !row.isActive }),
       });
       toast.success(row.isActive ? `Đã khóa ${row.fullName}.` : `Đã mở khóa ${row.fullName}.`);
-      await fetchUsers(search);
+      await refreshList();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Thao tác thất bại.');
     } finally {
@@ -281,24 +330,94 @@ export default function AdminUsersPage() {
         </Button>
       </div>
 
-      <form onSubmit={handleSearchSubmit} className="mt-5 flex flex-wrap gap-2">
-        <div className="relative flex-1 min-w-60">
-          <Search
-            className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-text-main/50"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Tìm theo họ tên hoặc email..."
-            className="min-h-11 w-full rounded-lg border border-text-main/20 bg-surface pl-10 pr-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
-          />
+      <div className="mt-5 space-y-3 rounded-2xl border border-brand-primary/12 bg-surface p-4">
+        <form onSubmit={handleSearchSubmit} className="flex flex-wrap gap-2">
+          <div className="relative min-w-60 flex-1">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-text-main/50"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="Tìm theo họ tên hoặc email..."
+              className="min-h-11 w-full rounded-lg border border-text-main/20 bg-surface pl-10 pr-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
+            />
+          </div>
+          <Button type="submit" variant="secondary">
+            Tìm kiếm
+          </Button>
+          {rawSearch || activeRole !== 'ALL' || activeStatus !== 'ALL' ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchInput('');
+                router.replace(pathname, { scroll: false });
+              }}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-brand-primary/20 px-3.5 text-xs font-semibold text-brand-primary hover:bg-surface-soft"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Xóa bộ lọc</span>
+            </button>
+          ) : null}
+        </form>
+
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc theo vai trò">
+            <span className="mr-1 text-xs font-semibold text-text-main/65">Vai trò:</span>
+            {(
+              [
+                { value: 'ALL', label: 'Tất cả' },
+                { value: 'ADMIN', label: 'ADMIN' },
+                { value: 'EDITOR', label: 'EDITOR' },
+              ] as const
+            ).map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => updateQueryParams(searchInput, option.value, activeStatus)}
+                className={`min-h-11 cursor-pointer rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                  activeRole === option.value
+                    ? 'bg-brand-primary text-white'
+                    : 'border border-brand-primary/15 bg-surface-soft text-text-main hover:bg-brand-primary/10'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            role="group"
+            aria-label="Lọc theo trạng thái"
+          >
+            <span className="mr-1 text-xs font-semibold text-text-main/65">Trạng thái:</span>
+            {(
+              [
+                { value: 'ALL', label: 'Tất cả' },
+                { value: 'PENDING_ACTIVATION', label: 'Chờ kích hoạt' },
+                { value: 'ACTIVE', label: 'Đang hoạt động' },
+                { value: 'LOCKED', label: 'Đã khóa' },
+              ] as const
+            ).map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => updateQueryParams(searchInput, activeRole, option.value)}
+                className={`min-h-11 cursor-pointer rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                  activeStatus === option.value
+                    ? 'bg-brand-secondary text-white'
+                    : 'border border-brand-primary/15 bg-surface-soft text-text-main hover:bg-brand-primary/10'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
         </div>
-        <Button type="submit" variant="secondary">
-          Tìm kiếm
-        </Button>
-      </form>
+      </div>
 
       {loading ? (
         <div className="mt-6">
@@ -650,5 +769,13 @@ export default function AdminUsersPage() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+export default function AdminUsersPage() {
+  return (
+    <Suspense fallback={<TableSkeleton rows={4} columns={4} />}>
+      <UsersPageContent />
+    </Suspense>
   );
 }

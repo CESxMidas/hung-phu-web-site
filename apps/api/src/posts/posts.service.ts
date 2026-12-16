@@ -163,6 +163,17 @@ function buildSnapshot(
   };
 }
 
+function sanitizePublicSearchQuery(raw?: string): string | undefined {
+  if (!raw) {
+    return undefined;
+  }
+  const trimmed = raw.trim().slice(0, 100);
+  if (!trimmed) {
+    return undefined;
+  }
+  return trimmed.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
 @Injectable()
 export class PostsService {
   constructor(
@@ -171,46 +182,75 @@ export class PostsService {
   ) {}
 
   // Chính sách A: ẩn bài bị xóa mềm hoặc gắn brand ẩn/hẹn giờ/xóa mềm; chỉ trả `brand` khi brand public
-  async findPublicAll(options?: { brandSlug?: string; q?: string; limit?: number }) {
+  async findPublicAll(options?: {
+    brandSlug?: string;
+    q?: string;
+    page?: number;
+    pageSize?: number;
+    limit?: number;
+  }) {
     const now = new Date();
-    const trimmedQuery = options?.q?.trim();
+    const safeQuery = sanitizePublicSearchQuery(options?.q);
     const trimmedBrandSlug = options?.brandSlug?.trim();
     const publicBrandWhere = isBrandPublic(now);
 
+    const requestedPageSize = options?.pageSize ?? options?.limit ?? 9;
+    const pageSize =
+      Number.isFinite(requestedPageSize) && requestedPageSize > 0
+        ? Math.min(Math.trunc(requestedPageSize), 50)
+        : 9;
+    const requestedPage = options?.page ?? 1;
+    const rawPage =
+      Number.isFinite(requestedPage) && requestedPage > 0 ? Math.trunc(requestedPage) : 1;
+
+    const where: Prisma.PostWhereInput = {
+      deletedAt: null,
+      status: 'PUBLISHED',
+      AND: [
+        {
+          OR: [{ publishedAt: null }, { publishedAt: { lte: now } }],
+        },
+        {
+          OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
+        },
+        trimmedBrandSlug
+          ? { brand: { slug: trimmedBrandSlug, ...publicBrandWhere } }
+          : { OR: [{ brandId: null }, { brand: publicBrandWhere }] },
+        ...(safeQuery
+          ? [
+              {
+                OR: [
+                  { titleVi: { contains: safeQuery, mode: 'insensitive' as const } },
+                  { titleEn: { contains: safeQuery, mode: 'insensitive' as const } },
+                  { excerptVi: { contains: safeQuery, mode: 'insensitive' as const } },
+                  { excerptEn: { contains: safeQuery, mode: 'insensitive' as const } },
+                ],
+              },
+            ]
+          : []),
+      ],
+    };
+
+    const total = await this.prisma.post.count({ where });
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(rawPage, totalPages);
+    const skip = (page - 1) * pageSize;
+
     const rows = await this.prisma.post.findMany({
-      where: {
-        deletedAt: null,
-        status: 'PUBLISHED',
-        AND: [
-          {
-            OR: [{ publishedAt: null }, { publishedAt: { lte: now } }],
-          },
-          {
-            OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
-          },
-          trimmedBrandSlug
-            ? { brand: { slug: trimmedBrandSlug, ...publicBrandWhere } }
-            : { OR: [{ brandId: null }, { brand: publicBrandWhere }] },
-          ...(trimmedQuery
-            ? [
-                {
-                  OR: [
-                    { titleVi: { contains: trimmedQuery, mode: 'insensitive' as const } },
-                    { titleEn: { contains: trimmedQuery, mode: 'insensitive' as const } },
-                    { excerptVi: { contains: trimmedQuery, mode: 'insensitive' as const } },
-                    { excerptEn: { contains: trimmedQuery, mode: 'insensitive' as const } },
-                  ],
-                },
-              ]
-            : []),
-        ],
-      },
+      where,
       include: PUBLIC_POST_INCLUDE,
       orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
-      ...(options?.limit && options.limit > 0 ? { take: Math.min(options.limit, 50) } : {}),
+      skip,
+      take: pageSize,
     });
 
-    return rows.map((row) => sanitizePublicPostBrand(row, now));
+    return {
+      items: rows.map((row) => sanitizePublicPostBrand(row, now)),
+      total,
+      page,
+      pageSize,
+      totalPages,
+    };
   }
 
   async findPublicBySlug(slug: string) {
