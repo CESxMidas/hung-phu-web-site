@@ -1,6 +1,16 @@
 'use client';
 
-import { Loader2, Upload } from 'lucide-react';
+import {
+  Calendar,
+  KeyRound,
+  Link2,
+  Loader2,
+  Mail,
+  Phone,
+  ShieldCheck,
+  Upload,
+} from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -27,6 +37,7 @@ export default function AdminProfilePage() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showManualUrl, setShowManualUrl] = useState(false);
 
   const [fullName, setFullName] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
@@ -109,12 +120,13 @@ export default function AdminProfilePage() {
       }
 
       setAvatarUrl(uploaded.secure_url);
-      toast.success('Đã tải ảnh đại diện lên Cloudinary. Bấm Lưu để áp dụng.');
+      toast.success('Đã tải ảnh đại diện lên Cloudinary. Bấm Lưu thay đổi để áp dụng.');
     } catch (error) {
+      setShowManualUrl(true);
       toast.error(
         error instanceof Error
           ? error.message
-          : 'Không thể tải ảnh. Bạn có thể dán trực tiếp URL ảnh bên dưới.'
+          : 'Không thể tải ảnh. Bạn có thể dán URL ảnh thủ công bên dưới.'
       );
     } finally {
       setUploading(false);
@@ -183,51 +195,120 @@ export default function AdminProfilePage() {
           </p>
         </header>
 
-        <div className="grid gap-6 lg:grid-cols-3">
-          {/* Thông tin tài khoản cố định (read-only) */}
-          <section className="rounded-2xl border border-brand-primary/12 bg-surface p-6">
-            <h2 className="text-base font-semibold text-brand-primary">Thông tin định danh</h2>
-            <dl className="mt-4 space-y-3.5 text-sm">
-              <div>
-                <dt className="text-xs text-text-main/65">Email đăng nhập</dt>
-                <dd className="mt-0.5 font-medium text-text-main">{user.email}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-text-main/65">Định danh (slug)</dt>
-                <dd className="mt-0.5 font-mono text-xs text-brand-secondary">@{user.slug}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-text-main/65">Vai trò</dt>
-                <dd className="mt-0.5 font-semibold text-brand-secondary">
-                  {user.role === 'ADMIN' ? 'Quản lý (ADMIN)' : 'Nhân viên (EDITOR)'}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-text-main/65">Quyền được cấp</dt>
-                <dd className="mt-1.5 flex flex-wrap gap-1.5">
-                  {user.role === 'ADMIN' ? (
-                    <span className="rounded-md bg-brand-primary/10 px-2.5 py-1 text-xs font-medium text-brand-primary">
-                      Toàn quyền hệ thống
+        <div className="grid items-start gap-6 lg:grid-cols-12">
+          {/* Thẻ trái: Profile Summary Card 3 tầng (sticky trên desktop) */}
+          <aside className="overflow-hidden rounded-2xl border border-brand-primary/12 bg-surface lg:sticky lg:top-24 lg:col-span-5 xl:col-span-4">
+            {/* Tầng 1: Header dải màu thương hiệu */}
+            <div className="bg-gradient-to-r from-brand-primary/10 via-surface-soft to-brand-accent/15 p-6">
+              <div className="flex items-center gap-4">
+                {user.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.fullName}
+                    className="h-[72px] w-[72px] shrink-0 rounded-full object-cover ring-2 ring-surface"
+                  />
+                ) : (
+                  <div className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full bg-brand-primary text-2xl font-bold text-white ring-2 ring-surface">
+                    {user.fullName.slice(0, 1).toUpperCase()}
+                  </div>
+                )}
+
+                <div className="min-w-0">
+                  <h2 className="truncate text-lg font-bold text-brand-primary">{user.fullName}</h2>
+                  <p className="truncate font-mono text-xs text-brand-secondary">@{user.slug}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex rounded-full bg-brand-accent/30 px-2.5 py-0.5 text-xs font-semibold text-brand-primary">
+                      {user.role === 'ADMIN' ? 'Quản lý' : 'Nhân viên'}
                     </span>
-                  ) : user.permissions.length > 0 ? (
-                    user.permissions.map((perm) => (
-                      <span
-                        key={perm}
-                        className="rounded-md bg-surface-soft px-2.5 py-1 text-xs font-medium text-text-main"
-                      >
-                        {PERMISSION_LABELS[perm]}
+                    <span className="inline-flex rounded-full bg-brand-primary/10 px-2.5 py-0.5 text-xs font-medium text-brand-primary">
+                      {user.isActive ? 'Đang hoạt động' : 'Đã khóa'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Tầng 2: Danh sách thông tin có icon */}
+            <dl className="divide-y divide-brand-primary/10 px-6 text-sm">
+              <div className="flex items-start gap-3 py-3.5">
+                <Mail className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
+                <div className="min-w-0">
+                  <dt className="text-xs text-text-main/60">Email đăng nhập</dt>
+                  <dd className="mt-0.5 break-all font-medium text-text-main">{user.email}</dd>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 py-3.5">
+                <ShieldCheck
+                  className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <dt className="text-xs text-text-main/60">Quyền được cấp</dt>
+                  <dd className="mt-1.5 flex flex-wrap gap-1.5">
+                    {user.role === 'ADMIN' ? (
+                      <span className="rounded-md bg-brand-primary/10 px-2.5 py-0.5 text-xs font-medium text-brand-primary">
+                        Toàn quyền hệ thống
                       </span>
-                    ))
-                  ) : (
-                    <span className="text-xs text-text-main/60">Chưa gán quyền cụ thể</span>
-                  )}
-                </dd>
+                    ) : user.permissions.length > 0 ? (
+                      user.permissions.map((perm) => (
+                        <span
+                          key={perm}
+                          className="rounded-md bg-surface-soft px-2 py-0.5 text-xs font-medium text-text-main"
+                        >
+                          {PERMISSION_LABELS[perm]}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-xs text-text-main/60">Chưa gán quyền cụ thể</span>
+                    )}
+                  </dd>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 py-3.5">
+                <Phone className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
+                <div className="min-w-0">
+                  <dt className="text-xs text-text-main/60">Số điện thoại</dt>
+                  <dd className="mt-0.5 font-medium text-text-main">
+                    {user.phone || <span className="text-text-main/50">Chưa cập nhật</span>}
+                  </dd>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 py-3.5">
+                <Calendar
+                  className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <dt className="text-xs text-text-main/60">Ngày sinh</dt>
+                  <dd className="mt-0.5 font-medium text-text-main">
+                    {user.dateOfBirth || <span className="text-text-main/50">Chưa cập nhật</span>}
+                  </dd>
+                </div>
               </div>
             </dl>
-          </section>
 
-          {/* Form tự chỉnh sửa hồ sơ */}
-          <section className="rounded-2xl border border-brand-primary/12 bg-surface p-6 lg:col-span-2">
+            {/* Tầng 3: Footer bảo mật tài khoản */}
+            <div className="border-t border-brand-primary/10 bg-surface-soft/50 px-6 py-4">
+              <p className="text-xs font-semibold text-text-main">Bảo mật tài khoản</p>
+              <p className="mt-1 text-xs leading-relaxed text-text-main/70">
+                Đổi mật khẩu định kỳ sẽ tự động đăng xuất các phiên cũ trên thiết bị khác.
+              </p>
+              <Link
+                href="/change-password"
+                className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-brand-primary/25 bg-surface px-4 py-2 text-sm font-medium text-brand-primary transition-colors hover:bg-brand-primary/5"
+              >
+                <KeyRound className="h-4 w-4" aria-hidden="true" />
+                <span>Đổi mật khẩu</span>
+              </Link>
+            </div>
+          </aside>
+
+          {/* Thẻ phải: Form chỉnh sửa thông tin gọn sạch */}
+          <section className="rounded-2xl border border-brand-primary/12 bg-surface p-6 lg:col-span-7 xl:col-span-8">
             <h2 className="text-base font-semibold text-brand-primary">Chỉnh sửa thông tin</h2>
 
             <form onSubmit={handleSubmit} className="mt-5 space-y-5" noValidate>
@@ -247,36 +328,49 @@ export default function AdminProfilePage() {
                     </div>
                   )}
 
-                  <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-brand-primary px-4 py-2 text-sm font-medium text-brand-primary transition-colors hover:bg-surface-soft">
-                    {uploading ? (
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Upload className="h-4 w-4" aria-hidden="true" />
-                    )}
-                    <span>{uploading ? 'Đang tải ảnh...' : 'Chọn ảnh tải lên'}</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleFileChange}
-                      disabled={uploading}
-                      className="sr-only"
-                    />
-                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-brand-primary px-4 py-2 text-sm font-medium text-brand-primary transition-colors hover:bg-surface-soft">
+                      {uploading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Upload className="h-4 w-4" aria-hidden="true" />
+                      )}
+                      <span>{uploading ? 'Đang tải ảnh...' : 'Chọn ảnh tải lên'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleFileChange}
+                        disabled={uploading}
+                        className="sr-only"
+                      />
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowManualUrl((prev) => !prev)}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-brand-secondary hover:bg-surface-soft hover:underline"
+                    >
+                      <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{showManualUrl ? 'Ẩn ô nhập URL' : 'Nhập URL ảnh thủ công'}</span>
+                    </button>
+                  </div>
                 </div>
 
-                <div>
-                  <label htmlFor="avatarUrl" className="block text-xs text-text-main/70">
-                    Hoặc nhập trực tiếp URL ảnh đại diện (dự phòng khi chưa cấu hình Cloudinary)
-                  </label>
-                  <input
-                    id="avatarUrl"
-                    type="url"
-                    value={avatarUrl}
-                    onChange={(event) => setAvatarUrl(event.target.value)}
-                    placeholder="https://..."
-                    className="mt-1 min-h-11 w-full rounded-lg border border-text-main/25 bg-surface px-3.5 py-2 text-sm text-text-main focus:border-brand-primary focus:outline-none"
-                  />
-                </div>
+                {showManualUrl ? (
+                  <div>
+                    <label htmlFor="avatarUrl" className="block text-xs text-text-main/70">
+                      URL ảnh đại diện (dự phòng khi chưa cấu hình Cloudinary)
+                    </label>
+                    <input
+                      id="avatarUrl"
+                      type="url"
+                      value={avatarUrl}
+                      onChange={(event) => setAvatarUrl(event.target.value)}
+                      placeholder="https://..."
+                      className="mt-1 min-h-11 w-full rounded-lg border border-text-main/25 bg-surface px-3.5 py-2 text-sm text-text-main focus:border-brand-primary focus:outline-none"
+                    />
+                  </div>
+                ) : null}
               </div>
 
               <div>
