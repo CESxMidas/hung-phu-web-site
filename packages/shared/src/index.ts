@@ -12,12 +12,37 @@ export interface NavItem {
 export const UserRoleSchema = z.enum(['ADMIN', 'EDITOR']);
 export type UserRole = z.infer<typeof UserRoleSchema>;
 
+export const PERMISSIONS = [
+  'MANAGE_BANNERS',
+  'MANAGE_POSTS',
+  'MANAGE_BRANDS',
+  'MANAGE_CONTACTS',
+  'MANAGE_MEDIA',
+] as const;
+
+export const PermissionSchema = z.enum(PERMISSIONS);
+export type Permission = z.infer<typeof PermissionSchema>;
+
+export const PERMISSION_LABELS: Record<Permission, string> = {
+  MANAGE_BANNERS: 'Quản lý Banner',
+  MANAGE_POSTS: 'Quản lý Bài viết',
+  MANAGE_BRANDS: 'Quản lý Thương hiệu',
+  MANAGE_CONTACTS: 'Quản lý Liên hệ',
+  MANAGE_MEDIA: 'Quản lý Thư viện ảnh',
+};
+
 export const AuthUserSchema = z.object({
   id: z.string().uuid(),
+  slug: z.string().min(1),
   email: z.string().email(),
   fullName: z.string().min(1),
   role: UserRoleSchema,
+  permissions: z.array(PermissionSchema),
   isActive: z.boolean(),
+  avatarUrl: z.string().url().nullable().optional(),
+  phone: z.string().nullable().optional(),
+  dateOfBirth: z.string().nullable().optional(),
+  profileCompleted: z.boolean(),
 });
 export type AuthUser = z.infer<typeof AuthUserSchema>;
 
@@ -31,8 +56,8 @@ export const PasswordSchema = z
   .refine((val) => /[^A-Za-z0-9]/.test(val), 'Cần ít nhất 1 ký tự đặc biệt');
 
 export const LoginRequestSchema = z.object({
-  email: z.string().trim().email(),
-  password: z.string().min(10).max(128),
+  email: z.string().trim().email('Email không hợp lệ'),
+  password: z.string().min(10, 'Mật khẩu tối thiểu 10 ký tự').max(128),
 });
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 
@@ -53,6 +78,18 @@ export const ResetPasswordRequestSchema = z
   });
 export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequestSchema>;
 
+export const ActivateAccountRequestSchema = z
+  .object({
+    token: z.string().trim().min(1, 'Thiếu mã kích hoạt tài khoản'),
+    password: PasswordSchema,
+    confirmPassword: z.string().min(1, 'Vui lòng xác nhận mật khẩu'),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Mật khẩu xác nhận không khớp',
+  });
+export type ActivateAccountRequest = z.infer<typeof ActivateAccountRequestSchema>;
+
 export const ChangePasswordRequestSchema = z
   .object({
     currentPassword: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại'),
@@ -70,21 +107,41 @@ export const ChangePasswordRequestSchema = z
 export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;
 
 export const CreateUserRequestSchema = z.object({
-  email: z.string().trim().email(),
-  password: z.string().min(10).max(128),
-  fullName: z.string().trim().min(2).max(120),
+  email: z.string().trim().email('Email không hợp lệ'),
+  fullName: z.string().trim().min(2, 'Họ tên tối thiểu 2 ký tự').max(120),
   role: UserRoleSchema.default('EDITOR'),
-  isActive: z.boolean().default(true),
+  permissions: z.array(PermissionSchema).default([]),
 });
 export type CreateUserRequest = z.infer<typeof CreateUserRequestSchema>;
 
-export const UpdateUserRequestSchema = z.object({
-  fullName: z.string().trim().min(2).max(120).optional(),
-  role: UserRoleSchema.optional(),
-  isActive: z.boolean().optional(),
-  password: z.string().min(10).max(128).optional(),
-});
+export const UpdateUserRequestSchema = z
+  .object({
+    fullName: z.string().trim().min(2, 'Họ tên tối thiểu 2 ký tự').max(120).optional(),
+    role: UserRoleSchema.optional(),
+    permissions: z.array(PermissionSchema).optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine((data) => Object.values(data).some((value) => value !== undefined), {
+    message: 'Cần cung cấp ít nhất 1 trường để cập nhật',
+  });
 export type UpdateUserRequest = z.infer<typeof UpdateUserRequestSchema>;
+
+export const CompleteProfileRequestSchema = z.object({
+  fullName: z.string().trim().min(2, 'Họ tên tối thiểu 2 ký tự').max(120).optional(),
+  avatarUrl: z.string().trim().url('URL ảnh đại diện không hợp lệ'),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\d{9,15}$/, 'Số điện thoại phải gồm 9 đến 15 chữ số'),
+  dateOfBirth: z
+    .string()
+    .trim()
+    .refine(
+      (val) => /^\d{4}-\d{2}-\d{2}$/.test(val) && !Number.isNaN(Date.parse(val)),
+      'Ngày sinh không hợp lệ (YYYY-MM-DD)'
+    ),
+});
+export type CompleteProfileRequest = z.infer<typeof CompleteProfileRequestSchema>;
 
 export const PostStatusSchema = z.enum(['DRAFT', 'PENDING_REVIEW', 'PUBLISHED']);
 export type PostStatus = z.infer<typeof PostStatusSchema>;
@@ -148,7 +205,7 @@ export const PostSchema = z.object({
   status: PostStatusSchema,
   publishedAt: z.coerce.date().nullable().optional(),
   scheduledAt: z.coerce.date().nullable().optional(),
-  authorId: z.string().uuid(),
+  authorId: z.string().uuid().nullable().optional(),
   brandId: z.string().uuid().nullable().optional(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),

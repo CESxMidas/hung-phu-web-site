@@ -1,5 +1,22 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
-import { ApiCookieAuth, ApiForbiddenResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiCookieAuth,
+  ApiForbiddenResponse,
+  ApiOkResponse,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 import {
   type AuthUser,
   type CreateUserRequest,
@@ -25,26 +42,36 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get()
-  @ApiOkResponse({ description: 'List all admin/editor accounts' })
-  findAll(): Promise<PublicUser[]> {
-    return this.usersService.findAll();
+  @ApiQuery({ name: 'search', required: false, description: 'Filter by fullName or email' })
+  @ApiOkResponse({ description: 'List all admin/editor accounts ordered oldest to newest' })
+  findAll(@Query('search') search?: string): Promise<PublicUser[]> {
+    return this.usersService.findAll(search);
   }
 
   @Post()
-  @ApiOkResponse({ description: 'Create a new admin/editor account' })
+  @ApiOkResponse({ description: 'Invite a new admin/editor account via activation link' })
   create(
     @Body(new ZodValidationPipe(CreateUserRequestSchema)) body: CreateUserRequest
-  ): Promise<PublicUser> {
+  ): Promise<{ user: PublicUser; devInviteUrl?: string }> {
     return this.usersService.create(body);
   }
 
   @Patch(':id')
-  @ApiOkResponse({ description: 'Update user role, status, name, or password' })
+  @ApiOkResponse({ description: 'Update user name, role, permissions, or active status' })
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(UpdateUserRequestSchema)) body: UpdateUserRequest,
     @CurrentUser() actor: AuthUser
   ): Promise<PublicUser> {
     return this.usersService.update(id, body, actor.id);
+  }
+
+  @Delete(':id')
+  @ApiOkResponse({ description: 'Permanently delete a user account' })
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthUser
+  ): Promise<{ message: string }> {
+    return this.usersService.remove(id, actor.id);
   }
 }

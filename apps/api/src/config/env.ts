@@ -21,6 +21,9 @@ const EnvSchema = z
     RESEND_API_KEY: z.string().optional(),
     MAIL_FROM: z.string().min(1).default('Hung Phu CMS <onboarding@resend.dev>'),
     ADMIN_APP_URL: z.string().url().default('http://localhost:3001'),
+    CLOUDINARY_CLOUD_NAME: z.string().optional(),
+    CLOUDINARY_API_KEY: z.string().optional(),
+    CLOUDINARY_API_SECRET: z.string().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production' && data.JWT_SECRET === SAMPLE_JWT_SECRET) {

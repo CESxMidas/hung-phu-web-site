@@ -94,9 +94,15 @@ describe('AuthService & LoginRateLimitService', () => {
     const passwordHash = await bcrypt.hash('validpassword123', 4);
     (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue({
       id: 'user-1',
+      slug: 'admin',
       email: 'admin@hungphu.vn',
       fullName: 'Admin',
       role: 'ADMIN',
+      permissions: [],
+      avatarUrl: null,
+      phone: null,
+      dateOfBirth: null,
+      profileCompleted: true,
       isActive: true,
       tokenVersion: 3,
       passwordHash,
@@ -231,5 +237,38 @@ describe('AuthService & LoginRateLimitService', () => {
         data: expect.objectContaining({ tokenVersion: { increment: 1 } }),
       })
     );
+  });
+
+  it('activateAccount sets passwordHash, activates user, and marks invite token used', async () => {
+    (mockPrisma.passwordResetToken.findUnique as jest.Mock).mockResolvedValueOnce({
+      id: 'invite-1',
+      usedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+      user: { id: 'editor-1' },
+    });
+    (mockPrisma.$transaction as jest.Mock).mockImplementation(
+      async (cb: (tx: typeof mockPrisma) => Promise<void>) => cb(mockPrisma)
+    );
+
+    const res = await authService.activateAccount(
+      {
+        token: 'invite-raw-token',
+        password: 'NewPassword@123',
+        confirmPassword: 'NewPassword@123',
+      },
+      '10.0.0.9'
+    );
+
+    expect(res.message).toContain('Kích hoạt');
+    expect(mockPrisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'editor-1' },
+        data: expect.objectContaining({
+          isActive: true,
+          tokenVersion: { increment: 1 },
+        }),
+      })
+    );
+    expect(mockPrisma.passwordResetToken.update).toHaveBeenCalledTimes(1);
   });
 });

@@ -26,15 +26,21 @@ enum ContactStatus {
 }
 
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
-  email        String   @unique
-  passwordHash String   @map("password_hash")
-  fullName     String   @map("full_name")
-  role         UserRole @default(EDITOR)
-  isActive     Boolean  @default(true) @map("is_active")
-  tokenVersion Int      @default(0) @map("token_version")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  id               String    @id @default(uuid()) @db.Uuid
+  slug             String    @unique
+  email            String    @unique
+  passwordHash     String?   @map("password_hash")
+  fullName         String    @map("full_name")
+  role             UserRole  @default(EDITOR)
+  permissions      String[]  @default([])
+  avatarUrl        String?   @map("avatar_url")
+  phone            String?
+  dateOfBirth      DateTime? @map("date_of_birth")
+  profileCompleted Boolean   @default(false) @map("profile_completed")
+  isActive         Boolean   @default(true) @map("is_active")
+  tokenVersion     Int       @default(0) @map("token_version")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
 
   posts               Post[]
   passwordResetTokens PasswordResetToken[]
@@ -88,12 +94,12 @@ model Post {
   status       PostStatus @default(DRAFT)
   publishedAt  DateTime?  @map("published_at")
   scheduledAt  DateTime?  @map("scheduled_at")
-  authorId     String     @map("author_id") @db.Uuid
+  authorId     String?    @map("author_id") @db.Uuid
   brandId      String?    @map("brand_id") @db.Uuid
   createdAt    DateTime   @default(now()) @map("created_at")
   updatedAt    DateTime   @updatedAt @map("updated_at")
 
-  author User   @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  author User?  @relation(fields: [authorId], references: [id], onDelete: SetNull)
   brand  Brand? @relation(fields: [brandId], references: [id], onDelete: SetNull)
 
   @@index([status, publishedAt])

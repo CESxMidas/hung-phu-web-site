@@ -4,6 +4,7 @@ import { MailService } from '../common/mail.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AuthGuard } from './guards/auth.guard';
+import { PermissionsGuard } from './guards/permissions.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { LoginRateLimitService } from './login-rate-limit.service';
 
@@ -20,7 +21,14 @@ import { LoginRateLimitService } from './login-rate-limit.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, LoginRateLimitService, MailService, AuthGuard, RolesGuard],
-  exports: [AuthService, AuthGuard, RolesGuard, JwtModule],
+  providers: [
+    AuthService,
+    LoginRateLimitService,
+    MailService,
+    AuthGuard,
+    RolesGuard,
+    PermissionsGuard,
+  ],
+  exports: [AuthService, MailService, AuthGuard, RolesGuard, PermissionsGuard, JwtModule],
 })
 export class AuthModule {}

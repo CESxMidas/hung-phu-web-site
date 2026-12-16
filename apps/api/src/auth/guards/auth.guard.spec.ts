@@ -86,9 +86,15 @@ describe('AuthGuard', () => {
     (mockJwtService.verifyAsync as jest.Mock).mockResolvedValue({ sub: 'user-1', tv: 2 });
     (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue({
       id: 'user-1',
+      slug: 'admin',
       email: 'admin@hungphu.vn',
       fullName: 'Admin',
       role: 'ADMIN',
+      permissions: [],
+      avatarUrl: null,
+      phone: null,
+      dateOfBirth: null,
+      profileCompleted: true,
       isActive: true,
       tokenVersion: 2,
     });
@@ -97,9 +103,15 @@ describe('AuthGuard', () => {
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(request.user).toEqual({
       id: 'user-1',
+      slug: 'admin',
       email: 'admin@hungphu.vn',
       fullName: 'Admin',
       role: 'ADMIN',
+      permissions: [],
+      avatarUrl: null,
+      phone: null,
+      dateOfBirth: null,
+      profileCompleted: true,
       isActive: true,
     });
   });

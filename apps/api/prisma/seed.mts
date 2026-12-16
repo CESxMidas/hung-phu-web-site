@@ -89,12 +89,17 @@ async function main(): Promise<void> {
       passwordHash,
       role: 'ADMIN',
       isActive: true,
+      profileCompleted: true,
+      permissions: [],
     },
     create: {
+      slug: 'hung-phu-admin',
       email: adminEmail,
       passwordHash,
       fullName: 'Hung Phu Admin',
       role: 'ADMIN',
+      permissions: [],
+      profileCompleted: true,
       isActive: true,
     },
   });

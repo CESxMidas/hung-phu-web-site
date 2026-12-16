@@ -7,7 +7,11 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
-import { type AuthUser, type LoginRequest, LoginRequestSchema } from '@hungphu/shared';
+import {
+  type AuthUser,
+  type LoginRequest,
+  LoginRequestSchema,
+} from '@hungphu/shared';
 import { Button } from '@hungphu/ui';
 import { AuthSplitLayout } from '@/components/auth/AuthSplitLayout';
 import { PasswordField } from '@/components/auth/PasswordField';
@@ -37,9 +41,11 @@ export default function AdminLoginPage() {
 
     async function checkSession(): Promise<void> {
       try {
-        await apiFetch<{ user: AuthUser }>('/auth/me');
+        const res = await apiFetch<{ user: AuthUser }>('/auth/me');
         if (active) {
-          router.replace('/dashboard');
+          const target =
+            res.user.role === 'EDITOR' && !res.user.profileCompleted ? '/onboarding' : '/dashboard';
+          router.replace(target);
         }
       } catch {
         if (!active) {
@@ -66,7 +72,7 @@ export default function AdminLoginPage() {
 
   async function onSubmit(values: LoginRequest): Promise<void> {
     try {
-      await apiFetch<{ user: AuthUser }>('/auth/login', {
+      const res = await apiFetch<{ user: AuthUser }>('/auth/login', {
         method: 'POST',
         body: JSON.stringify(values),
       });
@@ -74,7 +80,10 @@ export default function AdminLoginPage() {
       // Chỉ lưu email để tiện đăng nhập lại, tuyệt đối không lưu token hay mật khẩu
       try {
         if (rememberEmail) {
-          window.localStorage.setItem(REMEMBERED_EMAIL_KEY, values.email.trim());
+          window.localStorage.setItem(
+            REMEMBERED_EMAIL_KEY,
+            values.email.trim()
+          );
         } else {
           window.localStorage.removeItem(REMEMBERED_EMAIL_KEY);
         }
@@ -83,14 +92,20 @@ export default function AdminLoginPage() {
       }
 
       toast.success('Đăng nhập thành công.');
-      router.replace('/dashboard');
+      const target =
+        res.user.role === 'EDITOR' && !res.user.profileCompleted ? '/onboarding' : '/dashboard';
+      router.replace(target);
     } catch (error) {
       setShakeKey((prev) => prev + 1);
       if (error instanceof ApiError) {
         if (error.status === 401) {
-          toast.error('Email hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.');
+          toast.error(
+            'Email hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.'
+          );
         } else if (error.status === 429) {
-          toast.error('Bạn đã đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.');
+          toast.error(
+            'Bạn đã đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.'
+          );
         } else {
           toast.error(error.message);
         }
@@ -103,7 +118,9 @@ export default function AdminLoginPage() {
   if (checkingSession) {
     return (
       <main className="mx-auto flex w-full max-w-md flex-1 items-center justify-center px-4 py-12">
-        <p className="text-sm text-text-main">Đang kiểm tra phiên đăng nhập...</p>
+        <p className="text-sm text-text-main">
+          Đang kiểm tra phiên đăng nhập...
+        </p>
       </main>
     );
   }
@@ -111,13 +128,15 @@ export default function AdminLoginPage() {
   return (
     <AuthSplitLayout
       title="Đăng nhập hệ thống quản trị"
-      subtitle="Chào mừng trở lại! Đăng nhập để quản lý thương hiệu, bài viết và nội dung hệ sinh thái Hưng Phú."
+      subtitle="Đăng nhập để quản lý nội dung hệ sinh thái Hưng Phú."
       shakeKey={shakeKey}
       footer={
         <p>
           Chưa có tài khoản? Vui lòng liên hệ{' '}
-          <strong className="font-semibold text-text-main">Quản trị viên (Admin)</strong> để được
-          cấp quyền truy cập.
+          <strong className="font-semibold text-text-main">
+            Quản trị viên (Admin)
+          </strong>{' '}
+          để được cấp quyền truy cập.
         </p>
       }
     >
@@ -127,7 +146,10 @@ export default function AdminLoginPage() {
         noValidate
       >
         <div>
-          <label htmlFor="email" className="block text-sm font-medium text-text-main">
+          <label
+            htmlFor="email"
+            className="block text-sm font-medium text-text-main"
+          >
             Email
           </label>
           <input
@@ -145,7 +167,11 @@ export default function AdminLoginPage() {
             placeholder="admin@hungphu.vn"
           />
           {errors.email ? (
-            <p id="email-error" role="alert" className="mt-1.5 text-xs font-medium text-red-700">
+            <p
+              id="email-error"
+              role="alert"
+              className="mt-1.5 text-xs font-medium text-red-700"
+            >
               {errors.email.message}
             </p>
           ) : null}
@@ -179,7 +205,9 @@ export default function AdminLoginPage() {
         </div>
 
         <Button type="submit" className="w-full gap-2" disabled={isSubmitting}>
-          {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+          {isSubmitting ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : null}
           <span>{isSubmitting ? 'Đang đăng nhập...' : 'Đăng nhập'}</span>
         </Button>
       </form>

@@ -1,41 +1,108 @@
+import { randomBytes } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { AuthUser, CreateUserRequest, UpdateUserRequest } from '@hungphu/shared';
-import bcrypt from 'bcryptjs';
-import { BCRYPT_COST } from '../auth/auth.service';
+import {
+  type AuthUser,
+  type CreateUserRequest,
+  PERMISSIONS,
+  type Permission,
+  type UpdateUserRequest,
+} from '@hungphu/shared';
+import { hashSecurityToken } from '../auth/auth.service';
+import { MailService } from '../common/mail.service';
+import { slugifyVietnamese } from '../common/slug';
 import { PrismaService } from '../prisma/prisma.service';
 
-const USER_PUBLIC_SELECT = {
+const INVITE_TOKEN_TTL_MS = 48 * 60 * 60 * 1000;
+const VALID_PERMISSIONS = new Set<string>(PERMISSIONS);
+
+const USER_SELECT = {
   id: true,
+  slug: true,
   email: true,
   fullName: true,
   role: true,
+  permissions: true,
+  avatarUrl: true,
+  phone: true,
+  dateOfBirth: true,
+  profileCompleted: true,
   isActive: true,
+  passwordHash: true,
   createdAt: true,
   updatedAt: true,
 } as const;
 
 export type PublicUser = AuthUser & {
+  hasPassword: boolean;
   createdAt: Date;
   updatedAt: Date;
 };
 
+function toPublicUser(row: {
+  id: string;
+  slug: string;
+  email: string;
+  fullName: string;
+  role: 'ADMIN' | 'EDITOR';
+  permissions: string[];
+  avatarUrl: string | null;
+  phone: string | null;
+  dateOfBirth: Date | null;
+  profileCompleted: boolean;
+  isActive: boolean;
+  passwordHash: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}): PublicUser {
+  return {
+    id: row.id,
+    slug: row.slug,
+    email: row.email,
+    fullName: row.fullName,
+    role: row.role,
+    permissions: row.permissions.filter((item): item is Permission => VALID_PERMISSIONS.has(item)),
+    avatarUrl: row.avatarUrl,
+    phone: row.phone,
+    dateOfBirth: row.dateOfBirth ? row.dateOfBirth.toISOString().slice(0, 10) : null,
+    profileCompleted: row.profileCompleted,
+    isActive: row.isActive,
+    hasPassword: Boolean(row.passwordHash),
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mailService: MailService
+  ) {}
 
-  async findAll(): Promise<PublicUser[]> {
-    return this.prisma.user.findMany({
-      select: USER_PUBLIC_SELECT,
-      orderBy: { createdAt: 'desc' },
+  async findAll(search?: string): Promise<PublicUser[]> {
+    const trimmed = search?.trim();
+    const rows = await this.prisma.user.findMany({
+      where: trimmed
+        ? {
+            OR: [
+              { fullName: { contains: trimmed, mode: 'insensitive' } },
+              { email: { contains: trimmed, mode: 'insensitive' } },
+            ],
+          }
+        : undefined,
+      select: USER_SELECT,
+      orderBy: { createdAt: 'asc' },
     });
+
+    return rows.map(toPublicUser);
   }
 
-  async create(input: CreateUserRequest): Promise<PublicUser> {
+  async create(input: CreateUserRequest): Promise<{ user: PublicUser; devInviteUrl?: string }> {
     const normalizedEmail = input.email.trim().toLowerCase();
     const existing = await this.prisma.user.findUnique({
       where: { email: normalizedEmail },
@@ -46,18 +113,51 @@ export class UsersService {
       throw new ConflictException('Email is already in use');
     }
 
-    const passwordHash = await bcrypt.hash(input.password, BCRYPT_COST);
+    const slug = await this.generateUniqueSlug(input.fullName);
+    const rawToken = randomBytes(32).toString('hex');
+    const tokenHash = hashSecurityToken(rawToken);
+    const expiresAt = new Date(Date.now() + INVITE_TOKEN_TTL_MS);
 
-    return this.prisma.user.create({
-      data: {
-        email: normalizedEmail,
-        passwordHash,
-        fullName: input.fullName,
-        role: input.role,
-        isActive: input.isActive,
-      },
-      select: USER_PUBLIC_SELECT,
+    const created = await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          slug,
+          email: normalizedEmail,
+          passwordHash: null,
+          fullName: input.fullName,
+          role: input.role,
+          permissions: input.role === 'ADMIN' ? [] : input.permissions,
+          profileCompleted: input.role === 'ADMIN',
+          isActive: true,
+        },
+        select: USER_SELECT,
+      });
+
+      await tx.passwordResetToken.create({
+        data: {
+          userId: user.id,
+          tokenHash,
+          expiresAt,
+        },
+      });
+
+      return user;
     });
+
+    const adminAppUrl = (process.env.ADMIN_APP_URL ?? 'http://localhost:3001').replace(/\/+$/, '');
+    const inviteUrl = `${adminAppUrl}/activate?token=${encodeURIComponent(rawToken)}`;
+
+    await this.mailService.sendInviteEmail({
+      to: created.email,
+      fullName: created.fullName,
+      inviteUrl,
+    });
+
+    const isProd = process.env.NODE_ENV === 'production';
+    return {
+      user: toPublicUser(created),
+      ...(isProd ? {} : { devInviteUrl: inviteUrl }),
+    };
   }
 
   async update(
@@ -81,8 +181,8 @@ export class UsersService {
     const data: {
       fullName?: string;
       role?: UpdateUserRequest['role'];
+      permissions?: Permission[];
       isActive?: boolean;
-      passwordHash?: string;
     } = {};
 
     if (input.fullName !== undefined) {
@@ -91,17 +191,55 @@ export class UsersService {
     if (input.role !== undefined) {
       data.role = input.role;
     }
+    if (input.permissions !== undefined) {
+      data.permissions = input.permissions;
+    }
     if (input.isActive !== undefined) {
       data.isActive = input.isActive;
     }
-    if (input.password !== undefined) {
-      data.passwordHash = await bcrypt.hash(input.password, BCRYPT_COST);
-    }
 
-    return this.prisma.user.update({
+    const updated = await this.prisma.user.update({
       where: { id: targetUserId },
       data,
-      select: USER_PUBLIC_SELECT,
+      select: USER_SELECT,
     });
+
+    return toPublicUser(updated);
+  }
+
+  async remove(targetUserId: string, actorUserId: string): Promise<{ message: string }> {
+    if (targetUserId === actorUserId) {
+      throw new BadRequestException('Cannot delete your own account');
+    }
+
+    const existing = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('User not found');
+    }
+
+    await this.prisma.user.delete({ where: { id: targetUserId } });
+    return { message: 'User deleted permanently' };
+  }
+
+  private async generateUniqueSlug(fullName: string): Promise<string> {
+    const base = slugifyVietnamese(fullName);
+    let candidate = base;
+    let suffix = 2;
+
+    while (
+      await this.prisma.user.findUnique({
+        where: { slug: candidate },
+        select: { id: true },
+      })
+    ) {
+      candidate = `${base}-${suffix}`;
+      suffix += 1;
+    }
+
+    return candidate;
   }
 }

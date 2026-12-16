@@ -1,12 +1,16 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import type {
-  AuthUser,
-  ChangePasswordRequest,
-  ForgotPasswordRequest,
-  LoginRequest,
-  ResetPasswordRequest,
+import {
+  type ActivateAccountRequest,
+  type AuthUser,
+  type ChangePasswordRequest,
+  type CompleteProfileRequest,
+  type ForgotPasswordRequest,
+  type LoginRequest,
+  PERMISSIONS,
+  type Permission,
+  type ResetPasswordRequest,
 } from '@hungphu/shared';
 import bcrypt from 'bcryptjs';
 import { MailService } from '../common/mail.service';
@@ -22,8 +26,38 @@ const INVALID_CREDENTIALS_MESSAGE = 'Invalid email or password';
 const FORGOT_PASSWORD_NEUTRAL_MESSAGE =
   'Nếu email tồn tại và đang hoạt động, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu.';
 
-function hashResetToken(rawToken: string): string {
+const VALID_PERMISSIONS = new Set<string>(PERMISSIONS);
+
+export function hashSecurityToken(rawToken: string): string {
   return createHash('sha256').update(rawToken).digest('hex');
+}
+
+function toAuthUser(user: {
+  id: string;
+  slug: string;
+  email: string;
+  fullName: string;
+  role: 'ADMIN' | 'EDITOR';
+  permissions: string[];
+  avatarUrl: string | null;
+  phone: string | null;
+  dateOfBirth: Date | null;
+  profileCompleted: boolean;
+  isActive: boolean;
+}): AuthUser {
+  return {
+    id: user.id,
+    slug: user.slug,
+    email: user.email,
+    fullName: user.fullName,
+    role: user.role,
+    permissions: user.permissions.filter((item): item is Permission => VALID_PERMISSIONS.has(item)),
+    avatarUrl: user.avatarUrl,
+    phone: user.phone,
+    dateOfBirth: user.dateOfBirth ? user.dateOfBirth.toISOString().slice(0, 10) : null,
+    profileCompleted: user.profileCompleted,
+    isActive: user.isActive,
+  };
 }
 
 @Injectable()
@@ -46,16 +80,22 @@ export class AuthService {
       where: { email: normalizedEmail },
       select: {
         id: true,
+        slug: true,
         email: true,
         fullName: true,
         role: true,
+        permissions: true,
+        avatarUrl: true,
+        phone: true,
+        dateOfBirth: true,
+        profileCompleted: true,
         isActive: true,
         tokenVersion: true,
         passwordHash: true,
       },
     });
 
-    if (!user) {
+    if (!user || !user.passwordHash) {
       await bcrypt.compare(input.password, DUMMY_BCRYPT_HASH);
       this.rateLimit.recordFailure(clientIp);
       throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
@@ -76,13 +116,7 @@ export class AuthService {
 
     return {
       accessToken,
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        role: user.role,
-        isActive: user.isActive,
-      },
+      user: toAuthUser(user),
     };
   }
 
@@ -107,7 +141,7 @@ export class AuthService {
     }
 
     const rawToken = randomBytes(32).toString('hex');
-    const tokenHash = hashResetToken(rawToken);
+    const tokenHash = hashSecurityToken(rawToken);
     const now = new Date();
     const expiresAt = new Date(now.getTime() + RESET_TOKEN_TTL_MS);
 
@@ -142,7 +176,7 @@ export class AuthService {
     const rateKey = `reset:${clientIp}`;
     this.rateLimit.assertNotRateLimited(rateKey);
 
-    const tokenHash = hashResetToken(input.token);
+    const tokenHash = hashSecurityToken(input.token);
     const now = new Date();
 
     const record = await this.prisma.passwordResetToken.findUnique({
@@ -183,6 +217,54 @@ export class AuthService {
     return { message: 'Đặt lại mật khẩu thành công.' };
   }
 
+  async activateAccount(
+    input: ActivateAccountRequest,
+    clientIp: string
+  ): Promise<{ message: string }> {
+    const rateKey = `activate:${clientIp}`;
+    this.rateLimit.assertNotRateLimited(rateKey);
+
+    const tokenHash = hashSecurityToken(input.token);
+    const now = new Date();
+
+    const record = await this.prisma.passwordResetToken.findUnique({
+      where: { tokenHash },
+      include: {
+        user: {
+          select: {
+            id: true,
+          },
+        },
+      },
+    });
+
+    if (!record || record.usedAt !== null || record.expiresAt <= now) {
+      this.rateLimit.recordFailure(rateKey);
+      throw new BadRequestException('Liên kết kích hoạt tài khoản không hợp lệ hoặc đã hết hạn.');
+    }
+
+    const passwordHash = await bcrypt.hash(input.password, BCRYPT_COST);
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: record.user.id },
+        data: {
+          passwordHash,
+          isActive: true,
+          tokenVersion: { increment: 1 },
+        },
+      });
+
+      await tx.passwordResetToken.update({
+        where: { id: record.id },
+        data: { usedAt: now },
+      });
+    });
+
+    this.rateLimit.reset(rateKey);
+    return { message: 'Kích hoạt tài khoản thành công. Bạn có thể đăng nhập ngay.' };
+  }
+
   async changePassword(userId: string, input: ChangePasswordRequest): Promise<{ message: string }> {
     const rateKey = `change-pw:${userId}`;
     this.rateLimit.assertNotRateLimited(rateKey);
@@ -196,7 +278,7 @@ export class AuthService {
       },
     });
 
-    if (!user || !user.isActive) {
+    if (!user || !user.isActive || !user.passwordHash) {
       throw new UnauthorizedException('Tài khoản không tồn tại hoặc đã bị khóa.');
     }
 
@@ -218,5 +300,33 @@ export class AuthService {
     });
 
     return { message: 'Đổi mật khẩu thành công.' };
+  }
+
+  async completeProfile(userId: string, input: CompleteProfileRequest): Promise<{ user: AuthUser }> {
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...(input.fullName ? { fullName: input.fullName } : {}),
+        avatarUrl: input.avatarUrl,
+        phone: input.phone,
+        dateOfBirth: new Date(`${input.dateOfBirth}T00:00:00.000Z`),
+        profileCompleted: true,
+      },
+      select: {
+        id: true,
+        slug: true,
+        email: true,
+        fullName: true,
+        role: true,
+        permissions: true,
+        avatarUrl: true,
+        phone: true,
+        dateOfBirth: true,
+        profileCompleted: true,
+        isActive: true,
+      },
+    });
+
+    return { user: toAuthUser(updated) };
   }
 }

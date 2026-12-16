@@ -17,9 +17,13 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import {
+  type ActivateAccountRequest,
+  ActivateAccountRequestSchema,
   type AuthUser,
   type ChangePasswordRequest,
   ChangePasswordRequestSchema,
+  type CompleteProfileRequest,
+  CompleteProfileRequestSchema,
   type ForgotPasswordRequest,
   ForgotPasswordRequestSchema,
   type LoginRequest,
@@ -109,6 +113,17 @@ export class AuthController {
     return this.authService.resetPassword(body, extractClientIp(request));
   }
 
+  @Post('activate')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ description: 'Account activated and password set using invite token' })
+  @ApiBadRequestResponse({ description: 'Invalid or expired invite token' })
+  activateAccount(
+    @Body(new ZodValidationPipe(ActivateAccountRequestSchema)) body: ActivateAccountRequest,
+    @Req() request: Request
+  ): Promise<{ message: string }> {
+    return this.authService.activateAccount(body, extractClientIp(request));
+  }
+
   @Post('change-password')
   @HttpCode(HttpStatus.OK)
   @UseGuards(AuthGuard)
@@ -121,5 +136,18 @@ export class AuthController {
     @Body(new ZodValidationPipe(ChangePasswordRequestSchema)) body: ChangePasswordRequest
   ): Promise<{ message: string }> {
     return this.authService.changePassword(user.id, body);
+  }
+
+  @Post('complete-profile')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AuthGuard)
+  @ApiCookieAuth(ACCESS_TOKEN_COOKIE_NAME)
+  @ApiOkResponse({ description: 'Completed staff onboarding profile' })
+  @ApiUnauthorizedResponse({ description: 'Missing or invalid authentication cookie' })
+  completeProfile(
+    @CurrentUser() user: AuthUser,
+    @Body(new ZodValidationPipe(CompleteProfileRequestSchema)) body: CompleteProfileRequest
+  ): Promise<{ user: AuthUser }> {
+    return this.authService.completeProfile(user.id, body);
   }
 }
