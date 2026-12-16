@@ -5,11 +5,20 @@ import { BrandsModule } from './brands/brands.module';
 import { OriginCheckGuard } from './common/guards/origin-check.guard';
 import { HealthModule } from './health/health.module';
 import { MediaModule } from './media/media.module';
+import { PostsModule } from './posts/posts.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
-  imports: [PrismaModule, AuthModule, UsersModule, BrandsModule, MediaModule, HealthModule],
+  imports: [
+    PrismaModule,
+    AuthModule,
+    UsersModule,
+    BrandsModule,
+    PostsModule,
+    MediaModule,
+    HealthModule,
+  ],
   providers: [
     {
       provide: APP_GUARD,

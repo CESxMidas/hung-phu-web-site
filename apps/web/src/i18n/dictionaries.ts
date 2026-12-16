@@ -3,6 +3,7 @@ import {
   getContactAnchorPath,
   getEcosystemAnchorPath,
   getHomePath,
+  getNewsListPath,
   getPrivacyPath,
 } from './routes';
 
@@ -87,6 +88,20 @@ export interface WebDictionary {
     backHome: string;
     sections: { heading: string; body: string }[];
   };
+  news: {
+    metaTitle: string;
+    metaDescription: string;
+    title: string;
+    subtitle: string;
+    homeSectionTitle: string;
+    homeSectionSubtitle: string;
+    viewAll: string;
+    readMore: string;
+    backToNews: string;
+    emptyNotice: string;
+    unavailableNotice: string;
+    generalCategory: string;
+  };
 }
 
 export function getDictionary(locale: Locale): WebDictionary {
@@ -110,6 +125,7 @@ export function getDictionary(locale: Locale): WebDictionary {
         navItems: [
           { key: 'home', href: getHomePath('en'), label: 'Home' },
           { key: 'ecosystem', href: getEcosystemAnchorPath('en'), label: 'Ecosystem' },
+          { key: 'news', href: getNewsListPath('en'), label: 'News' },
           { key: 'contact', href: getContactAnchorPath('en'), label: 'Contact' },
         ],
       },
@@ -171,6 +187,7 @@ export function getDictionary(locale: Locale): WebDictionary {
         navItems: [
           { key: 'home', href: getHomePath('en'), label: 'Home' },
           { key: 'ecosystem', href: getEcosystemAnchorPath('en'), label: 'Ecosystem' },
+          { key: 'news', href: getNewsListPath('en'), label: 'News' },
           { key: 'privacy', href: getPrivacyPath('en'), label: 'Privacy Policy' },
         ],
         copyrightText: `© ${new Date().getFullYear()} ${SITE_PLACEHOLDER_CONFIG.companyNameEn}. All rights reserved.`,
@@ -208,6 +225,21 @@ export function getDictionary(locale: Locale): WebDictionary {
           },
         ],
       },
+      news: {
+        metaTitle: 'News & Events | Hung Phu Ecosystem',
+        metaDescription:
+          'Latest news, community events, and updates from the Hung Phu Urban Area ecosystem.',
+        title: 'News & Events',
+        subtitle: 'Updates, announcements, and community highlights across Hung Phu Urban Area.',
+        homeSectionTitle: 'Latest News & Events',
+        homeSectionSubtitle: 'Highlights and announcements from the Hung Phu Ecosystem.',
+        viewAll: 'View all news',
+        readMore: 'Read article',
+        backToNews: 'Back to News',
+        emptyNotice: 'News articles are being updated.',
+        unavailableNotice: 'Unable to load news at the moment. Please try again shortly.',
+        generalCategory: 'Hung Phu Ecosystem',
+      },
     };
   }
 
@@ -230,6 +262,7 @@ export function getDictionary(locale: Locale): WebDictionary {
       navItems: [
         { key: 'home', href: getHomePath('vi'), label: 'Trang chủ' },
         { key: 'ecosystem', href: getEcosystemAnchorPath('vi'), label: 'Hệ sinh thái' },
+        { key: 'news', href: getNewsListPath('vi'), label: 'Tin tức' },
         { key: 'contact', href: getContactAnchorPath('vi'), label: 'Liên hệ' },
       ],
     },
@@ -291,6 +324,7 @@ export function getDictionary(locale: Locale): WebDictionary {
       navItems: [
         { key: 'home', href: getHomePath('vi'), label: 'Trang chủ' },
         { key: 'ecosystem', href: getEcosystemAnchorPath('vi'), label: 'Hệ sinh thái' },
+        { key: 'news', href: getNewsListPath('vi'), label: 'Tin tức' },
         { key: 'privacy', href: getPrivacyPath('vi'), label: 'Chính sách bảo mật' },
       ],
       copyrightText: `© ${new Date().getFullYear()} ${SITE_PLACEHOLDER_CONFIG.companyNameVi}.`,
@@ -327,6 +361,21 @@ export function getDictionary(locale: Locale): WebDictionary {
           body: 'Bạn có quyền yêu cầu kiểm tra, chỉnh sửa hoặc xóa vĩnh viễn thông tin liên hệ của mình bất kỳ lúc nào qua Hotline hoặc email chính thức. Yêu cầu xóa dữ liệu hợp lệ sẽ được xử lý hoàn tất trong vòng 72 giờ.',
         },
       ],
+    },
+    news: {
+      metaTitle: 'Tin tức & Sự kiện | Hệ sinh thái Hưng Phú',
+      metaDescription:
+        'Cập nhật tin tức, sự kiện cộng đồng và thông báo mới nhất từ Hệ sinh thái Khu đô thị Hưng Phú.',
+      title: 'Tin tức & Sự kiện',
+      subtitle: 'Cập nhật hoạt động, thông báo và sự kiện nổi bật tại Khu đô thị Hưng Phú.',
+      homeSectionTitle: 'Tin tức & Sự kiện nổi bật',
+      homeSectionSubtitle: 'Thông tin mới nhất từ Hệ sinh thái dịch vụ Hưng Phú.',
+      viewAll: 'Xem tất cả tin tức',
+      readMore: 'Đọc chi tiết',
+      backToNews: 'Quay lại danh sách Tin tức',
+      emptyNotice: 'Chưa có bài viết nào được xuất bản.',
+      unavailableNotice: 'Không thể tải danh sách tin tức lúc này. Vui lòng thử lại sau.',
+      generalCategory: 'Hệ sinh thái Hưng Phú',
     },
   };
 }

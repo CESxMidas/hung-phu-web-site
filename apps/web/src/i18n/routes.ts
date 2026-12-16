@@ -30,6 +30,14 @@ export function getPrivacyPath(locale: Locale): string {
   return locale === 'vi' ? '/vi/chinh-sach-bao-mat' : '/en/privacy-policy';
 }
 
+export function getNewsListPath(locale: Locale): string {
+  return locale === 'vi' ? '/vi/tin-tuc' : '/en/news';
+}
+
+export function getNewsDetailPath(locale: Locale, slug: string): string {
+  return locale === 'vi' ? `/vi/tin-tuc/${slug}` : `/en/news/${slug}`;
+}
+
 // Chuyển đổi URL giữa /vi và /en nhưng vẫn giữ nguyên đúng trang đang xem
 export function switchLocalePath(pathname: string, targetLocale: Locale): string {
   const clean = pathname.replace(/\/+$/, '') || '/vi';
@@ -42,6 +50,20 @@ export function switchLocalePath(pathname: string, targetLocale: Locale): string
   const enEcoMatch = /^\/en\/(?:ecosystems|brands)\/([^/]+)$/.exec(clean);
   if (enEcoMatch?.[1]) {
     return getEcosystemDetailPath(targetLocale, enEcoMatch[1]);
+  }
+
+  if (clean === '/vi/tin-tuc' || clean === '/en/news') {
+    return getNewsListPath(targetLocale);
+  }
+
+  const viNewsMatch = /^\/vi\/tin-tuc\/([^/]+)$/.exec(clean);
+  if (viNewsMatch?.[1]) {
+    return getNewsDetailPath(targetLocale, viNewsMatch[1]);
+  }
+
+  const enNewsMatch = /^\/en\/news\/([^/]+)$/.exec(clean);
+  if (enNewsMatch?.[1]) {
+    return getNewsDetailPath(targetLocale, enNewsMatch[1]);
   }
 
   if (clean === '/vi/chinh-sach-bao-mat' || clean === '/en/privacy-policy') {

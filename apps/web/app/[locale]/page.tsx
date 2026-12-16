@@ -8,13 +8,15 @@ import { FadeInSection } from '@/src/components/FadeInSection';
 import { WebBrandCard } from '@/src/components/WebBrandCard';
 import { getDictionary } from '@/src/i18n/dictionaries';
 import {
-  getBrandDetailPath,
   getContactAnchorPath,
   getEcosystemAnchorPath,
+  getEcosystemDetailPath,
   getHomePath,
+  getNewsDetailPath,
+  getNewsListPath,
   isSupportedLocale,
 } from '@/src/i18n/routes';
-import { fetchPublicBrands } from '@/src/lib/api';
+import { fetchPublicBrands, fetchPublicPosts } from '@/src/lib/api';
 
 interface HomePageProps {
   params: Promise<{ locale: string }>;
@@ -61,7 +63,10 @@ export default async function LocalizedHomePage({ params, searchParams }: HomePa
   const normalizedQuery = query.toLowerCase();
 
   const dict = getDictionary(locale);
-  const { brands, unavailable } = await fetchPublicBrands();
+  const [{ brands, unavailable }, { posts: latestPosts }] = await Promise.all([
+    fetchPublicBrands(),
+    fetchPublicPosts({ limit: 3 }),
+  ]);
 
   const filteredBrands = normalizedQuery
     ? brands.filter((brand) =>
@@ -170,7 +175,7 @@ export default async function LocalizedHomePage({ params, searchParams }: HomePa
               {filteredBrands.map((brand) => {
                 const name = locale === 'vi' ? brand.nameVi : brand.nameEn;
                 const description = locale === 'vi' ? brand.descriptionVi : brand.descriptionEn;
-                const href = getBrandDetailPath(locale, brand.slug);
+                const href = getEcosystemDetailPath(locale, brand.slug);
                 const isUpdating =
                   description.trim().toLowerCase() === 'đang cập nhật' ||
                   description.trim().toLowerCase() === 'updating' ||
@@ -239,6 +244,79 @@ export default async function LocalizedHomePage({ params, searchParams }: HomePa
           </div>
         </FadeInSection>
       </section>
+
+      {/* Tin tức & Sự kiện nổi bật (hiển thị khi có bài đã xuất bản) */}
+      {latestPosts.length > 0 ? (
+        <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
+          <FadeInSection>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="max-w-2xl">
+                <h2 className="text-2xl font-bold tracking-tight text-brand-primary sm:text-3xl">
+                  {dict.news.homeSectionTitle}
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-text-main/80 sm:text-base">
+                  {dict.news.homeSectionSubtitle}
+                </p>
+              </div>
+              <Link
+                href={getNewsListPath(locale)}
+                className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-secondary hover:text-brand-primary"
+              >
+                <span>{dict.news.viewAll}</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+
+            <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {latestPosts.map((post) => {
+                const title = locale === 'vi' ? post.titleVi : post.titleEn;
+                const excerpt =
+                  (locale === 'vi' ? post.excerptVi : post.excerptEn) ||
+                  (locale === 'vi' ? post.contentVi : post.contentEn);
+                const href = getNewsDetailPath(locale, post.slug);
+
+                return (
+                  <article
+                    key={post.id}
+                    className="group flex flex-col overflow-hidden rounded-2xl border border-brand-primary/12 bg-surface shadow-sm transition-shadow hover:shadow-md"
+                  >
+                    <Link
+                      href={href}
+                      className="relative aspect-video w-full overflow-hidden bg-surface-soft"
+                    >
+                      <Image
+                        src={post.thumbnailUrl?.trim() || '/images/hung-phu-urban.webp'}
+                        alt={title}
+                        fill
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                        className="object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                    </Link>
+
+                    <div className="flex flex-1 flex-col p-5">
+                      <h3 className="line-clamp-2 text-lg font-bold leading-snug text-brand-primary">
+                        <Link href={href} className="hover:underline">
+                          {title}
+                        </Link>
+                      </h3>
+                      <p className="mt-2 line-clamp-2 flex-1 text-sm leading-relaxed text-text-main/80">
+                        {excerpt}
+                      </p>
+                      <Link
+                        href={href}
+                        className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-secondary hover:text-brand-primary"
+                      >
+                        <span>{dict.news.readMore}</span>
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </FadeInSection>
+        </section>
+      ) : null}
     </main>
   );
 }

@@ -290,6 +290,106 @@ export const PostSchema = z.object({
 
 export type Post = z.infer<typeof PostSchema>;
 
+export interface PostAuthorInfo {
+  id: string;
+  fullName: string;
+  slug: string;
+}
+
+export interface PostBrandInfo {
+  id: string;
+  slug: string;
+  nameVi: string;
+  nameEn: string;
+}
+
+export interface PostWithRelations {
+  id: string;
+  slug: string;
+  titleVi: string;
+  titleEn: string;
+  excerptVi: string | null;
+  excerptEn: string | null;
+  contentVi: string;
+  contentEn: string;
+  thumbnailUrl: string | null;
+  status: PostStatus;
+  publishedAt: string | null;
+  scheduledAt: string | null;
+  authorId: string | null;
+  brandId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  author: PostAuthorInfo | null;
+  brand: PostBrandInfo | null;
+}
+
+const IsoDateTimeOptionalSchema = z
+  .string()
+  .trim()
+  .refine((val) => !Number.isNaN(Date.parse(val)), 'Thời gian lên lịch không hợp lệ')
+  .nullable()
+  .optional();
+
+export const CreatePostRequestSchema = z.object({
+  slug: SlugSchema,
+  titleVi: z.string().trim().min(2, 'Tiêu đề tiếng Việt tối thiểu 2 ký tự').max(200),
+  titleEn: z.string().trim().min(2, 'Tiêu đề tiếng Anh tối thiểu 2 ký tự').max(200),
+  excerptVi: z.string().trim().max(500).nullable().optional(),
+  excerptEn: z.string().trim().max(500).nullable().optional(),
+  contentVi: z.string().trim().min(10, 'Nội dung tiếng Việt tối thiểu 10 ký tự'),
+  contentEn: z.string().trim().min(10, 'Nội dung tiếng Anh tối thiểu 10 ký tự'),
+  thumbnailUrl: z.string().trim().url('URL ảnh đại diện không hợp lệ').nullable().optional(),
+  brandId: z.string().uuid('Hệ sinh thái không hợp lệ').nullable().optional(),
+  status: PostStatusSchema.default('DRAFT'),
+  scheduledAt: IsoDateTimeOptionalSchema,
+});
+
+export type CreatePostRequest = z.infer<typeof CreatePostRequestSchema>;
+
+export const UpdatePostRequestSchema = z
+  .object({
+    slug: SlugSchema.optional(),
+    titleVi: z.string().trim().min(2).max(200).optional(),
+    titleEn: z.string().trim().min(2).max(200).optional(),
+    excerptVi: z.string().trim().max(500).nullable().optional(),
+    excerptEn: z.string().trim().max(500).nullable().optional(),
+    contentVi: z.string().trim().min(10).optional(),
+    contentEn: z.string().trim().min(10).optional(),
+    thumbnailUrl: z.string().trim().url('URL ảnh đại diện không hợp lệ').nullable().optional(),
+    brandId: z.string().uuid('Hệ sinh thái không hợp lệ').nullable().optional(),
+    status: PostStatusSchema.optional(),
+    scheduledAt: IsoDateTimeOptionalSchema,
+  })
+  .refine((data) => Object.values(data).some((value) => value !== undefined), {
+    message: 'Cần cung cấp ít nhất một trường để cập nhật',
+  });
+
+export type UpdatePostRequest = z.infer<typeof UpdatePostRequestSchema>;
+
+export const ReviewPostActionSchema = z.enum(['PUBLISH_NOW', 'SCHEDULE', 'RETURN_TO_DRAFT']);
+export type ReviewPostAction = z.infer<typeof ReviewPostActionSchema>;
+
+export const ReviewPostRequestSchema = z
+  .object({
+    action: ReviewPostActionSchema,
+    scheduledAt: IsoDateTimeOptionalSchema,
+  })
+  .refine(
+    (data) => {
+      if (data.action === 'SCHEDULE') {
+        return typeof data.scheduledAt === 'string' && data.scheduledAt.trim().length > 0;
+      }
+      return true;
+    },
+    {
+      message: 'Vui lòng chọn thời gian hẹn lịch xuất bản',
+      path: ['scheduledAt'],
+    }
+  );
+
+export type ReviewPostRequest = z.infer<typeof ReviewPostRequestSchema>;
+
 export const ContactRequestSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
   phone: z.string().trim().min(8).max(20),

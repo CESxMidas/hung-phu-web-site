@@ -1,0 +1,343 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type {
+  AuthUser,
+  CreatePostRequest,
+  PostStatus,
+  ReviewPostRequest,
+  UpdatePostRequest,
+} from '@hungphu/shared';
+import { PrismaService } from '../prisma/prisma.service';
+
+const POST_INCLUDE = {
+  author: {
+    select: {
+      id: true,
+      fullName: true,
+      slug: true,
+    },
+  },
+  brand: {
+    select: {
+      id: true,
+      slug: true,
+      nameVi: true,
+      nameEn: true,
+    },
+  },
+} as const;
+
+@Injectable()
+export class PostsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  // Chỉ trả các bài đã PUBLISHED và đã đến thời điểm hiển thị (không lộ bài đặt lịch tương lai)
+  async findPublicAll(options?: { brandSlug?: string; q?: string; limit?: number }) {
+    const now = new Date();
+    const trimmedQuery = options?.q?.trim();
+    const trimmedBrandSlug = options?.brandSlug?.trim();
+
+    return this.prisma.post.findMany({
+      where: {
+        status: 'PUBLISHED',
+        AND: [
+          {
+            OR: [{ publishedAt: null }, { publishedAt: { lte: now } }],
+          },
+          {
+            OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
+          },
+          ...(trimmedBrandSlug ? [{ brand: { slug: trimmedBrandSlug, isActive: true } }] : []),
+          ...(trimmedQuery
+            ? [
+                {
+                  OR: [
+                    { titleVi: { contains: trimmedQuery, mode: 'insensitive' as const } },
+                    { titleEn: { contains: trimmedQuery, mode: 'insensitive' as const } },
+                    { excerptVi: { contains: trimmedQuery, mode: 'insensitive' as const } },
+                    { excerptEn: { contains: trimmedQuery, mode: 'insensitive' as const } },
+                  ],
+                },
+              ]
+            : []),
+        ],
+      },
+      include: POST_INCLUDE,
+      orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
+      ...(options?.limit && options.limit > 0 ? { take: Math.min(options.limit, 50) } : {}),
+    });
+  }
+
+  async findPublicBySlug(slug: string) {
+    const now = new Date();
+    const post = await this.prisma.post.findFirst({
+      where: {
+        slug,
+        status: 'PUBLISHED',
+        AND: [
+          { OR: [{ publishedAt: null }, { publishedAt: { lte: now } }] },
+          { OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }] },
+        ],
+      },
+      include: POST_INCLUDE,
+    });
+
+    if (!post) {
+      throw new NotFoundException('Post not found');
+    }
+
+    return post;
+  }
+
+  async findAllAdmin(options?: { status?: PostStatus; q?: string }) {
+    const trimmedQuery = options?.q?.trim();
+
+    return this.prisma.post.findMany({
+      where: {
+        ...(options?.status ? { status: options.status } : {}),
+        ...(trimmedQuery
+          ? {
+              OR: [
+                { titleVi: { contains: trimmedQuery, mode: 'insensitive' as const } },
+                { titleEn: { contains: trimmedQuery, mode: 'insensitive' as const } },
+                { slug: { contains: trimmedQuery, mode: 'insensitive' as const } },
+              ],
+            }
+          : {}),
+      },
+      include: POST_INCLUDE,
+      orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+    });
+  }
+
+  async findByIdAdmin(id: string) {
+    const post = await this.prisma.post.findUnique({
+      where: { id },
+      include: POST_INCLUDE,
+    });
+    if (!post) {
+      throw new NotFoundException('Post not found');
+    }
+    return post;
+  }
+
+  async create(input: CreatePostRequest, actor: AuthUser) {
+    this.assertEditorStatusConstraints(actor, input.status, input.scheduledAt);
+
+    const existing = await this.prisma.post.findUnique({
+      where: { slug: input.slug },
+      select: { id: true },
+    });
+    if (existing) {
+      throw new ConflictException('Slug bài viết đã tồn tại');
+    }
+
+    if (input.brandId) {
+      const brandExists = await this.prisma.brand.findUnique({
+        where: { id: input.brandId },
+        select: { id: true },
+      });
+      if (!brandExists) {
+        throw new BadRequestException('Hệ sinh thái được chọn không tồn tại');
+      }
+    }
+
+    const timing = this.resolvePublishTiming(input.status, input.scheduledAt);
+
+    return this.prisma.post.create({
+      data: {
+        slug: input.slug,
+        titleVi: input.titleVi,
+        titleEn: input.titleEn,
+        excerptVi: input.excerptVi ?? null,
+        excerptEn: input.excerptEn ?? null,
+        contentVi: input.contentVi,
+        contentEn: input.contentEn,
+        thumbnailUrl: input.thumbnailUrl ?? null,
+        brandId: input.brandId ?? null,
+        authorId: actor.id,
+        status: input.status,
+        publishedAt: timing.publishedAt,
+        scheduledAt: timing.scheduledAt,
+      },
+      include: POST_INCLUDE,
+    });
+  }
+
+  async updateById(id: string, input: UpdatePostRequest, actor: AuthUser) {
+    const existing = await this.prisma.post.findUnique({
+      where: { id },
+      select: { id: true, slug: true, status: true, authorId: true, publishedAt: true, scheduledAt: true },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Post not found');
+    }
+
+    if (actor.role !== 'ADMIN') {
+      if (existing.status === 'PUBLISHED') {
+        throw new ForbiddenException('Chỉ Quản lý mới được chỉnh sửa bài viết đã xuất bản');
+      }
+      this.assertEditorStatusConstraints(actor, input.status, input.scheduledAt);
+    }
+
+    if (input.slug && input.slug !== existing.slug) {
+      const conflict = await this.prisma.post.findUnique({
+        where: { slug: input.slug },
+        select: { id: true },
+      });
+      if (conflict) {
+        throw new ConflictException('Slug bài viết đã tồn tại');
+      }
+    }
+
+    if (input.brandId) {
+      const brandExists = await this.prisma.brand.findUnique({
+        where: { id: input.brandId },
+        select: { id: true },
+      });
+      if (!brandExists) {
+        throw new BadRequestException('Hệ sinh thái được chọn không tồn tại');
+      }
+    }
+
+    const nextStatus = input.status ?? existing.status;
+    let publishedAt = existing.publishedAt;
+    let scheduledAt = existing.scheduledAt;
+
+    if (input.status !== undefined || input.scheduledAt !== undefined) {
+      const timing = this.resolvePublishTiming(nextStatus, input.scheduledAt);
+      publishedAt = timing.publishedAt;
+      scheduledAt = timing.scheduledAt;
+    }
+
+    return this.prisma.post.update({
+      where: { id },
+      data: {
+        ...(input.slug !== undefined ? { slug: input.slug } : {}),
+        ...(input.titleVi !== undefined ? { titleVi: input.titleVi } : {}),
+        ...(input.titleEn !== undefined ? { titleEn: input.titleEn } : {}),
+        ...(input.excerptVi !== undefined ? { excerptVi: input.excerptVi } : {}),
+        ...(input.excerptEn !== undefined ? { excerptEn: input.excerptEn } : {}),
+        ...(input.contentVi !== undefined ? { contentVi: input.contentVi } : {}),
+        ...(input.contentEn !== undefined ? { contentEn: input.contentEn } : {}),
+        ...(input.thumbnailUrl !== undefined ? { thumbnailUrl: input.thumbnailUrl } : {}),
+        ...(input.brandId !== undefined ? { brandId: input.brandId } : {}),
+        status: nextStatus,
+        publishedAt,
+        scheduledAt,
+      },
+      include: POST_INCLUDE,
+    });
+  }
+
+  async reviewById(id: string, input: ReviewPostRequest) {
+    const existing = await this.prisma.post.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Post not found');
+    }
+
+    if (input.action === 'PUBLISH_NOW') {
+      const now = new Date();
+      return this.prisma.post.update({
+        where: { id },
+        data: {
+          status: 'PUBLISHED',
+          publishedAt: now,
+          scheduledAt: null,
+        },
+        include: POST_INCLUDE,
+      });
+    }
+
+    if (input.action === 'SCHEDULE') {
+      const scheduledDate = new Date(input.scheduledAt ?? '');
+      if (Number.isNaN(scheduledDate.getTime()) || scheduledDate.getTime() <= Date.now()) {
+        throw new BadRequestException('Thời gian đặt lịch phải ở trong tương lai');
+      }
+      return this.prisma.post.update({
+        where: { id },
+        data: {
+          status: 'PUBLISHED',
+          scheduledAt: scheduledDate,
+          publishedAt: scheduledDate,
+        },
+        include: POST_INCLUDE,
+      });
+    }
+
+    return this.prisma.post.update({
+      where: { id },
+      data: {
+        status: 'DRAFT',
+        publishedAt: null,
+        scheduledAt: null,
+      },
+      include: POST_INCLUDE,
+    });
+  }
+
+  async removeById(id: string, actor: AuthUser): Promise<{ message: string }> {
+    const existing = await this.prisma.post.findUnique({
+      where: { id },
+      select: { id: true, status: true, authorId: true },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Post not found');
+    }
+
+    if (actor.role !== 'ADMIN') {
+      if (existing.authorId !== actor.id || existing.status !== 'DRAFT') {
+        throw new ForbiddenException('Nhân viên chỉ được xóa bài nháp do chính mình tạo');
+      }
+    }
+
+    await this.prisma.post.delete({ where: { id } });
+    return { message: 'Post deleted permanently' };
+  }
+
+  private assertEditorStatusConstraints(
+    actor: AuthUser,
+    status: PostStatus | undefined,
+    scheduledAt: string | null | undefined
+  ): void {
+    if (actor.role === 'ADMIN') {
+      return;
+    }
+    if (status === 'PUBLISHED') {
+      throw new ForbiddenException('Nhân viên không có quyền tự xuất bản bài viết');
+    }
+    if (scheduledAt) {
+      throw new ForbiddenException('Nhân viên không có quyền đặt lịch xuất bản bài viết');
+    }
+  }
+
+  private resolvePublishTiming(
+    status: PostStatus,
+    scheduledAtInput: string | null | undefined
+  ): { publishedAt: Date | null; scheduledAt: Date | null } {
+    if (status !== 'PUBLISHED') {
+      return { publishedAt: null, scheduledAt: null };
+    }
+
+    if (scheduledAtInput) {
+      const parsed = new Date(scheduledAtInput);
+      if (Number.isNaN(parsed.getTime())) {
+        throw new BadRequestException('Thời gian đặt lịch không hợp lệ');
+      }
+      return { publishedAt: parsed, scheduledAt: parsed };
+    }
+
+    return { publishedAt: new Date(), scheduledAt: null };
+  }
+}
