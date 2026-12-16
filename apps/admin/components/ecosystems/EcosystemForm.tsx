@@ -1,15 +1,19 @@
 'use client';
 
 import {
+  ArrowLeft,
+  ArrowRight,
   CalendarClock,
   CheckCircle2,
   EyeOff,
   Globe,
   ImagePlus,
+  Images,
   Link2,
   Loader2,
   Lock,
   Save,
+  Trash2,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -17,6 +21,7 @@ import { type ChangeEvent, type FormEvent, useState } from 'react';
 import { toast } from 'sonner';
 import {
   CreateBrandRequestSchema,
+  MAX_ECOSYSTEM_GALLERY_IMAGES,
   UpdateBrandRequestSchema,
   slugifyVietnamese,
   type Brand,
@@ -44,6 +49,8 @@ interface EcosystemFormProps {
   initialData?: Brand;
 }
 
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
 function resolveInitialVisibility(data?: Brand): VisibilityMode {
   if (!data) {
     return 'VISIBLE_NOW';
@@ -57,6 +64,34 @@ function resolveInitialVisibility(data?: Brand): VisibilityMode {
   return 'VISIBLE_NOW';
 }
 
+async function uploadEcosystemFile(file: File, sig: UploadSignatureResponse): Promise<string> {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('api_key', sig.apiKey);
+  formData.append('timestamp', String(sig.timestamp));
+  formData.append('signature', sig.signature);
+  formData.append('folder', sig.folder);
+
+  const uploadResponse = await fetch(
+    `https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`,
+    {
+      method: 'POST',
+      body: formData,
+    }
+  );
+
+  if (!uploadResponse.ok) {
+    throw new Error(`Không thể tải ảnh "${file.name}" lên Cloudinary.`);
+  }
+
+  const uploaded = (await uploadResponse.json()) as { secure_url?: string };
+  if (!uploaded.secure_url) {
+    throw new Error('Phản hồi tải ảnh không hợp lệ.');
+  }
+
+  return uploaded.secure_url;
+}
+
 export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
   const router = useRouter();
   const [nameVi, setNameVi] = useState(initialData?.nameVi ?? '');
@@ -65,6 +100,7 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
   const [descriptionVi, setDescriptionVi] = useState(initialData?.descriptionVi ?? '');
   const [descriptionEn, setDescriptionEn] = useState(initialData?.descriptionEn ?? '');
   const [logoUrl, setLogoUrl] = useState(initialData?.logoUrl ?? '');
+  const [galleryUrls, setGalleryUrls] = useState<string[]>(initialData?.galleryUrls ?? []);
   const [externalUrl, setExternalUrl] = useState(initialData?.externalUrl ?? '');
   const [visibilityMode, setVisibilityMode] = useState<VisibilityMode>(() =>
     resolveInitialVisibility(initialData)
@@ -73,7 +109,8 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
     toVnDatetimeLocal(initialData?.scheduledAt)
   );
   const [showManualUrl, setShowManualUrl] = useState(false);
-  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [galleryProgress, setGalleryProgress] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -82,66 +119,136 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
     setSlug(slugifyVietnamese(value));
   }
 
-  async function handleImageUpload(event: ChangeEvent<HTMLInputElement>): Promise<void> {
+  async function handleCoverUpload(event: ChangeEvent<HTMLInputElement>): Promise<void> {
     const file = event.target.files?.[0];
     if (!file) {
       return;
     }
 
     if (!file.type.startsWith('image/')) {
-      toast.error('Vui lòng chọn tệp hình ảnh hợp lệ (JPG, PNG, WebP).');
+      toast.error('Vui lòng chọn tệp ảnh hợp lệ (JPG, PNG, WebP).');
+      event.target.value = '';
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > MAX_IMAGE_BYTES) {
       toast.error('Ảnh vượt quá dung lượng tối đa 5MB.');
+      event.target.value = '';
       return;
     }
 
-    setUploadingImage(true);
+    setUploadingCover(true);
     try {
       const sig = await apiFetch<UploadSignatureResponse>('/media/upload-signature', {
         method: 'POST',
         body: JSON.stringify({ folder: 'hungphu/ecosystems' }),
       });
 
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('api_key', sig.apiKey);
-      formData.append('timestamp', String(sig.timestamp));
-      formData.append('signature', sig.signature);
-      formData.append('folder', sig.folder);
-
-      const uploadResponse = await fetch(
-        `https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`,
-        {
-          method: 'POST',
-          body: formData,
-        }
-      );
-
-      if (!uploadResponse.ok) {
-        throw new Error('Không thể tải ảnh lên Cloudinary.');
-      }
-
-      const uploaded = (await uploadResponse.json()) as { secure_url?: string };
-      if (!uploaded.secure_url) {
-        throw new Error('Phản hồi tải ảnh không hợp lệ.');
-      }
-
-      setLogoUrl(uploaded.secure_url);
-      toast.success('Đã tải ảnh đại diện Hệ sinh thái lên Cloudinary.');
+      const uploadedUrl = await uploadEcosystemFile(file, sig);
+      setLogoUrl(uploadedUrl);
+      toast.success('Đã tải ảnh bìa chính.');
     } catch (error) {
       if (error instanceof ApiError && error.status === 503) {
         setShowManualUrl(true);
-        toast.error('Cloudinary chưa được cấu hình. Bạn có thể nhập URL ảnh thủ công bên dưới.');
+        toast.error('Cloudinary chưa được cấu hình. Có thể nhập URL ảnh thủ công bên dưới.');
       } else {
-        toast.error(error instanceof Error ? error.message : 'Tải ảnh thất bại.');
+        toast.error(error instanceof Error ? error.message : 'Tải ảnh bìa thất bại.');
       }
     } finally {
-      setUploadingImage(false);
+      setUploadingCover(false);
       event.target.value = '';
     }
+  }
+
+  async function handleGalleryUpload(event: ChangeEvent<HTMLInputElement>): Promise<void> {
+    const fileList = event.target.files;
+    if (!fileList || fileList.length === 0) {
+      return;
+    }
+
+    const files = Array.from(fileList);
+    const remainingSlots = MAX_ECOSYSTEM_GALLERY_IMAGES - galleryUrls.length;
+
+    if (remainingSlots <= 0) {
+      toast.error(`Thư viện đã đủ ${MAX_ECOSYSTEM_GALLERY_IMAGES} ảnh. Vui lòng xóa bớt trước khi thêm.`);
+      event.target.value = '';
+      return;
+    }
+
+    if (files.length > remainingSlots) {
+      toast.error(
+        `Chỉ thêm được tối đa ${remainingSlots} ảnh nữa (giới hạn ${MAX_ECOSYSTEM_GALLERY_IMAGES} ảnh con).`
+      );
+      event.target.value = '';
+      return;
+    }
+
+    const invalidType = files.find((file) => !file.type.startsWith('image/'));
+    if (invalidType) {
+      toast.error(`Tệp "${invalidType.name}" không phải hình ảnh hợp lệ.`);
+      event.target.value = '';
+      return;
+    }
+
+    const oversized = files.find((file) => file.size > MAX_IMAGE_BYTES);
+    if (oversized) {
+      toast.error(`Ảnh "${oversized.name}" vượt quá dung lượng tối đa 5MB.`);
+      event.target.value = '';
+      return;
+    }
+
+    setGalleryProgress(`Đang tải 0/${files.length} ảnh...`);
+    try {
+      const sig = await apiFetch<UploadSignatureResponse>('/media/upload-signature', {
+        method: 'POST',
+        body: JSON.stringify({ folder: 'hungphu/ecosystems' }),
+      });
+
+      const uploadedBatch: string[] = [];
+      for (let idx = 0; idx < files.length; idx += 1) {
+        const file = files[idx];
+        if (!file) {
+          continue;
+        }
+        setGalleryProgress(`Đang tải ${idx + 1}/${files.length} ảnh...`);
+        const secureUrl = await uploadEcosystemFile(file, sig);
+        uploadedBatch.push(secureUrl);
+      }
+
+      setGalleryUrls((prev) =>
+        Array.from(new Set([...prev, ...uploadedBatch])).slice(0, MAX_ECOSYSTEM_GALLERY_IMAGES)
+      );
+      toast.success(`Đã thêm ${uploadedBatch.length} ảnh vào thư viện.`);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 503) {
+        toast.error('Cloudinary chưa được cấu hình trên máy chủ.');
+      } else {
+        toast.error(error instanceof Error ? error.message : 'Tải thư viện ảnh thất bại.');
+      }
+    } finally {
+      setGalleryProgress(null);
+      event.target.value = '';
+    }
+  }
+
+  function moveGalleryItem(index: number, direction: -1 | 1): void {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= galleryUrls.length) {
+      return;
+    }
+    setGalleryUrls((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      if (!moved) {
+        return prev;
+      }
+      next.splice(targetIndex, 0, moved);
+      return next;
+    });
+  }
+
+  function removeGalleryItem(index: number): void {
+    setGalleryUrls((prev) => prev.filter((_, idx) => idx !== index));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -179,6 +286,7 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
       descriptionVi: descriptionVi.trim(),
       descriptionEn: descriptionEn.trim(),
       logoUrl: trimmedLogo ? trimmedLogo : null,
+      galleryUrls,
       externalUrl: trimmedExternal ? trimmedExternal : null,
       isActive,
       scheduledAt: scheduledIso,
@@ -199,13 +307,13 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
         });
         toast.success(
           visibilityMode === 'SCHEDULED'
-            ? 'Đã tạo Hệ sinh thái và hẹn giờ tự động hiển thị.'
-            : 'Đã tạo mới Hệ sinh thái (đưa lên đầu danh sách).'
+            ? 'Đã tạo đơn vị và hẹn giờ tự động hiển thị.'
+            : 'Đã tạo mới đơn vị và đưa lên đầu danh sách.'
         );
         router.push('/ecosystems');
       } catch (error) {
         const message =
-          error instanceof ApiError ? error.message : 'Không thể tạo mới Hệ sinh thái.';
+          error instanceof ApiError ? error.message : 'Không thể tạo mới đơn vị.';
         setErrorMessage(message);
         toast.error(message);
       } finally {
@@ -230,11 +338,11 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
         method: 'PATCH',
         body: JSON.stringify(payload),
       });
-      toast.success('Đã lưu thay đổi Hệ sinh thái.');
+      toast.success('Đã lưu thay đổi.');
       router.push('/ecosystems');
     } catch (error) {
       const message =
-        error instanceof ApiError ? error.message : 'Không thể lưu thay đổi Hệ sinh thái.';
+        error instanceof ApiError ? error.message : 'Không thể lưu thay đổi.';
       setErrorMessage(message);
       toast.error(message);
     } finally {
@@ -243,6 +351,7 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
   }
 
   const previewSlug = slug || 'ten-he-sinh-thai';
+  const busyUploading = uploadingCover || galleryProgress !== null;
 
   return (
     <form
@@ -250,76 +359,175 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
       className="space-y-6 rounded-2xl border border-brand-primary/12 bg-surface p-5 shadow-sm sm:p-6"
     >
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Cột trái: Ảnh đại diện 4:3 + Chế độ hiển thị & Hẹn giờ VN */}
-        <div className="space-y-4 lg:col-span-5">
-          <div>
-            <p className="text-sm font-semibold text-brand-primary">Ảnh đại diện (tỉ lệ 4:3)</p>
-            <p className="mt-0.5 text-xs text-text-main/70">
-              Khuyến nghị ảnh không gian rõ nét (WebP/JPG, tối đa 5MB) để hiển thị đẹp trên trang chủ.
-            </p>
-          </div>
+        {/* Cột trái: Ảnh bìa chính + Thư viện ảnh con + Trạng thái hiển thị */}
+        <div className="space-y-5 lg:col-span-5">
+          {/* Ảnh bìa chính */}
+          <div className="space-y-3">
+            <div>
+              <p className="text-sm font-semibold text-brand-primary">Ảnh bìa chính (4:3)</p>
+              <p className="mt-0.5 text-xs text-text-main/70">
+                Hiển thị trên Trang chủ và làm ảnh đầu tiên ở trang Chi tiết (JPG, PNG, WebP, tối đa 5MB).
+              </p>
+            </div>
 
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-brand-primary/15 bg-surface-soft">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={logoUrl || '/images/hung-phu-building.jpg'}
-              alt={nameVi || 'Ảnh đại diện hệ sinh thái'}
-              className="h-full w-full object-cover"
-            />
-            {!logoUrl ? (
-              <span className="absolute bottom-2.5 left-2.5 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
-                Đang dùng ảnh mặc định (đồng bộ với trang công khai)
-              </span>
+            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-brand-primary/15 bg-surface-soft">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={logoUrl || '/images/hung-phu-building.jpg'}
+                alt={nameVi || 'Ảnh bìa chính'}
+                className="h-full w-full object-cover"
+              />
+              {!logoUrl ? (
+                <span className="absolute bottom-2.5 left-2.5 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
+                  Đang dùng ảnh mặc định
+                </span>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-brand-primary/25 bg-surface px-4 text-sm font-medium text-brand-primary transition-colors hover:bg-surface-soft">
+                {uploadingCover ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>{uploadingCover ? 'Đang tải...' : 'Tải ảnh bìa'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(event) => void handleCoverUpload(event)}
+                  disabled={busyUploading}
+                  className="sr-only"
+                />
+              </label>
+
+              <button
+                type="button"
+                onClick={() => setShowManualUrl((prev) => !prev)}
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-brand-secondary transition-colors hover:bg-surface-soft"
+              >
+                <Link2 className="h-4 w-4" aria-hidden="true" />
+                <span>{showManualUrl ? 'Ẩn ô nhập URL' : 'Nhập URL thủ công'}</span>
+              </button>
+            </div>
+
+            {showManualUrl ? (
+              <div>
+                <label
+                  htmlFor="ecosystem-logo-url"
+                  className="mb-1 block text-xs font-medium text-text-main"
+                >
+                  Đường dẫn ảnh bìa (URL)
+                </label>
+                <input
+                  id="ecosystem-logo-url"
+                  type="url"
+                  value={logoUrl}
+                  onChange={(event) => setLogoUrl(event.target.value)}
+                  placeholder="https://res.cloudinary.com/..."
+                  className="min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
+                />
+              </div>
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-brand-primary/25 bg-surface px-4 text-sm font-medium text-brand-primary transition-colors hover:bg-surface-soft">
-              {uploadingImage ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <ImagePlus className="h-4 w-4" aria-hidden="true" />
-              )}
-              <span>{uploadingImage ? 'Đang tải ảnh...' : 'Tải ảnh lên'}</span>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(event) => void handleImageUpload(event)}
-                disabled={uploadingImage}
-                className="sr-only"
-              />
-            </label>
+          {/* Thư viện ảnh con (tối đa 10 ảnh) */}
+          <div className="space-y-3 rounded-xl border border-brand-primary/15 bg-surface-soft/50 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-semibold text-brand-primary">
+                  Thư viện ảnh (tối đa {MAX_ECOSYSTEM_GALLERY_IMAGES} ảnh)
+                </p>
+                <p className="text-xs text-text-main/70">
+                  Đã chọn {galleryUrls.length}/{MAX_ECOSYSTEM_GALLERY_IMAGES} ảnh. Chỉ hiển thị ở trang Chi tiết.
+                </p>
+              </div>
 
-            <button
-              type="button"
-              onClick={() => setShowManualUrl((prev) => !prev)}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-brand-secondary transition-colors hover:bg-surface-soft"
-            >
-              <Link2 className="h-4 w-4" aria-hidden="true" />
-              <span>{showManualUrl ? 'Ẩn ô nhập URL' : 'Nhập URL ảnh thủ công'}</span>
-            </button>
+              <label
+                className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-colors ${
+                  galleryUrls.length >= MAX_ECOSYSTEM_GALLERY_IMAGES || busyUploading
+                    ? 'cursor-not-allowed border-brand-primary/10 bg-surface-soft text-text-main/45'
+                    : 'cursor-pointer border-brand-primary/25 bg-surface text-brand-primary hover:bg-surface-soft'
+                }`}
+              >
+                {galleryProgress ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Images className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>{galleryProgress ?? 'Chọn nhiều ảnh'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={(event) => void handleGalleryUpload(event)}
+                  disabled={busyUploading || galleryUrls.length >= MAX_ECOSYSTEM_GALLERY_IMAGES}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+
+            {galleryUrls.length > 0 ? (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {galleryUrls.map((url, idx) => (
+                  <div
+                    key={url}
+                    className="group overflow-hidden rounded-xl border border-brand-primary/15 bg-surface"
+                  >
+                    <div className="relative aspect-[4/3] w-full bg-surface-soft">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={url}
+                        alt={`Ảnh thư viện ${idx + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                      <span className="absolute left-1.5 top-1.5 rounded bg-black/65 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
+                        {idx + 1}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-1 border-t border-brand-primary/10 px-1.5 py-1">
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => moveGalleryItem(idx, -1)}
+                          aria-label={`Chuyển ảnh ${idx + 1} sang trái`}
+                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-text-main/75 hover:bg-surface-soft hover:text-brand-primary disabled:opacity-30"
+                        >
+                          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === galleryUrls.length - 1}
+                          onClick={() => moveGalleryItem(idx, 1)}
+                          aria-label={`Chuyển ảnh ${idx + 1} sang phải`}
+                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-text-main/75 hover:bg-surface-soft hover:text-brand-primary disabled:opacity-30"
+                        >
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => removeGalleryItem(idx)}
+                        aria-label={`Xóa ảnh ${idx + 1}`}
+                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-red-700 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-lg border border-dashed border-brand-primary/20 bg-surface/60 px-3 py-4 text-center text-xs text-text-main/65">
+                Chưa có ảnh phụ. Có thể chọn nhiều ảnh cùng lúc để tạo slide trên trang chi tiết.
+              </p>
+            )}
           </div>
 
-          {showManualUrl ? (
-            <div>
-              <label
-                htmlFor="ecosystem-logo-url"
-                className="mb-1 block text-xs font-medium text-text-main"
-              >
-                Đường dẫn ảnh (URL)
-              </label>
-              <input
-                id="ecosystem-logo-url"
-                type="url"
-                value={logoUrl}
-                onChange={(event) => setLogoUrl(event.target.value)}
-                placeholder="https://res.cloudinary.com/..."
-                className="min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
-              />
-            </div>
-          ) : null}
-
-          {/* Trạng thái hiển thị: 3 chế độ (áp dụng cho cả Thêm & Sửa) */}
+          {/* Trạng thái hiển thị */}
           <fieldset className="space-y-2.5 rounded-xl border border-brand-primary/15 bg-surface-soft/60 p-4">
             <legend className="px-1 text-sm font-semibold text-brand-primary">
               Trạng thái hiển thị
@@ -380,7 +588,7 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
                   className="h-4 w-4 shrink-0 text-brand-secondary"
                   aria-hidden="true"
                 />
-                <span>Hẹn giờ tự động hiển thị (Giờ Việt Nam)</span>
+                <span>Hẹn giờ hiển thị (Giờ Việt Nam)</span>
               </label>
             </div>
 
@@ -390,7 +598,7 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
                   htmlFor="ecosystem-scheduled-at"
                   className="mb-1 block text-xs font-semibold text-brand-secondary"
                 >
-                  Thời điểm tự động hiển thị (Giờ Việt Nam — UTC+7)
+                  Thời điểm hiển thị (Giờ Việt Nam — UTC+7)
                 </label>
                 <input
                   id="ecosystem-scheduled-at"
@@ -401,7 +609,7 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
                   className="min-h-11 w-full cursor-pointer rounded-xl border border-brand-secondary/30 bg-surface px-3.5 text-sm text-text-main focus:border-brand-secondary focus:outline-none"
                 />
                 <p className="mt-1.5 text-xs text-text-main/70">
-                  Trước giờ hẹn, mục này sẽ chưa hiển thị trên trang công khai. Đúng giờ hẹn, website sẽ tự động bật hiển thị.
+                  Mục này sẽ tự động hiện trên website khi đến đúng giờ đã chọn.
                 </p>
               </div>
             ) : null}
@@ -448,7 +656,6 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
             </div>
           </div>
 
-          {/* Slug tự sinh (khóa cứng readOnly) + Preview 2 đường dẫn VI/EN */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="ecosystem-slug" className="text-sm font-medium text-text-main">
@@ -472,7 +679,7 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
             <div className="rounded-xl border border-brand-primary/12 bg-surface-soft/60 px-3.5 py-2.5 text-xs">
               <p className="mb-1.5 flex items-center gap-1.5 font-semibold text-brand-primary">
                 <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Đường dẫn công khai tự sinh (Việt – Anh):</span>
+                <span>Đường dẫn công khai (Việt – Anh):</span>
               </p>
               <div className="space-y-1 font-mono text-[12px] text-text-main/80">
                 <p className="truncate">
@@ -513,11 +720,11 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
             </label>
             <textarea
               id="ecosystem-desc-vi"
-              rows={3}
+              rows={4}
               required
               value={descriptionVi}
               onChange={(event) => setDescriptionVi(event.target.value)}
-              placeholder="Giới thiệu ngắn gọn về dịch vụ, không gian..."
+              placeholder="Giới thiệu ngắn gọn về dịch vụ, không gian, giờ mở cửa..."
               className="w-full rounded-xl border border-brand-primary/20 bg-surface p-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
             />
           </div>
@@ -531,7 +738,7 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
             </label>
             <textarea
               id="ecosystem-desc-en"
-              rows={3}
+              rows={4}
               required
               value={descriptionEn}
               onChange={(event) => setDescriptionEn(event.target.value)}
@@ -560,7 +767,7 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
         </Link>
         <Button
           type="submit"
-          disabled={saving || uploadingImage}
+          disabled={saving || busyUploading}
           className="min-h-11 cursor-pointer gap-2 px-5 disabled:cursor-not-allowed"
         >
           {saving ? (

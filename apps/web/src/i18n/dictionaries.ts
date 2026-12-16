@@ -134,9 +134,9 @@ export function getDictionary(locale: Locale): WebDictionary {
       },
       hero: {
         badge: 'Hung Phu Urban Area',
-        title: 'Hung Phu Service & Commercial Ecosystem',
+        title: 'Hung Phu Commercial & Service Ecosystem',
         subtitle:
-          'Connecting daily essentials, dining, coffee, and community events right at the heart of Hung Phu Urban Area.',
+          'Coffee, supermarket, dining, and community event venues serving residents across Hung Phu Urban Area.',
         primaryCta: 'Explore Ecosystem',
         secondaryCta: 'Contact Us',
         imageAlt: 'Aerial view of Hung Phu Urban Area',
@@ -144,7 +144,7 @@ export function getDictionary(locale: Locale): WebDictionary {
       ecosystem: {
         title: 'Hung Phu Ecosystem',
         subtitle:
-          'Four core destinations serving residents and visitors of Hung Phu Urban Area every day.',
+          'Key services operating daily for residents and visitors at Hung Phu Urban Area.',
         cardCta: 'View details',
         emptyNotice: 'Ecosystem information is being updated.',
         apiUnavailableNotice:
@@ -155,26 +155,26 @@ export function getDictionary(locale: Locale): WebDictionary {
         updatingBadge: 'Updating',
       },
       building: {
-        title: 'Hung Phu Commercial Complex',
+        title: 'Hung Phu Commercial Building',
         description:
-          'A unified destination designed for modern urban residents — bringing together specialty coffee, daily groceries, quick-service dining, and banquet hospitality under one trusted roof.',
+          'A shared service complex in Hung Phu Urban Area with coffee, fresh groceries, quick-service dining, and event space.',
         highlights: [
-          'Lomora Coffee — relaxing café & meeting space',
+          'Lomora Coffee — coffee & neighborhood meetup spot',
           'EcoMax Hung Phu Supermarket — daily fresh groceries & essentials',
-          'Five Star Chicken — familiar quick-service dining',
+          'Five Star Chicken — quick-service meals for families',
           'Eco Garden Wedding Banquet — events & celebration venue',
         ],
-        cta: 'Contact for partnership & inquiries',
+        cta: 'Contact us',
         imageAlt: 'Hung Phu Commercial Building facade',
       },
       brandDetail: {
         backToEcosystem: 'Back to Ecosystem',
-        visitExternalSite: 'Visit official website',
-        relatedPostsTitlePrefix: 'News from',
-        relatedPostsSubtitle: 'Latest stories and updates belonging to this destination.',
+        visitExternalSite: 'Visit website',
+        relatedPostsTitlePrefix: 'Related news —',
+        relatedPostsSubtitle: 'Recent updates and stories from this location.',
         readMorePost: 'Read article',
-        otherBrandsTitle: 'Other Destinations in the Ecosystem',
-        otherBrandsSubtitle: 'Explore more services available at Hung Phu Urban Area.',
+        otherBrandsTitle: 'Other Destinations at Hung Phu',
+        otherBrandsSubtitle: 'Other services operating in Hung Phu Urban Area.',
         cardCta: 'View details',
         statusUpdating: 'Information is being updated.',
       },
@@ -276,7 +276,7 @@ export function getDictionary(locale: Locale): WebDictionary {
       badge: 'Khu đô thị Hưng Phú',
       title: 'Hệ sinh thái Dịch vụ & Thương mại Hưng Phú',
       subtitle:
-        'Kiến tạo chuẩn sống tiện nghi cho cư dân Khu đô thị Hưng Phú với không gian cà phê, siêu thị, ẩm thực và tiệc cưới đồng bộ.',
+        'Không gian cà phê, siêu thị, ẩm thực và tiệc cưới phục vụ đời sống hằng ngày tại Khu đô thị Hưng Phú.',
       primaryCta: 'Khám phá hệ sinh thái',
       secondaryCta: 'Liên hệ tư vấn',
       imageAlt: 'Toàn cảnh Khu đô thị Hưng Phú',
@@ -284,7 +284,7 @@ export function getDictionary(locale: Locale): WebDictionary {
     ecosystem: {
       title: 'Hệ sinh thái Hưng Phú',
       subtitle:
-        'Các đơn vị trọng điểm trong Hệ sinh thái phục vụ nhu cầu hằng ngày của cư dân và khách ghé thăm Khu đô thị Hưng Phú.',
+        'Các đơn vị dịch vụ đang hoạt động phục vụ cư dân và khách ghé thăm Khu đô thị Hưng Phú.',
       cardCta: 'Xem chi tiết',
       emptyNotice: 'Danh sách Hệ sinh thái đang được cập nhật.',
       apiUnavailableNotice:
@@ -297,24 +297,24 @@ export function getDictionary(locale: Locale): WebDictionary {
     building: {
       title: 'Tòa nhà Thương mại Hưng Phú',
       description:
-        'Tổ hợp dịch vụ đồng bộ ngay trung tâm Khu đô thị Hưng Phú — kết nối trọn vẹn nhu cầu gặp gỡ, mua sắm thiết yếu, ẩm thực nhanh và tổ chức sự kiện cho cả gia đình.',
+        'Khu dịch vụ tập trung tại trung tâm Khu đô thị Hưng Phú, gồm quán cà phê, siêu thị thực phẩm, cửa hàng thức ăn nhanh và sảnh tổ chức tiệc.',
       highlights: [
         'Cà phê Lomora — không gian cà phê và gặp gỡ thư giãn',
         'Siêu thị EcoMax Hưng Phú — thực phẩm tươi và nhu yếu phẩm hằng ngày',
-        'Gà rán Five Star — ẩm thực nhanh quen thuộc cho mọi lứa tuổi',
-        'Tiệc cưới Eco Garden — không gian tiệc cưới và sự kiện trang trọng',
+        'Gà rán Five Star — ẩm thực nhanh quen thuộc cho gia đình',
+        'Tiệc cưới Hưng Phú — không gian tổ chức tiệc cưới và sự kiện',
       ],
-      cta: 'Liên hệ hợp tác & hỗ trợ cư dân',
+      cta: 'Liên hệ tư vấn & hợp tác',
       imageAlt: 'Tòa nhà Thương mại Hưng Phú',
     },
     brandDetail: {
       backToEcosystem: 'Quay lại Hệ sinh thái',
-      visitExternalSite: 'Truy cập website chính thức',
-      relatedPostsTitlePrefix: 'Tin tức thuộc',
-      relatedPostsSubtitle: 'Bài viết và thông tin mới nhất dành cho đơn vị này.',
+      visitExternalSite: 'Truy cập website',
+      relatedPostsTitlePrefix: 'Tin tức liên quan —',
+      relatedPostsSubtitle: 'Bài viết và thông tin mới nhất của đơn vị này.',
       readMorePost: 'Đọc chi tiết',
-      otherBrandsTitle: 'Các đơn vị khác trong Hệ sinh thái',
-      otherBrandsSubtitle: 'Khám phá thêm những tiện ích và dịch vụ tại Khu đô thị Hưng Phú.',
+      otherBrandsTitle: 'Các đơn vị khác tại Hưng Phú',
+      otherBrandsSubtitle: 'Xem thêm các dịch vụ khác đang hoạt động trong khu đô thị.',
       cardCta: 'Xem chi tiết',
       statusUpdating: 'Thông tin đang được cập nhật.',
     },

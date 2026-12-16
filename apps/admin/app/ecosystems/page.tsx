@@ -558,6 +558,29 @@ export default function EcosystemsPage() {
                 />
               </div>
 
+              {previewTarget.galleryUrls && previewTarget.galleryUrls.length > 0 ? (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-brand-primary">
+                    Thư viện ảnh ({previewTarget.galleryUrls.length} ảnh con)
+                  </p>
+                  <div className="flex gap-2.5 overflow-x-auto pb-1">
+                    {previewTarget.galleryUrls.map((url, idx) => (
+                      <div
+                        key={url}
+                        className="relative aspect-[4/3] w-24 shrink-0 overflow-hidden rounded-lg border border-brand-primary/15 bg-surface-soft"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={url}
+                          alt={`${previewTarget.nameVi} - ${idx + 1}`}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 {getEcosystemStatus(previewTarget) === 'VISIBLE' ? (
                   <span className="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 font-semibold text-brand-primary">

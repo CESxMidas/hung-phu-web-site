@@ -72,12 +72,17 @@ describe('BrandsService', () => {
     txBrand.updateMany.mockResolvedValue({ count: 4 });
     txBrand.create.mockResolvedValue({ id: 'new-id', slug: 'lomora-coffee-2', sortOrder: 1 });
 
+    const galleryUrls = [
+      'https://res.cloudinary.com/demo/image/upload/v1/hungphu/ecosystems/a.webp',
+      'https://res.cloudinary.com/demo/image/upload/v1/hungphu/ecosystems/b.webp',
+    ];
     const created = await service.create({
       slug: 'lomora-coffee',
       nameVi: 'Cà phê Lomora',
       nameEn: 'Lomora Coffee',
       descriptionVi: 'Mô tả',
       descriptionEn: 'Desc',
+      galleryUrls,
       isActive: true,
       scheduledAt: null,
     });
@@ -89,6 +94,7 @@ describe('BrandsService', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           slug: 'lomora-coffee-2',
+          galleryUrls,
           sortOrder: 1,
         }),
       })
@@ -121,6 +127,27 @@ describe('BrandsService', () => {
       where: { id },
       data: { isActive: false, scheduledAt: null },
     });
+  });
+
+  it('updateById saves galleryUrls and notifies brands channel', async () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    const galleryUrls = [
+      'https://res.cloudinary.com/demo/image/upload/v1/hungphu/ecosystems/g1.webp',
+    ];
+    const updated = { id, slug: 'lomora-coffee', galleryUrls };
+    (mockPrisma.brand.findUnique as jest.Mock).mockResolvedValue({
+      id,
+      slug: 'lomora-coffee',
+      isActive: true,
+    });
+    (mockPrisma.brand.update as jest.Mock).mockResolvedValue(updated);
+
+    await expect(service.updateById(id, { galleryUrls })).resolves.toEqual(updated);
+    expect(mockPrisma.brand.update).toHaveBeenCalledWith({
+      where: { id },
+      data: { galleryUrls },
+    });
+    expect(mockContentEvents.notify).toHaveBeenCalledWith('brands');
   });
 
   it('reorder updates sortOrder in a transaction', async () => {

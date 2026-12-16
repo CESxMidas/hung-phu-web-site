@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Calendar, ExternalLink } from 'lucide-react';
 import type { Brand, Locale, PostWithRelations } from '@hungphu/shared';
+import { EcosystemGallery } from '@/src/components/EcosystemGallery';
 import { SafeBrandImage } from '@/src/components/SafeBrandImage';
 import { WebBrandCard } from '@/src/components/WebBrandCard';
 import { getDictionary } from '@/src/i18n/dictionaries';
@@ -18,7 +19,14 @@ interface BrandDetailViewProps {
   otherBrands: Brand[];
 }
 
+const FALLBACK_BRAND_COVER = '/images/hung-phu-building.jpg';
 const FALLBACK_POST_COVER = '/images/hung-phu-urban.webp';
+
+function buildGalleryImages(brand: Brand): string[] {
+  const cover = brand.logoUrl?.trim() ? brand.logoUrl.trim() : FALLBACK_BRAND_COVER;
+  const extras = (brand.galleryUrls ?? []).map((url) => url.trim()).filter(Boolean);
+  return Array.from(new Set([cover, ...extras]));
+}
 
 function formatPublishedDate(iso: string | null, locale: Locale): string {
   if (!iso) {
@@ -46,6 +54,7 @@ export function BrandDetailView({
   const updatingBadge = fullDict.ecosystem.updatingBadge;
   const name = locale === 'vi' ? brand.nameVi : brand.nameEn;
   const description = locale === 'vi' ? brand.descriptionVi : brand.descriptionEn;
+  const galleryImages = buildGalleryImages(brand);
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
@@ -58,14 +67,8 @@ export function BrandDetailView({
       </Link>
 
       <article className="mt-6 grid items-start gap-8 rounded-2xl border border-brand-primary/12 bg-surface p-6 sm:p-8 lg:grid-cols-12 lg:gap-10">
-        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-surface-soft lg:col-span-6">
-          <SafeBrandImage
-            src={brand.logoUrl}
-            alt={name}
-            priority
-            sizes="(max-width: 1024px) 100vw, 50vw"
-            className="object-cover"
-          />
+        <div className="lg:col-span-6">
+          <EcosystemGallery images={galleryImages} altPrefix={name} locale={locale} />
         </div>
 
         <div className="space-y-4 lg:col-span-6">

@@ -195,6 +195,12 @@ export const BrandSlugSchema = SlugSchema;
 
 export type BrandSlug = z.infer<typeof BrandSlugSchema>;
 
+export const MAX_ECOSYSTEM_GALLERY_IMAGES = 10;
+
+const GalleryUrlsSchema = z
+  .array(z.string().trim().url('URL ảnh thư viện không hợp lệ'))
+  .max(MAX_ECOSYSTEM_GALLERY_IMAGES, `Tối đa ${MAX_ECOSYSTEM_GALLERY_IMAGES} ảnh con trong thư viện`);
+
 export const BrandSchema = z.object({
   id: z.string().uuid(),
   slug: SlugSchema,
@@ -204,6 +210,7 @@ export const BrandSchema = z.object({
   descriptionEn: z.string(),
   externalUrl: z.string().url().nullable().optional(),
   logoUrl: z.string().url().nullable().optional(),
+  galleryUrls: GalleryUrlsSchema.default([]),
   isActive: z.boolean().default(true),
   scheduledAt: z.coerce.date().nullable().optional(),
   sortOrder: z.number().int().default(0),
@@ -219,6 +226,7 @@ export const CreateBrandRequestSchema = z.object({
   descriptionEn: z.string().trim().min(1, 'Vui lòng nhập mô tả tiếng Anh'),
   externalUrl: z.string().url('Liên kết ngoài không hợp lệ').nullable().optional(),
   logoUrl: z.string().url('URL ảnh không hợp lệ').nullable().optional(),
+  galleryUrls: GalleryUrlsSchema.default([]),
   isActive: z.boolean().default(true),
   scheduledAt: z.coerce.date().nullable().optional(),
   sortOrder: z.number().int().min(0).optional(),
@@ -235,6 +243,7 @@ export const UpdateBrandRequestSchema = z
     descriptionEn: z.string().trim().optional(),
     externalUrl: z.string().url().nullable().optional(),
     logoUrl: z.string().url().nullable().optional(),
+    galleryUrls: GalleryUrlsSchema.optional(),
     isActive: z.boolean().optional(),
     scheduledAt: z.coerce.date().nullable().optional(),
     sortOrder: z.number().int().min(0).optional(),

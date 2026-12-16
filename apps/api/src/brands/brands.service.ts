@@ -90,6 +90,7 @@ export class BrandsService {
           descriptionEn: input.descriptionEn,
           externalUrl: input.externalUrl ?? null,
           logoUrl: input.logoUrl ?? null,
+          galleryUrls: input.galleryUrls ?? [],
           isActive: input.isActive,
           scheduledAt,
           sortOrder: 1,
