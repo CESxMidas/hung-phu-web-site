@@ -2,61 +2,12 @@
 
 import { ArrowRight, Building2, FileText, UserCog, Users } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import type { AuthUser } from '@hungphu/shared';
-import { AdminShell } from '@/components/AdminShell';
-import { CardSkeleton } from '@/components/ui/Skeletons';
-import { ApiError, apiFetch } from '@/lib/api-client';
+import { useAdminSession } from '@/components/AdminSessionProvider';
 import { usePageTitle } from '@/lib/use-page-title';
 
 export default function AdminDashboardPage() {
   usePageTitle('Tổng quan');
-  const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadSession(): Promise<void> {
-      try {
-        const res = await apiFetch<{ user: AuthUser }>('/auth/me');
-        if (active) {
-          setUser(res.user);
-        }
-      } catch (error) {
-        if (active && error instanceof ApiError && error.status === 401) {
-          router.replace('/login');
-          return;
-        }
-        if (active) {
-          router.replace('/login');
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void loadSession();
-    return () => {
-      active = false;
-    };
-  }, [router]);
-
-  if (loading) {
-    return (
-      <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6 lg:p-8">
-        <CardSkeleton count={3} />
-      </main>
-    );
-  }
-
-  if (!user) {
-    return null;
-  }
+  const { user } = useAdminSession();
 
   const canManageBrands = user.role === 'ADMIN' || user.permissions.includes('MANAGE_BRANDS');
   const canManagePosts = user.role === 'ADMIN' || user.permissions.includes('MANAGE_POSTS');
@@ -94,8 +45,7 @@ export default function AdminDashboardPage() {
   ].filter((item) => item.visible);
 
   return (
-    <AdminShell user={user}>
-      <div className="space-y-6">
+    <div className="space-y-6">
         <header>
           <h1 className="text-2xl font-bold tracking-tight text-brand-primary">
             Tổng quan hệ thống
@@ -138,6 +88,5 @@ export default function AdminDashboardPage() {
           })}
         </section>
       </div>
-    </AdminShell>
   );
 }

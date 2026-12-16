@@ -15,9 +15,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import type { AuthUser, PostStatus, PostWithRelations, ReviewPostAction } from '@hungphu/shared';
-import { AdminShell } from '@/components/AdminShell';
-import { PageShellSkeleton, TableSkeleton } from '@/components/ui/Skeletons';
+import type { PostStatus, PostWithRelations, ReviewPostAction } from '@hungphu/shared';
+import { useAdminSession } from '@/components/AdminSessionProvider';
+import { TableSkeleton } from '@/components/ui/Skeletons';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { usePageTitle } from '@/lib/use-page-title';
 import {
@@ -73,7 +73,7 @@ function StatusBadge({ post }: { post: PostWithRelations }) {
 export default function AdminPostsPage() {
   usePageTitle('Bài viết');
   const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const { user } = useAdminSession();
   const [posts, setPosts] = useState<PostWithRelations[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -93,18 +93,15 @@ export default function AdminPostsPage() {
     let active = true;
 
     async function loadData(): Promise<void> {
-      try {
-        const me = await apiFetch<{ user: AuthUser }>('/auth/me');
-        if (!active) {
-          return;
-        }
-        setUser(me.user);
-
-        if (me.user.role !== 'ADMIN' && !me.user.permissions.includes('MANAGE_POSTS')) {
+      if (user.role !== 'ADMIN' && !user.permissions.includes('MANAGE_POSTS')) {
+        if (active) {
           setErrorMessage('Bạn không có quyền quản lý Bài viết.');
-          return;
+          setLoading(false);
         }
+        return;
+      }
 
+      try {
         const list = await apiFetch<PostWithRelations[]>('/admin/posts');
         if (active) {
           setPosts(list);
@@ -131,7 +128,7 @@ export default function AdminPostsPage() {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [router, user]);
 
   const filteredPosts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -211,18 +208,10 @@ export default function AdminPostsPage() {
     }
   }
 
-  if (loading && !user) {
-    return <PageShellSkeleton />;
-  }
-
-  if (!user) {
-    return null;
-  }
-
   const isAdmin = user.role === 'ADMIN';
 
   return (
-    <AdminShell user={user}>
+    <>
       <div className="space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -513,6 +502,6 @@ export default function AdminPostsPage() {
           </div>
         </div>
       ) : null}
-    </AdminShell>
+    </>
   );
 }

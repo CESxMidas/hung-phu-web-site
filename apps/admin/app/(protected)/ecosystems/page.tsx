@@ -18,9 +18,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import type { AuthUser, Brand } from '@hungphu/shared';
-import { AdminShell } from '@/components/AdminShell';
-import { PageShellSkeleton, TableSkeleton } from '@/components/ui/Skeletons';
+import type { Brand } from '@hungphu/shared';
+import { useAdminSession } from '@/components/AdminSessionProvider';
+import { TableSkeleton } from '@/components/ui/Skeletons';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { usePageTitle } from '@/lib/use-page-title';
 import {
@@ -47,7 +47,7 @@ function getEcosystemStatus(item: Brand): 'VISIBLE' | 'SCHEDULED' | 'HIDDEN' {
 export default function EcosystemsPage() {
   usePageTitle('Hệ sinh thái');
   const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const { user } = useAdminSession();
   const [items, setItems] = useState<Brand[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -62,18 +62,15 @@ export default function EcosystemsPage() {
     let active = true;
 
     async function loadData(): Promise<void> {
-      try {
-        const me = await apiFetch<{ user: AuthUser }>('/auth/me');
-        if (!active) {
-          return;
-        }
-        setUser(me.user);
-
-        if (me.user.role !== 'ADMIN' && !me.user.permissions.includes('MANAGE_BRANDS')) {
+      if (user.role !== 'ADMIN' && !user.permissions.includes('MANAGE_BRANDS')) {
+        if (active) {
           setErrorMessage('Bạn không có quyền quản lý Hệ sinh thái.');
-          return;
+          setLoading(false);
         }
+        return;
+      }
 
+      try {
         const data = await apiFetch<Brand[]>('/admin/brands');
         if (active) {
           setItems(data);
@@ -101,7 +98,7 @@ export default function EcosystemsPage() {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [router, user]);
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -199,14 +196,6 @@ export default function EcosystemsPage() {
     }
   }
 
-  if (loading && !user) {
-    return <PageShellSkeleton />;
-  }
-
-  if (!user) {
-    return null;
-  }
-
   const isFiltered = searchQuery.trim().length > 0;
 
   function renderStatusButton(item: Brand) {
@@ -261,7 +250,7 @@ export default function EcosystemsPage() {
   }
 
   return (
-    <AdminShell user={user}>
+    <>
       <div className="space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -707,6 +696,6 @@ export default function EcosystemsPage() {
           </div>
         </div>
       ) : null}
-    </AdminShell>
+    </>
   );
 }

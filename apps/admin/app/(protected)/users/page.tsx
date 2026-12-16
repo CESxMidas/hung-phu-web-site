@@ -25,8 +25,8 @@ import {
   type UserRole,
 } from '@hungphu/shared';
 import { Button } from '@hungphu/ui';
-import { AdminShell } from '@/components/AdminShell';
-import { PageShellSkeleton } from '@/components/ui/Skeletons';
+import { useAdminSession } from '@/components/AdminSessionProvider';
+import { TableSkeleton } from '@/components/ui/Skeletons';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { usePageTitle } from '@/lib/use-page-title';
 
@@ -38,7 +38,7 @@ interface StaffRow extends AuthUser {
 export default function AdminUsersPage() {
   usePageTitle('Quản lý nhân viên');
   const router = useRouter();
-  const [me, setMe] = useState<AuthUser | null>(null);
+  const { user: me } = useAdminSession();
   const [users, setUsers] = useState<StaffRow[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -73,17 +73,13 @@ export default function AdminUsersPage() {
     let active = true;
 
     async function init(): Promise<void> {
+      if (me.role !== 'ADMIN') {
+        toast.error('Chỉ Quản trị viên (ADMIN) mới có quyền quản lý nhân viên.');
+        router.replace('/dashboard');
+        return;
+      }
+
       try {
-        const res = await apiFetch<{ user: AuthUser }>('/auth/me');
-        if (!active) {
-          return;
-        }
-        if (res.user.role !== 'ADMIN') {
-          toast.error('Chỉ Quản trị viên (ADMIN) mới có quyền quản lý nhân viên.');
-          router.replace('/dashboard');
-          return;
-        }
-        setMe(res.user);
         await fetchUsers('');
       } catch (error) {
         if (active && error instanceof ApiError && error.status === 401) {
@@ -104,7 +100,7 @@ export default function AdminUsersPage() {
     return () => {
       active = false;
     };
-  }, [fetchUsers, router]);
+  }, [fetchUsers, me.role, router]);
 
   async function handleSearchSubmit(event: FormEvent): Promise<void> {
     event.preventDefault();
@@ -265,16 +261,12 @@ export default function AdminUsersPage() {
     }
   }
 
-  if (loading) {
-    return <PageShellSkeleton />;
-  }
-
-  if (!me) {
+  if (me.role !== 'ADMIN') {
     return null;
   }
 
   return (
-    <AdminShell user={me}>
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-brand-primary">Quản lý nhân viên</h1>
@@ -308,7 +300,12 @@ export default function AdminUsersPage() {
         </Button>
       </form>
 
-      <div className="mt-6 grid gap-3">
+      {loading ? (
+        <div className="mt-6">
+          <TableSkeleton rows={4} columns={4} />
+        </div>
+      ) : (
+        <div className="mt-6 grid gap-3">
         {users.map((row) => {
           const isSelf = row.id === me.id;
           return (
@@ -420,7 +417,8 @@ export default function AdminUsersPage() {
             Không tìm thấy nhân viên nào phù hợp.
           </p>
         ) : null}
-      </div>
+        </div>
+      )}
 
       {/* Modal Thêm nhân viên (Cách A) */}
       {createOpen ? (
@@ -651,6 +649,6 @@ export default function AdminUsersPage() {
           </div>
         </div>
       ) : null}
-    </AdminShell>
+    </div>
   );
 }

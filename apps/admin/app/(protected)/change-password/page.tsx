@@ -3,27 +3,21 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2, ShieldAlert } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import {
-  type AuthUser,
   type ChangePasswordRequest,
   ChangePasswordRequestSchema,
 } from '@hungphu/shared';
 import { Button } from '@hungphu/ui';
-import { AdminShell } from '@/components/AdminShell';
 import { PasswordField } from '@/components/auth/PasswordField';
 import { PasswordStrengthMeter } from '@/components/auth/PasswordStrengthMeter';
-import { PageShellSkeleton } from '@/components/ui/Skeletons';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { usePageTitle } from '@/lib/use-page-title';
 
 export default function AdminChangePasswordPage() {
   usePageTitle('Đổi mật khẩu');
   const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
 
   const {
     register,
@@ -43,36 +37,6 @@ export default function AdminChangePasswordPage() {
 
   const newPasswordValue = useWatch({ control, name: 'newPassword' }) ?? '';
 
-  useEffect(() => {
-    let active = true;
-
-    async function loadUser(): Promise<void> {
-      try {
-        const res = await apiFetch<{ user: AuthUser }>('/auth/me');
-        if (active) {
-          setUser(res.user);
-        }
-      } catch (error) {
-        if (active && error instanceof ApiError && error.status === 401) {
-          router.replace('/login');
-          return;
-        }
-        if (active) {
-          router.replace('/login');
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void loadUser();
-    return () => {
-      active = false;
-    };
-  }, [router]);
-
   async function onSubmit(values: ChangePasswordRequest): Promise<void> {
     try {
       const res = await apiFetch<{ message: string }>('/auth/change-password', {
@@ -90,17 +54,8 @@ export default function AdminChangePasswordPage() {
     }
   }
 
-  if (loading) {
-    return <PageShellSkeleton />;
-  }
-
-  if (!user) {
-    return null;
-  }
-
   return (
-    <AdminShell user={user}>
-      <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-6">
         <header>
           <h1 className="text-2xl font-bold tracking-tight text-brand-primary">Đổi mật khẩu</h1>
           <p className="mt-1 text-sm text-text-main/75">
@@ -153,6 +108,5 @@ export default function AdminChangePasswordPage() {
           </form>
         </section>
       </div>
-    </AdminShell>
   );
 }

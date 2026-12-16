@@ -3,10 +3,10 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import type { AuthUser, Brand } from '@hungphu/shared';
-import { AdminShell } from '@/components/AdminShell';
+import type { Brand } from '@hungphu/shared';
+import { useAdminSession } from '@/components/AdminSessionProvider';
 import { EcosystemForm } from '@/components/ecosystems/EcosystemForm';
-import { FormSkeleton, PageShellSkeleton } from '@/components/ui/Skeletons';
+import { FormSkeleton } from '@/components/ui/Skeletons';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { usePageTitle } from '@/lib/use-page-title';
 
@@ -14,7 +14,7 @@ export default function EditEcosystemPage() {
   usePageTitle('Chỉnh sửa Hệ sinh thái');
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const { user } = useAdminSession();
   const [item, setItem] = useState<Brand | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -23,18 +23,15 @@ export default function EditEcosystemPage() {
     let active = true;
 
     async function loadData(): Promise<void> {
-      try {
-        const me = await apiFetch<{ user: AuthUser }>('/auth/me');
-        if (!active) {
-          return;
-        }
-        setUser(me.user);
-
-        if (me.user.role !== 'ADMIN' && !me.user.permissions.includes('MANAGE_BRANDS')) {
+      if (user.role !== 'ADMIN' && !user.permissions.includes('MANAGE_BRANDS')) {
+        if (active) {
           setErrorMessage('Bạn không có quyền chỉnh sửa Hệ sinh thái.');
-          return;
+          setLoading(false);
         }
+        return;
+      }
 
+      try {
         const brands = await apiFetch<Brand[]>('/admin/brands');
         if (!active) {
           return;
@@ -67,19 +64,10 @@ export default function EditEcosystemPage() {
     return () => {
       active = false;
     };
-  }, [params.id, router]);
-
-  if (loading && !user) {
-    return <PageShellSkeleton />;
-  }
-
-  if (!user) {
-    return null;
-  }
+  }, [params.id, router, user]);
 
   return (
-    <AdminShell user={user}>
-      <div className="space-y-6">
+    <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-brand-primary">Chỉnh sửa Hệ sinh thái</h1>
           <p className="mt-1 text-sm text-text-main/75">
@@ -103,6 +91,5 @@ export default function EditEcosystemPage() {
           <EcosystemForm mode="edit" initialData={item} />
         )}
       </div>
-    </AdminShell>
   );
 }
