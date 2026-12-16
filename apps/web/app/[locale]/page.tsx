@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { SITE_PLACEHOLDER_CONFIG } from '@hungphu/shared';
-import { BrandCard } from '@hungphu/ui';
+import { WebBrandCard } from '@/src/components/WebBrandCard';
 import { getDictionary } from '@/src/i18n/dictionaries';
 import {
   getBrandDetailPath,
@@ -139,18 +139,13 @@ export default async function LocalizedHomePage({ params }: HomePageProps) {
               const href = getBrandDetailPath(locale, brand.slug);
 
               return (
-                <BrandCard
+                <WebBrandCard
                   key={brand.id}
                   name={name}
                   description={description}
                   imageUrl={brand.logoUrl}
                   href={href}
                   ctaLabel={dict.ecosystem.cardCta}
-                  renderLink={(targetHref, className, children) => (
-                    <Link href={targetHref} className={className}>
-                      {children}
-                    </Link>
-                  )}
                 />
               );
             })}
@@ -166,6 +161,7 @@ export default async function LocalizedHomePage({ params }: HomePageProps) {
               src="/images/hung-phu-building.jpg"
               alt={dict.building.imageAlt}
               fill
+              loading="eager"
               sizes="(max-width: 1024px) 100vw, 50vw"
               className="object-cover"
             />

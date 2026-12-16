@@ -2,7 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import type { Brand, Locale } from '@hungphu/shared';
-import { BrandCard } from '@hungphu/ui';
+import { WebBrandCard } from '@/src/components/WebBrandCard';
 import { getDictionary } from '@/src/i18n/dictionaries';
 import { getBrandDetailPath, getEcosystemAnchorPath } from '@/src/i18n/routes';
 
@@ -82,18 +82,13 @@ export function BrandDetailView({ locale, brand, otherBrands }: BrandDetailViewP
               const href = getBrandDetailPath(locale, item.slug);
 
               return (
-                <BrandCard
+                <WebBrandCard
                   key={item.id}
                   name={itemName}
                   description={itemDesc}
                   imageUrl={item.logoUrl}
                   href={href}
                   ctaLabel={dict.cardCta}
-                  renderLink={(targetHref, className, children) => (
-                    <Link href={targetHref} className={className}>
-                      {children}
-                    </Link>
-                  )}
                 />
               );
             })}
