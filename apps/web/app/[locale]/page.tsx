@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { ArrowRight, CheckCircle2, X } from 'lucide-react';
 import { SITE_PLACEHOLDER_CONFIG } from '@hungphu/shared';
 import { FadeInSection } from '@/src/components/FadeInSection';
+import { SafeBrandImage } from '@/src/components/SafeBrandImage';
 import { WebBrandCard } from '@/src/components/WebBrandCard';
 import { getDictionary } from '@/src/i18n/dictionaries';
 import {
@@ -17,6 +18,9 @@ import {
   isSupportedLocale,
 } from '@/src/i18n/routes';
 import { fetchPublicBrands, fetchPublicPosts } from '@/src/lib/api';
+import { isEcosystemUpdating } from '@/src/lib/ecosystem-status';
+
+export const dynamic = 'force-dynamic';
 
 interface HomePageProps {
   params: Promise<{ locale: string }>;
@@ -176,10 +180,7 @@ export default async function LocalizedHomePage({ params, searchParams }: HomePa
                 const name = locale === 'vi' ? brand.nameVi : brand.nameEn;
                 const description = locale === 'vi' ? brand.descriptionVi : brand.descriptionEn;
                 const href = getEcosystemDetailPath(locale, brand.slug);
-                const isUpdating =
-                  description.trim().toLowerCase() === 'đang cập nhật' ||
-                  description.trim().toLowerCase() === 'updating' ||
-                  (brand.slug === 'wedding-banquet' && description.trim().length < 55);
+                const isUpdating = isEcosystemUpdating(brand.slug, description);
 
                 return (
                   <WebBrandCard
@@ -284,10 +285,10 @@ export default async function LocalizedHomePage({ params, searchParams }: HomePa
                       href={href}
                       className="relative aspect-video w-full overflow-hidden bg-surface-soft"
                     >
-                      <Image
-                        src={post.thumbnailUrl?.trim() || '/images/hung-phu-urban.webp'}
+                      <SafeBrandImage
+                        src={post.thumbnailUrl}
+                        fallbackSrc="/images/hung-phu-urban.webp"
                         alt={title}
-                        fill
                         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                         className="object-cover transition-transform duration-300 group-hover:scale-105"
                       />

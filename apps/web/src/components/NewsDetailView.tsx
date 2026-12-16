@@ -1,7 +1,7 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowLeft, Calendar, User } from 'lucide-react';
 import type { Locale, PostWithRelations } from '@hungphu/shared';
+import { SafeBrandImage } from '@/src/components/SafeBrandImage';
 import { getDictionary } from '@/src/i18n/dictionaries';
 import { getEcosystemDetailPath, getNewsListPath } from '@/src/i18n/routes';
 
@@ -46,10 +46,10 @@ export function NewsDetailView({ locale, post }: NewsDetailViewProps) {
 
       <article className="mt-5 overflow-hidden rounded-2xl border border-brand-primary/12 bg-surface shadow-sm">
         <div className="relative aspect-video w-full bg-surface-soft">
-          <Image
-            src={post.thumbnailUrl?.trim() || FALLBACK_COVER}
+          <SafeBrandImage
+            src={post.thumbnailUrl}
+            fallbackSrc={FALLBACK_COVER}
             alt={title}
-            fill
             priority
             sizes="(max-width: 1024px) 100vw, 896px"
             className="object-cover"

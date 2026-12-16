@@ -4,12 +4,16 @@ import type {
   ReorderBrandsRequest,
   UpdateBrandRequest,
 } from '@hungphu/shared';
+import { ContentEventsService } from '../common/content-events.service';
 import type { Brand as PrismaBrand } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class BrandsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly contentEvents: ContentEventsService
+  ) {}
 
   // Chỉ hiển thị các hệ sinh thái đang bật và đã đến (hoặc không có) thời điểm hẹn giờ
   async findPublicAll(): Promise<PrismaBrand[]> {
@@ -70,7 +74,7 @@ export class BrandsService {
     const uniqueSlug = await this.ensureUniqueSlug(input.slug);
     const scheduledAt = input.isActive ? (input.scheduledAt ?? null) : null;
 
-    return this.prisma.$transaction(async (tx) => {
+    const created = await this.prisma.$transaction(async (tx) => {
       await tx.brand.updateMany({
         data: {
           sortOrder: { increment: 1 },
@@ -92,6 +96,9 @@ export class BrandsService {
         },
       });
     });
+
+    this.contentEvents.notify('brands');
+    return created;
   }
 
   async updateById(id: string, input: UpdateBrandRequest): Promise<PrismaBrand> {
@@ -117,7 +124,7 @@ export class BrandsService {
           ? input.scheduledAt
           : undefined;
 
-    return this.prisma.brand.update({
+    const updated = await this.prisma.brand.update({
       where: { id },
       data: {
         ...input,
@@ -125,6 +132,9 @@ export class BrandsService {
         ...(nextScheduledAt !== undefined ? { scheduledAt: nextScheduledAt } : {}),
       },
     });
+
+    this.contentEvents.notify('brands');
+    return updated;
   }
 
   async reorder(input: ReorderBrandsRequest): Promise<PrismaBrand[]> {
@@ -137,6 +147,7 @@ export class BrandsService {
       )
     );
 
+    this.contentEvents.notify('brands');
     return this.findAllAdmin();
   }
 
@@ -151,6 +162,7 @@ export class BrandsService {
     }
 
     await this.prisma.brand.delete({ where: { id } });
+    this.contentEvents.notify('brands');
     return { message: 'Brand deleted permanently' };
   }
 }

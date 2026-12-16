@@ -6,6 +6,8 @@ import { getDictionary } from '@/src/i18n/dictionaries';
 import { getNewsDetailPath, isSupportedLocale } from '@/src/i18n/routes';
 import { fetchPublicPostBySlug } from '@/src/lib/api';
 
+export const dynamic = 'force-dynamic';
+
 interface ViNewsDetailPageProps {
   params: Promise<{ locale: string; slug: string }>;
 }

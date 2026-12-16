@@ -1,9 +1,13 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '@hungphu/shared';
+import type { ContentEventsService } from '../common/content-events.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import { PostsService } from './posts.service';
 
 describe('PostsService', () => {
+  const mockContentEvents = {
+    notify: jest.fn(),
+  } as unknown as ContentEventsService;
   const adminActor: AuthUser = {
     id: '00000000-0000-4000-8000-000000000001',
     slug: 'admin',
@@ -44,7 +48,7 @@ describe('PostsService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    service = new PostsService(mockPrisma);
+    service = new PostsService(mockPrisma, mockContentEvents);
   });
 
   it('findPublicAll filters PUBLISHED posts whose publishedAt and scheduledAt are <= now', async () => {
@@ -123,6 +127,7 @@ describe('PostsService', () => {
     );
 
     expect(result).toEqual({ id: 'post-1', status: 'PENDING_REVIEW' });
+    expect(mockContentEvents.notify).toHaveBeenCalledWith('posts');
     expect(mockPrisma.post.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
@@ -198,5 +203,6 @@ describe('PostsService', () => {
     await expect(service.removeById(postId, adminActor)).resolves.toEqual({
       message: 'Post deleted permanently',
     });
+    expect(mockContentEvents.notify).toHaveBeenCalledWith('posts');
   });
 });

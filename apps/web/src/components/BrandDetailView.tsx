@@ -1,24 +1,51 @@
-import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowLeft, ExternalLink } from 'lucide-react';
-import type { Brand, Locale } from '@hungphu/shared';
+import { ArrowLeft, ArrowRight, Calendar, ExternalLink } from 'lucide-react';
+import type { Brand, Locale, PostWithRelations } from '@hungphu/shared';
+import { SafeBrandImage } from '@/src/components/SafeBrandImage';
 import { WebBrandCard } from '@/src/components/WebBrandCard';
 import { getDictionary } from '@/src/i18n/dictionaries';
-import { getBrandDetailPath, getEcosystemAnchorPath } from '@/src/i18n/routes';
+import {
+  getEcosystemAnchorPath,
+  getEcosystemDetailPath,
+  getNewsDetailPath,
+} from '@/src/i18n/routes';
+import { isEcosystemUpdating } from '@/src/lib/ecosystem-status';
 
 interface BrandDetailViewProps {
   locale: Locale;
   brand: Brand;
+  relatedPosts?: PostWithRelations[];
   otherBrands: Brand[];
 }
 
-const FALLBACK_IMAGE = '/images/hung-phu-building.jpg';
+const FALLBACK_POST_COVER = '/images/hung-phu-urban.webp';
 
-export function BrandDetailView({ locale, brand, otherBrands }: BrandDetailViewProps) {
-  const dict = getDictionary(locale).brandDetail;
+function formatPublishedDate(iso: string | null, locale: Locale): string {
+  if (!iso) {
+    return '';
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  return new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(date);
+}
+
+export function BrandDetailView({
+  locale,
+  brand,
+  relatedPosts = [],
+  otherBrands,
+}: BrandDetailViewProps) {
+  const fullDict = getDictionary(locale);
+  const dict = fullDict.brandDetail;
+  const updatingBadge = fullDict.ecosystem.updatingBadge;
   const name = locale === 'vi' ? brand.nameVi : brand.nameEn;
   const description = locale === 'vi' ? brand.descriptionVi : brand.descriptionEn;
-  const imageSrc = brand.logoUrl?.trim() ? brand.logoUrl.trim() : FALLBACK_IMAGE;
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
@@ -32,10 +59,9 @@ export function BrandDetailView({ locale, brand, otherBrands }: BrandDetailViewP
 
       <article className="mt-6 grid items-start gap-8 rounded-2xl border border-brand-primary/12 bg-surface p-6 sm:p-8 lg:grid-cols-12 lg:gap-10">
         <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-surface-soft lg:col-span-6">
-          <Image
-            src={imageSrc}
+          <SafeBrandImage
+            src={brand.logoUrl}
             alt={name}
-            fill
             priority
             sizes="(max-width: 1024px) 100vw, 50vw"
             className="object-cover"
@@ -66,6 +92,75 @@ export function BrandDetailView({ locale, brand, otherBrands }: BrandDetailViewP
         </div>
       </article>
 
+      {relatedPosts.length > 0 ? (
+        <section className="mt-14">
+          <div className="max-w-2xl">
+            <h2 className="text-xl font-bold tracking-tight text-brand-primary sm:text-2xl">
+              {dict.relatedPostsTitlePrefix} {name}
+            </h2>
+            <p className="mt-1.5 text-sm text-text-main/75">{dict.relatedPostsSubtitle}</p>
+          </div>
+
+          <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {relatedPosts.map((post) => {
+              const postTitle = locale === 'vi' ? post.titleVi : post.titleEn;
+              const postExcerpt =
+                (locale === 'vi' ? post.excerptVi : post.excerptEn) ||
+                (locale === 'vi' ? post.contentVi : post.contentEn);
+              const postHref = getNewsDetailPath(locale, post.slug);
+              const dateLabel = formatPublishedDate(post.publishedAt ?? post.createdAt, locale);
+
+              return (
+                <article
+                  key={post.id}
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-brand-primary/12 bg-surface shadow-sm transition-shadow hover:shadow-md"
+                >
+                  <Link
+                    href={postHref}
+                    className="relative aspect-video w-full overflow-hidden bg-surface-soft"
+                  >
+                    <SafeBrandImage
+                      src={post.thumbnailUrl}
+                      fallbackSrc={FALLBACK_POST_COVER}
+                      alt={postTitle}
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      className="object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  </Link>
+
+                  <div className="flex flex-1 flex-col p-5">
+                    {dateLabel ? (
+                      <div className="flex items-center gap-1.5 text-xs text-text-main/70">
+                        <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{dateLabel}</span>
+                      </div>
+                    ) : null}
+
+                    <h3 className="mt-2 line-clamp-2 text-lg font-bold leading-snug text-brand-primary">
+                      <Link href={postHref} className="hover:underline">
+                        {postTitle}
+                      </Link>
+                    </h3>
+
+                    <p className="mt-2 line-clamp-2 flex-1 text-sm leading-relaxed text-text-main/80">
+                      {postExcerpt}
+                    </p>
+
+                    <Link
+                      href={postHref}
+                      className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-secondary hover:text-brand-primary"
+                    >
+                      <span>{dict.readMorePost}</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
       {otherBrands.length > 0 ? (
         <section className="mt-14">
           <div className="max-w-2xl">
@@ -79,7 +174,8 @@ export function BrandDetailView({ locale, brand, otherBrands }: BrandDetailViewP
             {otherBrands.map((item) => {
               const itemName = locale === 'vi' ? item.nameVi : item.nameEn;
               const itemDesc = locale === 'vi' ? item.descriptionVi : item.descriptionEn;
-              const href = getBrandDetailPath(locale, item.slug);
+              const href = getEcosystemDetailPath(locale, item.slug);
+              const isUpdating = isEcosystemUpdating(item.slug, itemDesc);
 
               return (
                 <WebBrandCard
@@ -87,6 +183,7 @@ export function BrandDetailView({ locale, brand, otherBrands }: BrandDetailViewP
                   name={itemName}
                   description={itemDesc}
                   imageUrl={item.logoUrl}
+                  statusBadge={isUpdating ? updatingBadge : undefined}
                   href={href}
                   ctaLabel={dict.cardCta}
                 />

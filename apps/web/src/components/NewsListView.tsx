@@ -1,7 +1,7 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, Calendar } from 'lucide-react';
 import type { Locale, PostWithRelations } from '@hungphu/shared';
+import { SafeBrandImage } from '@/src/components/SafeBrandImage';
 import { getDictionary } from '@/src/i18n/dictionaries';
 import { getNewsDetailPath } from '@/src/i18n/routes';
 
@@ -76,10 +76,10 @@ export function NewsListView({ locale, posts, unavailable }: NewsListViewProps) 
                   href={getNewsDetailPath(locale, post.slug)}
                   className="relative aspect-video w-full overflow-hidden bg-surface-soft"
                 >
-                  <Image
-                    src={post.thumbnailUrl?.trim() || FALLBACK_COVER}
+                  <SafeBrandImage
+                    src={post.thumbnailUrl}
+                    fallbackSrc={FALLBACK_COVER}
                     alt={title}
-                    fill
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                     className="object-cover transition-transform duration-300 group-hover:scale-105"
                   />

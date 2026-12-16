@@ -12,6 +12,7 @@ import type {
   ReviewPostRequest,
   UpdatePostRequest,
 } from '@hungphu/shared';
+import { ContentEventsService } from '../common/content-events.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 const POST_INCLUDE = {
@@ -34,7 +35,10 @@ const POST_INCLUDE = {
 
 @Injectable()
 export class PostsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly contentEvents: ContentEventsService
+  ) {}
 
   // Chỉ trả các bài đã PUBLISHED và đã đến thời điểm hiển thị (không lộ bài đặt lịch tương lai)
   async findPublicAll(options?: { brandSlug?: string; q?: string; limit?: number }) {
@@ -149,7 +153,7 @@ export class PostsService {
 
     const timing = this.resolvePublishTiming(input.status, input.scheduledAt);
 
-    return this.prisma.post.create({
+    const created = await this.prisma.post.create({
       data: {
         slug: input.slug,
         titleVi: input.titleVi,
@@ -167,6 +171,9 @@ export class PostsService {
       },
       include: POST_INCLUDE,
     });
+
+    this.contentEvents.notify('posts');
+    return created;
   }
 
   async updateById(id: string, input: UpdatePostRequest, actor: AuthUser) {
@@ -216,7 +223,7 @@ export class PostsService {
       scheduledAt = timing.scheduledAt;
     }
 
-    return this.prisma.post.update({
+    const updated = await this.prisma.post.update({
       where: { id },
       data: {
         ...(input.slug !== undefined ? { slug: input.slug } : {}),
@@ -234,6 +241,9 @@ export class PostsService {
       },
       include: POST_INCLUDE,
     });
+
+    this.contentEvents.notify('posts');
+    return updated;
   }
 
   async reviewById(id: string, input: ReviewPostRequest) {
@@ -248,7 +258,7 @@ export class PostsService {
 
     if (input.action === 'PUBLISH_NOW') {
       const now = new Date();
-      return this.prisma.post.update({
+      const published = await this.prisma.post.update({
         where: { id },
         data: {
           status: 'PUBLISHED',
@@ -257,6 +267,8 @@ export class PostsService {
         },
         include: POST_INCLUDE,
       });
+      this.contentEvents.notify('posts');
+      return published;
     }
 
     if (input.action === 'SCHEDULE') {
@@ -264,7 +276,7 @@ export class PostsService {
       if (Number.isNaN(scheduledDate.getTime()) || scheduledDate.getTime() <= Date.now()) {
         throw new BadRequestException('Thời gian đặt lịch phải ở trong tương lai');
       }
-      return this.prisma.post.update({
+      const scheduled = await this.prisma.post.update({
         where: { id },
         data: {
           status: 'PUBLISHED',
@@ -273,9 +285,11 @@ export class PostsService {
         },
         include: POST_INCLUDE,
       });
+      this.contentEvents.notify('posts');
+      return scheduled;
     }
 
-    return this.prisma.post.update({
+    const returned = await this.prisma.post.update({
       where: { id },
       data: {
         status: 'DRAFT',
@@ -284,6 +298,8 @@ export class PostsService {
       },
       include: POST_INCLUDE,
     });
+    this.contentEvents.notify('posts');
+    return returned;
   }
 
   async removeById(id: string, actor: AuthUser): Promise<{ message: string }> {
@@ -303,6 +319,7 @@ export class PostsService {
     }
 
     await this.prisma.post.delete({ where: { id } });
+    this.contentEvents.notify('posts');
     return { message: 'Post deleted permanently' };
   }
 

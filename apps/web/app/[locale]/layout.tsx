@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
+import { LiveContentSync } from '@/src/components/LiveContentSync';
 import { MotionProvider } from '@/src/components/MotionProvider';
 import { SiteFooter } from '@/src/components/SiteFooter';
 import { SiteHeader } from '@/src/components/SiteHeader';
@@ -18,6 +19,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
 
   return (
     <MotionProvider>
+      <LiveContentSync />
       <div className="flex min-h-screen flex-col">
         <SiteHeader locale={locale} />
         <div className="flex-1">{children}</div>

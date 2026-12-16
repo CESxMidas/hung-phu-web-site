@@ -1,4 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
+import type { ContentEventsService } from '../common/content-events.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import { BrandsService } from './brands.service';
 
@@ -7,6 +8,10 @@ describe('BrandsService', () => {
     updateMany: jest.fn(),
     create: jest.fn(),
   };
+
+  const mockContentEvents = {
+    notify: jest.fn(),
+  } as unknown as ContentEventsService;
 
   const mockPrisma = {
     brand: {
@@ -30,7 +35,7 @@ describe('BrandsService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    service = new BrandsService(mockPrisma);
+    service = new BrandsService(mockPrisma, mockContentEvents);
   });
 
   it('findPublicAll filters by isActive: true and scheduledAt <= now, ordered by sortOrder asc, createdAt desc', async () => {
@@ -89,6 +94,7 @@ describe('BrandsService', () => {
       })
     );
     expect(created).toEqual({ id: 'new-id', slug: 'lomora-coffee-2', sortOrder: 1 });
+    expect(mockContentEvents.notify).toHaveBeenCalledWith('brands');
   });
 
   it('updateById throws NotFoundException when brand does not exist', async () => {
@@ -142,5 +148,6 @@ describe('BrandsService', () => {
     await expect(service.removeById(id)).resolves.toEqual({
       message: 'Brand deleted permanently',
     });
+    expect(mockContentEvents.notify).toHaveBeenCalledWith('brands');
   });
 });

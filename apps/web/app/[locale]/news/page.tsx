@@ -6,6 +6,8 @@ import { getDictionary } from '@/src/i18n/dictionaries';
 import { getNewsListPath, isSupportedLocale } from '@/src/i18n/routes';
 import { fetchPublicPosts } from '@/src/lib/api';
 
+export const dynamic = 'force-dynamic';
+
 interface EnNewsListPageProps {
   params: Promise<{ locale: string }>;
 }

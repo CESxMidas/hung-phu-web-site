@@ -4,7 +4,9 @@ import { SITE_PLACEHOLDER_CONFIG } from '@hungphu/shared';
 import { BrandDetailView } from '@/src/components/BrandDetailView';
 import { getDictionary } from '@/src/i18n/dictionaries';
 import { getEcosystemDetailPath, isSupportedLocale } from '@/src/i18n/routes';
-import { fetchPublicBrandBySlug, fetchPublicBrands } from '@/src/lib/api';
+import { fetchPublicBrandBySlug, fetchPublicBrands, fetchPublicPosts } from '@/src/lib/api';
+
+export const dynamic = 'force-dynamic';
 
 interface ViEcosystemPageProps {
   params: Promise<{ locale: string; slug: string }>;
@@ -54,9 +56,10 @@ export default async function ViEcosystemDetailPage({ params }: ViEcosystemPageP
     redirect(getEcosystemDetailPath('en', slug));
   }
 
-  const [brand, { brands }] = await Promise.all([
+  const [brand, { brands }, { posts: relatedPosts }] = await Promise.all([
     fetchPublicBrandBySlug(slug),
     fetchPublicBrands(),
+    fetchPublicPosts({ brandSlug: slug, limit: 3 }),
   ]);
 
   if (!brand) {
@@ -64,5 +67,12 @@ export default async function ViEcosystemDetailPage({ params }: ViEcosystemPageP
   }
 
   const otherBrands = brands.filter((item) => item.slug !== brand.slug);
-  return <BrandDetailView locale="vi" brand={brand} otherBrands={otherBrands} />;
+  return (
+    <BrandDetailView
+      locale="vi"
+      brand={brand}
+      relatedPosts={relatedPosts}
+      otherBrands={otherBrands}
+    />
+  );
 }

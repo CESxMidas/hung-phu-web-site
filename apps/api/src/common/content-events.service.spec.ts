@@ -1,0 +1,32 @@
+import { firstValueFrom, take } from 'rxjs';
+import { ContentEventsService } from './content-events.service';
+
+describe('ContentEventsService', () => {
+  it('emits content change event when notify is called', async () => {
+    const service = new ContentEventsService();
+    const nextEventPromise = firstValueFrom(service.stream(60_000).pipe(take(1)));
+
+    service.notify('brands');
+
+    const event = await nextEventPromise;
+    expect(event.type).toBeUndefined();
+    expect(event.data).toEqual({
+      resource: 'brands',
+      updatedAt: expect.any(String),
+    });
+
+    service.onModuleDestroy();
+  });
+
+  it('emits posts resource when notify("posts") is called', async () => {
+    const service = new ContentEventsService();
+    const nextEventPromise = firstValueFrom(service.stream(60_000).pipe(take(1)));
+
+    service.notify('posts');
+
+    const event = await nextEventPromise;
+    expect(event.data).toMatchObject({ resource: 'posts' });
+
+    service.onModuleDestroy();
+  });
+});

@@ -53,6 +53,9 @@ export interface WebDictionary {
   brandDetail: {
     backToEcosystem: string;
     visitExternalSite: string;
+    relatedPostsTitlePrefix: string;
+    relatedPostsSubtitle: string;
+    readMorePost: string;
     otherBrandsTitle: string;
     otherBrandsSubtitle: string;
     cardCta: string;
@@ -167,6 +170,9 @@ export function getDictionary(locale: Locale): WebDictionary {
       brandDetail: {
         backToEcosystem: 'Back to Ecosystem',
         visitExternalSite: 'Visit official website',
+        relatedPostsTitlePrefix: 'News from',
+        relatedPostsSubtitle: 'Latest stories and updates belonging to this destination.',
+        readMorePost: 'Read article',
         otherBrandsTitle: 'Other Destinations in the Ecosystem',
         otherBrandsSubtitle: 'Explore more services available at Hung Phu Urban Area.',
         cardCta: 'View details',
@@ -304,6 +310,9 @@ export function getDictionary(locale: Locale): WebDictionary {
     brandDetail: {
       backToEcosystem: 'Quay lại Hệ sinh thái',
       visitExternalSite: 'Truy cập website chính thức',
+      relatedPostsTitlePrefix: 'Tin tức thuộc',
+      relatedPostsSubtitle: 'Bài viết và thông tin mới nhất dành cho đơn vị này.',
+      readMorePost: 'Đọc chi tiết',
       otherBrandsTitle: 'Các đơn vị khác trong Hệ sinh thái',
       otherBrandsSubtitle: 'Khám phá thêm những tiện ích và dịch vụ tại Khu đô thị Hưng Phú.',
       cardCta: 'Xem chi tiết',

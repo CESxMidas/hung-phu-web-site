@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { AuthModule } from './auth/auth.module';
 import { BrandsModule } from './brands/brands.module';
+import { ContentEventsModule } from './common/content-events.module';
 import { OriginCheckGuard } from './common/guards/origin-check.guard';
 import { HealthModule } from './health/health.module';
 import { MediaModule } from './media/media.module';
@@ -12,6 +13,7 @@ import { UsersModule } from './users/users.module';
 @Module({
   imports: [
     PrismaModule,
+    ContentEventsModule,
     AuthModule,
     UsersModule,
     BrandsModule,
