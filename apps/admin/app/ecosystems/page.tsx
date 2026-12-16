@@ -287,7 +287,7 @@ export default function EcosystemsPage() {
                         <div className="relative aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-lg border border-brand-primary/15 bg-surface-soft">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
-                            src={item.logoUrl || '/images/hung-phu-urban.webp'}
+                            src={item.logoUrl || '/images/hung-phu-building.jpg'}
                             alt={item.nameVi}
                             className="h-full w-full object-cover"
                           />

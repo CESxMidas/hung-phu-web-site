@@ -210,19 +210,17 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
           </div>
 
           <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-brand-primary/15 bg-surface-soft">
-            {logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={logoUrl}
-                alt={nameVi || 'Ảnh đại diện hệ sinh thái'}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center text-xs text-text-main/60">
-                <ImagePlus className="h-8 w-8 text-brand-primary/40" aria-hidden="true" />
-                <span>Chưa có ảnh — sẽ dùng ảnh mặc định khu đô thị Hưng Phú</span>
-              </div>
-            )}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={logoUrl || '/images/hung-phu-building.jpg'}
+              alt={nameVi || 'Ảnh đại diện hệ sinh thái'}
+              className="h-full w-full object-cover"
+            />
+            {!logoUrl ? (
+              <span className="absolute bottom-2.5 left-2.5 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
+                Đang dùng ảnh mặc định (đồng bộ với trang công khai)
+              </span>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
