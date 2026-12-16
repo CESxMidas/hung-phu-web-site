@@ -24,22 +24,20 @@ export function AuthSplitLayout({
       {/* Cột trái: Form đăng nhập / khôi phục mật khẩu */}
       <main className="flex flex-col justify-center bg-surface px-6 py-10 sm:px-10 lg:px-14">
         <div className="mx-auto w-full max-w-md">
-          <div className="mb-8 flex items-center gap-3.5">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface-soft p-1.5 ring-1 ring-brand-primary/10">
-              <Image
-                src="/images/hung-phu-logo.webp"
-                alt="Logo Công ty Hưng Phú"
-                width={40}
-                height={40}
-                className="h-10 w-10 object-contain"
-                priority
-              />
-            </div>
+          <div className="mb-8 flex items-center gap-4">
+            <Image
+              src="/images/hung-phu-logo.webp"
+              alt="Logo Công ty Hưng Phú"
+              width={80}
+              height={80}
+              className="h-16 w-16 shrink-0 object-contain sm:h-20 sm:w-20"
+              priority
+            />
             <div>
-              <p className="text-lg font-bold leading-tight tracking-tight text-brand-primary">
+              <p className="text-xl font-bold leading-tight tracking-tight text-brand-primary">
                 HƯNG PHÚ
               </p>
-              <p className="text-xs font-medium text-text-main/75">Hệ thống quản trị CMS</p>
+              <p className="mt-0.5 text-sm font-medium text-text-main/75">Hệ thống quản trị CMS</p>
             </div>
           </div>
 

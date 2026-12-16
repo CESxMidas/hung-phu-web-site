@@ -45,14 +45,14 @@ export function AdminShell({ user, children }: AdminShellProps) {
           <div className="flex flex-wrap items-center gap-2 sm:gap-4">
             <Link
               href="/dashboard"
-              className="inline-flex min-h-11 items-center gap-2.5 text-base font-bold text-brand-primary"
+              className="inline-flex min-h-11 items-center gap-3 text-base font-bold text-brand-primary"
             >
               <Image
                 src="/images/hung-phu-logo.webp"
                 alt="Logo Hưng Phú"
-                width={32}
-                height={32}
-                className="h-8 w-8 object-contain"
+                width={48}
+                height={48}
+                className="h-11 w-11 shrink-0 object-contain"
               />
               <span>Hưng Phú Admin</span>
             </Link>
