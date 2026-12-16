@@ -330,7 +330,11 @@ export default function AdminPostsPage() {
 
                       <td className="px-4 py-3.5 align-middle">
                         <p className="text-xs font-semibold text-text-main">
-                          {post.brand ? post.brand.nameVi : 'Tin chung Hưng Phú'}
+                          {post.brand
+                            ? post.brand.deletedAt
+                              ? `${post.brand.nameVi} (Đơn vị đã xóa)`
+                              : post.brand.nameVi
+                            : 'Tin chung Hưng Phú'}
                         </p>
                         <p className="mt-0.5 text-xs text-text-main/65">
                           {post.author ? post.author.fullName : 'Tác giả đã nghỉ'}

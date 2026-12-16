@@ -1,10 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type {
+  BrandOption,
   CreateBrandRequest,
   ReorderBrandsRequest,
   UpdateBrandRequest,
 } from '@hungphu/shared';
+import { isBrandPublic } from '../common/brand-visibility';
 import { ContentEventsService } from '../common/content-events.service';
+import { generateUniqueSlug } from '../common/slug';
 import type { Brand as PrismaBrand } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -15,14 +18,10 @@ export class BrandsService {
     private readonly contentEvents: ContentEventsService
   ) {}
 
-  // Chỉ hiển thị các hệ sinh thái đang bật và đã đến (hoặc không có) thời điểm hẹn giờ
   async findPublicAll(): Promise<PrismaBrand[]> {
     const now = new Date();
     return this.prisma.brand.findMany({
-      where: {
-        isActive: true,
-        OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
-      },
+      where: isBrandPublic(now),
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
     });
   }
@@ -32,8 +31,7 @@ export class BrandsService {
     const brand = await this.prisma.brand.findFirst({
       where: {
         slug,
-        isActive: true,
-        OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
+        ...isBrandPublic(now),
       },
     });
 
@@ -46,76 +44,80 @@ export class BrandsService {
 
   async findAllAdmin(): Promise<PrismaBrand[]> {
     return this.prisma.brand.findMany({
+      where: { deletedAt: null },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
     });
   }
 
-  private async ensureUniqueSlug(baseSlug: string, excludeId?: string): Promise<string> {
-    let candidate = baseSlug;
-    let suffix = 2;
-
-    while (true) {
-      const existing = await this.prisma.brand.findUnique({
-        where: { slug: candidate },
-        select: { id: true },
-      });
-
-      if (!existing || (excludeId && existing.id === excludeId)) {
-        return candidate;
-      }
-
-      candidate = `${baseSlug}-${suffix}`;
-      suffix += 1;
-    }
+  async findAllAdminOptions(): Promise<BrandOption[]> {
+    return this.prisma.brand.findMany({
+      where: { deletedAt: null },
+      select: {
+        id: true,
+        slug: true,
+        nameVi: true,
+        nameEn: true,
+        isActive: true,
+        scheduledAt: true,
+      },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+    });
   }
 
   // Thêm mới mặc định đẩy lên đầu danh sách (sortOrder = 1) và dịch các bản ghi cũ +1
   async create(input: CreateBrandRequest): Promise<PrismaBrand> {
-    const uniqueSlug = await this.ensureUniqueSlug(input.slug);
     const scheduledAt = input.isActive ? (input.scheduledAt ?? null) : null;
 
-    const created = await this.prisma.$transaction(async (tx) => {
-      await tx.brand.updateMany({
-        data: {
-          sortOrder: { increment: 1 },
-        },
-      });
+    const created = await generateUniqueSlug(
+      input.slug || input.nameVi,
+      async (candidate) => {
+        // Kiểm tra trùng cả bản ghi đã xóa mềm vì DB giữ unique index trên cột slug
+        const existing = await this.prisma.brand.findUnique({
+          where: { slug: candidate },
+          select: { id: true },
+        });
+        return Boolean(existing);
+      },
+      async (uniqueSlug) =>
+        this.prisma.$transaction(async (tx) => {
+          await tx.brand.updateMany({
+            where: { deletedAt: null },
+            data: {
+              sortOrder: { increment: 1 },
+            },
+          });
 
-      return tx.brand.create({
-        data: {
-          slug: uniqueSlug,
-          nameVi: input.nameVi,
-          nameEn: input.nameEn,
-          descriptionVi: input.descriptionVi,
-          descriptionEn: input.descriptionEn,
-          externalUrl: input.externalUrl ?? null,
-          logoUrl: input.logoUrl ?? null,
-          galleryUrls: input.galleryUrls ?? [],
-          isActive: input.isActive,
-          scheduledAt,
-          sortOrder: 1,
-        },
-      });
-    });
+          return tx.brand.create({
+            data: {
+              slug: uniqueSlug,
+              nameVi: input.nameVi,
+              nameEn: input.nameEn,
+              descriptionVi: input.descriptionVi,
+              descriptionEn: input.descriptionEn,
+              externalUrl: input.externalUrl ?? null,
+              logoUrl: input.logoUrl ?? null,
+              galleryUrls: input.galleryUrls ?? [],
+              isActive: input.isActive,
+              scheduledAt,
+              sortOrder: 1,
+            },
+          });
+        })
+    );
 
     this.contentEvents.notify('brands');
     return created;
   }
 
   async updateById(id: string, input: UpdateBrandRequest): Promise<PrismaBrand> {
-    const existing = await this.prisma.brand.findUnique({
-      where: { id },
-      select: { id: true, slug: true, isActive: true },
+    const existing = await this.prisma.brand.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, isActive: true },
     });
 
     if (!existing) {
       throw new NotFoundException('Brand not found');
     }
-
-    const nextSlug =
-      input.slug && input.slug !== existing.slug
-        ? await this.ensureUniqueSlug(input.slug, id)
-        : input.slug;
 
     const nextIsActive = input.isActive ?? existing.isActive;
     const nextScheduledAt =
@@ -128,8 +130,15 @@ export class BrandsService {
     const updated = await this.prisma.brand.update({
       where: { id },
       data: {
-        ...input,
-        ...(nextSlug !== undefined ? { slug: nextSlug } : {}),
+        ...(input.nameVi !== undefined ? { nameVi: input.nameVi } : {}),
+        ...(input.nameEn !== undefined ? { nameEn: input.nameEn } : {}),
+        ...(input.descriptionVi !== undefined ? { descriptionVi: input.descriptionVi } : {}),
+        ...(input.descriptionEn !== undefined ? { descriptionEn: input.descriptionEn } : {}),
+        ...(input.externalUrl !== undefined ? { externalUrl: input.externalUrl } : {}),
+        ...(input.logoUrl !== undefined ? { logoUrl: input.logoUrl } : {}),
+        ...(input.galleryUrls !== undefined ? { galleryUrls: input.galleryUrls } : {}),
+        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+        ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
         ...(nextScheduledAt !== undefined ? { scheduledAt: nextScheduledAt } : {}),
       },
     });
@@ -141,8 +150,8 @@ export class BrandsService {
   async reorder(input: ReorderBrandsRequest): Promise<PrismaBrand[]> {
     await this.prisma.$transaction(
       input.items.map((item) =>
-        this.prisma.brand.update({
-          where: { id: item.id },
+        this.prisma.brand.updateMany({
+          where: { id: item.id, deletedAt: null },
           data: { sortOrder: item.sortOrder },
         })
       )
@@ -153,8 +162,8 @@ export class BrandsService {
   }
 
   async removeById(id: string): Promise<{ message: string }> {
-    const existing = await this.prisma.brand.findUnique({
-      where: { id },
+    const existing = await this.prisma.brand.findFirst({
+      where: { id, deletedAt: null },
       select: { id: true },
     });
 
@@ -162,8 +171,11 @@ export class BrandsService {
       throw new NotFoundException('Brand not found');
     }
 
-    await this.prisma.brand.delete({ where: { id } });
+    await this.prisma.brand.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
     this.contentEvents.notify('brands');
-    return { message: 'Brand deleted permanently' };
+    return { message: 'Brand soft-deleted successfully' };
   }
 }

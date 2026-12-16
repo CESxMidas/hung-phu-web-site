@@ -9,7 +9,6 @@ import {
   Pencil,
   Plus,
   Search,
-  Trash2,
   Unlock,
   X,
 } from 'lucide-react';
@@ -63,9 +62,6 @@ export default function AdminUsersPage() {
   const [editRole, setEditRole] = useState<UserRole>('EDITOR');
   const [editPermissions, setEditPermissions] = useState<Permission[]>([]);
   const [savingEdit, setSavingEdit] = useState(false);
-
-  // Modal xác nhận xóa cứng
-  const [deleteTarget, setDeleteTarget] = useState<StaffRow | null>(null);
 
   const fetchUsers = useCallback(async (keyword: string): Promise<void> => {
     const query = keyword.trim() ? `?search=${encodeURIComponent(keyword.trim())}` : '';
@@ -256,25 +252,6 @@ export default function AdminUsersPage() {
     }
   }
 
-  async function handleConfirmDelete(): Promise<void> {
-    if (!deleteTarget) {
-      return;
-    }
-    setBusyId(deleteTarget.id);
-    try {
-      await apiFetch<{ message: string }>(`/users/${deleteTarget.id}`, {
-        method: 'DELETE',
-      });
-      toast.success(`Đã xóa vĩnh viễn tài khoản ${deleteTarget.fullName}.`);
-      setDeleteTarget(null);
-      await fetchUsers(search);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Xóa tài khoản thất bại.');
-    } finally {
-      setBusyId(null);
-    }
-  }
-
   async function handleCopyInvite(): Promise<void> {
     if (!inviteModalUrl) {
       return;
@@ -433,17 +410,6 @@ export default function AdminUsersPage() {
                     </>
                   )}
                 </Button>
-
-                <button
-                  type="button"
-                  onClick={() => setDeleteTarget(row)}
-                  disabled={isSelf || busyId === row.id}
-                  aria-label={`Xóa ${row.fullName}`}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-red-300 px-3.5 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  <span>Xóa</span>
-                </button>
               </div>
             </article>
           );
@@ -682,40 +648,6 @@ export default function AdminUsersPage() {
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
-      ) : null}
-
-      {/* Modal Xác nhận xóa cứng */}
-      {deleteTarget ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="delete-user-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-        >
-          <div className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-lg">
-            <h2 id="delete-user-title" className="text-lg font-bold text-red-700">
-              Xác nhận xóa vĩnh viễn
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-text-main">
-              Bạn chắc chắn muốn xóa tài khoản <strong>{deleteTarget.fullName}</strong> (
-              {deleteTarget.email})? Thao tác này không thể hoàn tác. Các bài viết cũ của nhân viên
-              này vẫn được giữ lại.
-            </p>
-            <div className="mt-5 flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setDeleteTarget(null)}>
-                Hủy
-              </Button>
-              <button
-                type="button"
-                onClick={handleConfirmDelete}
-                disabled={busyId === deleteTarget.id}
-                className="inline-flex min-h-11 items-center rounded-lg bg-red-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
-              >
-                {busyId === deleteTarget.id ? 'Đang xóa...' : 'Xóa vĩnh viễn'}
-              </button>
-            </div>
           </div>
         </div>
       ) : null}

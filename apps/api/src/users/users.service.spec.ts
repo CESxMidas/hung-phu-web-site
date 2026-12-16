@@ -8,9 +8,9 @@ describe('UsersService', () => {
     user: {
       findMany: jest.fn(),
       findUnique: jest.fn(),
+      count: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
-      delete: jest.fn(),
     },
     passwordResetToken: {
       create: jest.fn(),
@@ -148,17 +148,63 @@ describe('UsersService', () => {
     expect(mockPrisma.passwordResetToken.create).toHaveBeenCalledTimes(1);
   });
 
-  it('remove blocks self-delete with 400 and permanently deletes another user', async () => {
-    await expect(service.remove('admin-1', 'admin-1')).rejects.toThrow(BadRequestException);
+  it('update blocks self-deactivation and blocks locking or demoting the last active ADMIN', async () => {
+    await expect(
+      service.update('admin-1', { isActive: false }, 'admin-1')
+    ).rejects.toThrow(BadRequestException);
 
     (mockPrisma.user.findUnique as jest.Mock).mockResolvedValueOnce(null);
-    await expect(service.remove('missing-id', 'admin-1')).rejects.toThrow(NotFoundException);
+    await expect(
+      service.update('missing-id', { fullName: 'ABC' }, 'admin-1')
+    ).rejects.toThrow(NotFoundException);
 
-    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValueOnce({ id: 'editor-1' });
-    (mockPrisma.user.delete as jest.Mock).mockResolvedValueOnce({ id: 'editor-1' });
+    // Hạ quyền ADMIN cuối cùng đang hoạt động -> 400
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValueOnce({
+      id: 'admin-2',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    (mockPrisma.user.count as jest.Mock).mockResolvedValueOnce(0);
+    await expect(
+      service.update('admin-2', { role: 'EDITOR' }, 'admin-1')
+    ).rejects.toThrow(BadRequestException);
 
-    const res = await service.remove('editor-1', 'admin-1');
-    expect(res.message).toContain('deleted');
-    expect(mockPrisma.user.delete).toHaveBeenCalledWith({ where: { id: 'editor-1' } });
+    // Khóa ADMIN cuối cùng đang hoạt động -> 400
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValueOnce({
+      id: 'admin-2',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    (mockPrisma.user.count as jest.Mock).mockResolvedValueOnce(0);
+    await expect(
+      service.update('admin-2', { isActive: false }, 'admin-1')
+    ).rejects.toThrow(BadRequestException);
+
+    // Có ADMIN khác còn hoạt động -> cho phép khóa/hạ quyền
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValueOnce({
+      id: 'admin-2',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    (mockPrisma.user.count as jest.Mock).mockResolvedValueOnce(1);
+    (mockPrisma.user.update as jest.Mock).mockResolvedValueOnce({
+      id: 'admin-2',
+      slug: 'admin-2',
+      email: 'admin2@hungphu.vn',
+      fullName: 'Admin 2',
+      role: 'EDITOR',
+      permissions: [],
+      avatarUrl: null,
+      phone: null,
+      dateOfBirth: null,
+      profileCompleted: true,
+      isActive: true,
+      passwordHash: 'hash',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const updated = await service.update('admin-2', { role: 'EDITOR' }, 'admin-1');
+    expect(updated.role).toBe('EDITOR');
   });
 });

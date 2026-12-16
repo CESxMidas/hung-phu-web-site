@@ -17,7 +17,7 @@ import { type ChangeEvent, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import {
   type AuthUser,
-  type Brand,
+  type BrandOption,
   CreatePostRequestSchema,
   type PostStatus,
   type PostWithRelations,
@@ -25,7 +25,7 @@ import {
   slugifyVietnamese,
 } from '@hungphu/shared';
 import { ApiError, apiFetch } from '@/lib/api-client';
-import { fromVnDatetimeLocalToIso, toVnDatetimeLocal } from '@/lib/vn-datetime';
+import { fromVnDatetimeLocalToIso, isFutureDate, toVnDatetimeLocal } from '@/lib/vn-datetime';
 
 interface UploadSignatureResponse {
   signature: string;
@@ -45,7 +45,7 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
   const router = useRouter();
   const isAdmin = actor.role === 'ADMIN';
 
-  const [brands, setBrands] = useState<Brand[]>([]);
+  const [brands, setBrands] = useState<BrandOption[]>([]);
   const [titleVi, setTitleVi] = useState(initialData?.titleVi ?? '');
   const [titleEn, setTitleEn] = useState(initialData?.titleEn ?? '');
   const [slug, setSlug] = useState(initialData?.slug ?? '');
@@ -67,7 +67,7 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
     let active = true;
     async function loadBrands(): Promise<void> {
       try {
-        const list = await apiFetch<Brand[]>('/brands');
+        const list = await apiFetch<BrandOption[]>('/admin/brands');
         if (active) {
           setBrands(list);
         }
@@ -83,7 +83,9 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
 
   function handleTitleViChange(value: string): void {
     setTitleVi(value);
-    setSlug(slugifyVietnamese(value));
+    if (mode === 'create') {
+      setSlug(slugifyVietnamese(value));
+    }
   }
 
   async function handleCoverUpload(event: ChangeEvent<HTMLInputElement>): Promise<void> {
@@ -163,8 +165,7 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
       scheduledIso = converted;
     }
 
-    const payload = {
-      slug: slugifyVietnamese(titleVi.trim()) || slug.trim(),
+    const basePayload = {
       titleVi: titleVi.trim(),
       titleEn: titleEn.trim(),
       excerptVi: excerptVi.trim() || null,
@@ -178,7 +179,11 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
     };
 
     if (mode === 'create') {
-      const parsed = CreatePostRequestSchema.safeParse(payload);
+      const createPayload = {
+        slug: slugifyVietnamese(titleVi.trim()) || slug.trim(),
+        ...basePayload,
+      };
+      const parsed = CreatePostRequestSchema.safeParse(createPayload);
       if (!parsed.success) {
         setErrorMessage(parsed.error.issues[0]?.message ?? 'Dữ liệu bài viết không hợp lệ.');
         return;
@@ -213,7 +218,7 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
       return;
     }
 
-    const parsed = UpdatePostRequestSchema.safeParse(payload);
+    const parsed = UpdatePostRequestSchema.safeParse(basePayload);
     if (!parsed.success) {
       setErrorMessage(parsed.error.issues[0]?.message ?? 'Dữ liệu bài viết không hợp lệ.');
       return;
@@ -318,11 +323,19 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
               className="min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
             >
               <option value="">Tin chung Hệ sinh thái Hưng Phú</option>
-              {brands.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.nameVi}
-                </option>
-              ))}
+              {brands.map((b) => {
+                const statusSuffix = !b.isActive
+                  ? ' (Đang ẩn)'
+                  : isFutureDate(b.scheduledAt)
+                    ? ' (Hẹn giờ)'
+                    : '';
+                return (
+                  <option key={b.id} value={b.id}>
+                    {b.nameVi}
+                    {statusSuffix}
+                  </option>
+                );
+              })}
             </select>
           </div>
 

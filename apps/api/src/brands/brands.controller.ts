@@ -18,6 +18,8 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import {
+  type AuthUser,
+  type BrandOption,
   type CreateBrandRequest,
   CreateBrandRequestSchema,
   type ReorderBrandsRequest,
@@ -25,7 +27,11 @@ import {
   type UpdateBrandRequest,
   UpdateBrandRequestSchema,
 } from '@hungphu/shared';
-import { RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import {
+  RequireAnyPermissions,
+  RequirePermissions,
+} from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
@@ -57,21 +63,27 @@ export class BrandsController {
 @ApiTags('admin/brands')
 @ApiCookieAuth(ACCESS_TOKEN_COOKIE_NAME)
 @ApiUnauthorizedResponse({ description: 'Authentication cookie is missing or invalid' })
-@ApiForbiddenResponse({ description: 'ADMIN or EDITOR with MANAGE_BRANDS permission required' })
+@ApiForbiddenResponse({ description: 'ADMIN or EDITOR with required permission' })
 @Controller('admin/brands')
 @UseGuards(AuthGuard, RolesGuard, PermissionsGuard)
 @Roles('ADMIN', 'EDITOR')
-@RequirePermissions('MANAGE_BRANDS')
 export class AdminBrandsController {
   constructor(private readonly brandsService: BrandsService) {}
 
   @Get()
-  @ApiOkResponse({ description: 'List all ecosystem brands including inactive ones' })
-  findAllAdmin(): Promise<PrismaBrand[]> {
-    return this.brandsService.findAllAdmin();
+  @RequireAnyPermissions('MANAGE_BRANDS', 'MANAGE_POSTS')
+  @ApiOkResponse({
+    description: 'List active/inactive ecosystem brands (compact BrandOption if EDITOR only has MANAGE_POSTS)',
+  })
+  findAllAdmin(@CurrentUser() actor: AuthUser): Promise<PrismaBrand[] | BrandOption[]> {
+    if (actor.role === 'ADMIN' || actor.permissions.includes('MANAGE_BRANDS')) {
+      return this.brandsService.findAllAdmin();
+    }
+    return this.brandsService.findAllAdminOptions();
   }
 
   @Post()
+  @RequirePermissions('MANAGE_BRANDS')
   @ApiOkResponse({ description: 'Create a new ecosystem brand' })
   create(
     @Body(new ZodValidationPipe(CreateBrandRequestSchema)) body: CreateBrandRequest
@@ -80,6 +92,7 @@ export class AdminBrandsController {
   }
 
   @Patch('reorder')
+  @RequirePermissions('MANAGE_BRANDS')
   @ApiOkResponse({ description: 'Update sortOrder for multiple ecosystem brands' })
   reorder(
     @Body(new ZodValidationPipe(ReorderBrandsRequestSchema)) body: ReorderBrandsRequest
@@ -88,7 +101,8 @@ export class AdminBrandsController {
   }
 
   @Patch(':id')
-  @ApiOkResponse({ description: 'Update ecosystem brand details' })
+  @RequirePermissions('MANAGE_BRANDS')
+  @ApiOkResponse({ description: 'Update ecosystem brand details (slug cannot be changed)' })
   @ApiNotFoundResponse({ description: 'Brand not found' })
   updateById(
     @Param('id', ParseUUIDPipe) id: string,
@@ -98,7 +112,8 @@ export class AdminBrandsController {
   }
 
   @Delete(':id')
-  @ApiOkResponse({ description: 'Permanently delete an ecosystem brand' })
+  @RequirePermissions('MANAGE_BRANDS')
+  @ApiOkResponse({ description: 'Soft-delete an ecosystem brand' })
   @ApiNotFoundResponse({ description: 'Brand not found' })
   removeById(@Param('id', ParseUUIDPipe) id: string): Promise<{ message: string }> {
     return this.brandsService.removeById(id);

@@ -65,11 +65,7 @@ export function NewsDetailView({ locale, post }: NewsDetailViewProps) {
               >
                 {locale === 'vi' ? post.brand.nameVi : post.brand.nameEn}
               </Link>
-            ) : (
-              <span className="rounded-full bg-surface-soft px-3 py-1 font-semibold text-brand-primary">
-                {dict.generalCategory}
-              </span>
-            )}
+            ) : null}
 
             {dateLabel ? (
               <span className="inline-flex items-center gap-1.5">

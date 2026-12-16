@@ -16,6 +16,7 @@ enum UserRole {
 enum PostStatus {
   DRAFT
   PENDING_REVIEW
+  REJECTED
   PUBLISHED
 }
 
@@ -74,12 +75,14 @@ model Brand {
   galleryUrls   String[]  @default([]) @map("gallery_urls")
   isActive      Boolean   @default(true) @map("is_active")
   scheduledAt   DateTime? @map("scheduled_at")
+  deletedAt     DateTime? @map("deleted_at")
   sortOrder     Int       @default(0) @map("sort_order")
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
 
   posts Post[]
 
+  @@index([isActive, scheduledAt, deletedAt])
   @@map("brands")
 }
 
@@ -92,9 +95,10 @@ model Post {
   excerptEn    String?    @map("excerpt_en")
   contentVi    String     @map("content_vi")
   contentEn    String     @map("content_en")
-  thumbnailUrl String?    @map("thumbnail_url")
-  status       PostStatus @default(DRAFT)
-  publishedAt  DateTime?  @map("published_at")
+  thumbnailUrl    String?    @map("thumbnail_url")
+  status          PostStatus @default(DRAFT)
+  rejectionReason String?    @map("rejection_reason")
+  publishedAt     DateTime?  @map("published_at")
   scheduledAt  DateTime?  @map("scheduled_at")
   authorId     String?    @map("author_id") @db.Uuid
   brandId      String?    @map("brand_id") @db.Uuid

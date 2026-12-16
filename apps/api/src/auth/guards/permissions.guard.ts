@@ -2,19 +2,26 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@
 import { Reflector } from '@nestjs/core';
 import type { Permission } from '@hungphu/shared';
 import type { AuthenticatedRequest } from '../decorators/current-user.decorator';
-import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
+import { ANY_PERMISSIONS_KEY, PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const requiredPermissions = this.reflector.getAllAndOverride<Permission[]>(PERMISSIONS_KEY, [
+    const requiredAll = this.reflector.getAllAndOverride<Permission[]>(PERMISSIONS_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    const requiredAny = this.reflector.getAllAndOverride<Permission[]>(ANY_PERMISSIONS_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
 
-    if (!requiredPermissions || requiredPermissions.length === 0) {
+    const hasAllConstraint = Boolean(requiredAll && requiredAll.length > 0);
+    const hasAnyConstraint = Boolean(requiredAny && requiredAny.length > 0);
+
+    if (!hasAllConstraint && !hasAnyConstraint) {
       return true;
     }
 
@@ -30,8 +37,12 @@ export class PermissionsGuard implements CanActivate {
     }
 
     const granted = new Set(user.permissions);
-    const hasAll = requiredPermissions.every((perm) => granted.has(perm));
-    if (!hasAll) {
+
+    if (hasAllConstraint && !requiredAll!.every((perm) => granted.has(perm))) {
+      throw new ForbiddenException('Insufficient permissions');
+    }
+
+    if (hasAnyConstraint && !requiredAny!.some((perm) => granted.has(perm))) {
       throw new ForbiddenException('Insufficient permissions');
     }
 

@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -12,10 +11,12 @@ import type {
   ReviewPostRequest,
   UpdatePostRequest,
 } from '@hungphu/shared';
+import { isBrandPublic, isBrandRecordPublic } from '../common/brand-visibility';
 import { ContentEventsService } from '../common/content-events.service';
+import { generateUniqueSlug } from '../common/slug';
 import { PrismaService } from '../prisma/prisma.service';
 
-const POST_INCLUDE = {
+const ADMIN_POST_INCLUDE = {
   author: {
     select: {
       id: true,
@@ -29,9 +30,56 @@ const POST_INCLUDE = {
       slug: true,
       nameVi: true,
       nameEn: true,
+      deletedAt: true,
     },
   },
 } as const;
+
+const PUBLIC_POST_INCLUDE = {
+  author: {
+    select: {
+      id: true,
+      fullName: true,
+      slug: true,
+    },
+  },
+  brand: {
+    select: {
+      id: true,
+      slug: true,
+      nameVi: true,
+      nameEn: true,
+      isActive: true,
+      deletedAt: true,
+      scheduledAt: true,
+    },
+  },
+} as const;
+
+const POST_INCLUDE = ADMIN_POST_INCLUDE;
+
+function sanitizePublicPostBrand<
+  T extends {
+    brand: {
+      id: string;
+      slug: string;
+      nameVi: string;
+      nameEn: string;
+      isActive: boolean;
+      deletedAt: Date | null;
+      scheduledAt: Date | null;
+    } | null;
+  },
+>(post: T, now: Date) {
+  const { brand, ...rest } = post;
+  return {
+    ...rest,
+    brand:
+      brand && isBrandRecordPublic(brand, now)
+        ? { id: brand.id, slug: brand.slug, nameVi: brand.nameVi, nameEn: brand.nameEn }
+        : null,
+  };
+}
 
 @Injectable()
 export class PostsService {
@@ -40,13 +88,14 @@ export class PostsService {
     private readonly contentEvents: ContentEventsService
   ) {}
 
-  // Chỉ trả các bài đã PUBLISHED và đã đến thời điểm hiển thị (không lộ bài đặt lịch tương lai)
+  // Chính sách A: ẩn bài nếu brand gắn vào bị ẩn / hẹn giờ / xóa mềm; chỉ trả `brand` khi brand public
   async findPublicAll(options?: { brandSlug?: string; q?: string; limit?: number }) {
     const now = new Date();
     const trimmedQuery = options?.q?.trim();
     const trimmedBrandSlug = options?.brandSlug?.trim();
+    const publicBrandWhere = isBrandPublic(now);
 
-    return this.prisma.post.findMany({
+    const rows = await this.prisma.post.findMany({
       where: {
         status: 'PUBLISHED',
         AND: [
@@ -56,7 +105,9 @@ export class PostsService {
           {
             OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
           },
-          ...(trimmedBrandSlug ? [{ brand: { slug: trimmedBrandSlug, isActive: true } }] : []),
+          trimmedBrandSlug
+            ? { brand: { slug: trimmedBrandSlug, ...publicBrandWhere } }
+            : { OR: [{ brandId: null }, { brand: publicBrandWhere }] },
           ...(trimmedQuery
             ? [
                 {
@@ -71,10 +122,12 @@ export class PostsService {
             : []),
         ],
       },
-      include: POST_INCLUDE,
+      include: PUBLIC_POST_INCLUDE,
       orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
       ...(options?.limit && options.limit > 0 ? { take: Math.min(options.limit, 50) } : {}),
     });
+
+    return rows.map((row) => sanitizePublicPostBrand(row, now));
   }
 
   async findPublicBySlug(slug: string) {
@@ -86,16 +139,17 @@ export class PostsService {
         AND: [
           { OR: [{ publishedAt: null }, { publishedAt: { lte: now } }] },
           { OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }] },
+          { OR: [{ brandId: null }, { brand: isBrandPublic(now) }] },
         ],
       },
-      include: POST_INCLUDE,
+      include: PUBLIC_POST_INCLUDE,
     });
 
     if (!post) {
       throw new NotFoundException('Post not found');
     }
 
-    return post;
+    return sanitizePublicPostBrand(post, now);
   }
 
   async findAllAdmin(options?: { status?: PostStatus; q?: string }) {
@@ -133,17 +187,9 @@ export class PostsService {
   async create(input: CreatePostRequest, actor: AuthUser) {
     this.assertEditorStatusConstraints(actor, input.status, input.scheduledAt);
 
-    const existing = await this.prisma.post.findUnique({
-      where: { slug: input.slug },
-      select: { id: true },
-    });
-    if (existing) {
-      throw new ConflictException('Slug bài viết đã tồn tại');
-    }
-
     if (input.brandId) {
-      const brandExists = await this.prisma.brand.findUnique({
-        where: { id: input.brandId },
+      const brandExists = await this.prisma.brand.findFirst({
+        where: { id: input.brandId, deletedAt: null },
         select: { id: true },
       });
       if (!brandExists) {
@@ -153,24 +199,35 @@ export class PostsService {
 
     const timing = this.resolvePublishTiming(input.status, input.scheduledAt);
 
-    const created = await this.prisma.post.create({
-      data: {
-        slug: input.slug,
-        titleVi: input.titleVi,
-        titleEn: input.titleEn,
-        excerptVi: input.excerptVi ?? null,
-        excerptEn: input.excerptEn ?? null,
-        contentVi: input.contentVi,
-        contentEn: input.contentEn,
-        thumbnailUrl: input.thumbnailUrl ?? null,
-        brandId: input.brandId ?? null,
-        authorId: actor.id,
-        status: input.status,
-        publishedAt: timing.publishedAt,
-        scheduledAt: timing.scheduledAt,
+    const created = await generateUniqueSlug(
+      input.slug || input.titleVi,
+      async (candidate) => {
+        const existing = await this.prisma.post.findUnique({
+          where: { slug: candidate },
+          select: { id: true },
+        });
+        return Boolean(existing);
       },
-      include: POST_INCLUDE,
-    });
+      async (uniqueSlug) =>
+        this.prisma.post.create({
+          data: {
+            slug: uniqueSlug,
+            titleVi: input.titleVi,
+            titleEn: input.titleEn,
+            excerptVi: input.excerptVi ?? null,
+            excerptEn: input.excerptEn ?? null,
+            contentVi: input.contentVi,
+            contentEn: input.contentEn,
+            thumbnailUrl: input.thumbnailUrl ?? null,
+            brandId: input.brandId ?? null,
+            authorId: actor.id,
+            status: input.status,
+            publishedAt: timing.publishedAt,
+            scheduledAt: timing.scheduledAt,
+          },
+          include: POST_INCLUDE,
+        })
+    );
 
     this.contentEvents.notify('posts');
     return created;
@@ -193,19 +250,9 @@ export class PostsService {
       this.assertEditorStatusConstraints(actor, input.status, input.scheduledAt);
     }
 
-    if (input.slug && input.slug !== existing.slug) {
-      const conflict = await this.prisma.post.findUnique({
-        where: { slug: input.slug },
-        select: { id: true },
-      });
-      if (conflict) {
-        throw new ConflictException('Slug bài viết đã tồn tại');
-      }
-    }
-
     if (input.brandId) {
-      const brandExists = await this.prisma.brand.findUnique({
-        where: { id: input.brandId },
+      const brandExists = await this.prisma.brand.findFirst({
+        where: { id: input.brandId, deletedAt: null },
         select: { id: true },
       });
       if (!brandExists) {
@@ -223,10 +270,10 @@ export class PostsService {
       scheduledAt = timing.scheduledAt;
     }
 
+    // Không cập nhật slug khi sửa bài viết
     const updated = await this.prisma.post.update({
       where: { id },
       data: {
-        ...(input.slug !== undefined ? { slug: input.slug } : {}),
         ...(input.titleVi !== undefined ? { titleVi: input.titleVi } : {}),
         ...(input.titleEn !== undefined ? { titleEn: input.titleEn } : {}),
         ...(input.excerptVi !== undefined ? { excerptVi: input.excerptVi } : {}),

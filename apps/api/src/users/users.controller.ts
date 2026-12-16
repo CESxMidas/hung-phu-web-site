@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -72,14 +71,5 @@ export class UsersController {
     @CurrentUser() actor: AuthUser
   ): Promise<PublicUser> {
     return this.usersService.update(id, body, actor.id);
-  }
-
-  @Delete(':id')
-  @ApiOkResponse({ description: 'Permanently delete a user account' })
-  remove(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() actor: AuthUser
-  ): Promise<{ message: string }> {
-    return this.usersService.remove(id, actor.id);
   }
 }

@@ -250,11 +250,32 @@ export class UsersService {
 
     const existing = await this.prisma.user.findUnique({
       where: { id: targetUserId },
-      select: { id: true },
+      select: { id: true, role: true, isActive: true },
     });
 
     if (!existing) {
       throw new NotFoundException('User not found');
+    }
+
+    // Chặn khóa hoặc hạ quyền ADMIN cuối cùng đang hoạt động
+    const isDeactivatingAdmin =
+      existing.role === 'ADMIN' && existing.isActive && input.isActive === false;
+    const isDemotingActiveAdmin =
+      existing.role === 'ADMIN' && existing.isActive && input.role === 'EDITOR';
+
+    if (isDeactivatingAdmin || isDemotingActiveAdmin) {
+      const remainingActiveAdmins = await this.prisma.user.count({
+        where: {
+          role: 'ADMIN',
+          isActive: true,
+          id: { not: targetUserId },
+        },
+      });
+      if (remainingActiveAdmins === 0) {
+        throw new BadRequestException(
+          'Không thể khóa hoặc hạ quyền Quản trị viên (ADMIN) cuối cùng đang hoạt động'
+        );
+      }
     }
 
     const data: {
@@ -284,24 +305,6 @@ export class UsersService {
     });
 
     return toPublicUser(updated);
-  }
-
-  async remove(targetUserId: string, actorUserId: string): Promise<{ message: string }> {
-    if (targetUserId === actorUserId) {
-      throw new BadRequestException('Cannot delete your own account');
-    }
-
-    const existing = await this.prisma.user.findUnique({
-      where: { id: targetUserId },
-      select: { id: true },
-    });
-
-    if (!existing) {
-      throw new NotFoundException('User not found');
-    }
-
-    await this.prisma.user.delete({ where: { id: targetUserId } });
-    return { message: 'User deleted permanently' };
   }
 
   private async generateUniqueSlug(fullName: string): Promise<string> {

@@ -178,7 +178,7 @@ export const UpdateProfileRequestSchema = z.object({
 });
 export type UpdateProfileRequest = z.infer<typeof UpdateProfileRequestSchema>;
 
-export const PostStatusSchema = z.enum(['DRAFT', 'PENDING_REVIEW', 'PUBLISHED']);
+export const PostStatusSchema = z.enum(['DRAFT', 'PENDING_REVIEW', 'REJECTED', 'PUBLISHED']);
 export type PostStatus = z.infer<typeof PostStatusSchema>;
 
 export const ContactStatusSchema = z.enum(['NEW', 'EMAIL_FAILED', 'PROCESSED']);
@@ -218,6 +218,17 @@ export const BrandSchema = z.object({
 
 export type Brand = z.infer<typeof BrandSchema>;
 
+export const BrandOptionSchema = z.object({
+  id: z.string().uuid(),
+  slug: SlugSchema,
+  nameVi: z.string().min(1),
+  nameEn: z.string().min(1),
+  isActive: z.boolean(),
+  scheduledAt: z.coerce.date().nullable().optional(),
+});
+
+export type BrandOption = z.infer<typeof BrandOptionSchema>;
+
 export const CreateBrandRequestSchema = z.object({
   slug: SlugSchema,
   nameVi: z.string().trim().min(1, 'Vui lòng nhập tên tiếng Việt'),
@@ -236,7 +247,6 @@ export type CreateBrandRequest = z.infer<typeof CreateBrandRequestSchema>;
 
 export const UpdateBrandRequestSchema = z
   .object({
-    slug: SlugSchema.optional(),
     nameVi: z.string().trim().min(1).optional(),
     nameEn: z.string().trim().min(1).optional(),
     descriptionVi: z.string().trim().optional(),
@@ -248,6 +258,7 @@ export const UpdateBrandRequestSchema = z
     scheduledAt: z.coerce.date().nullable().optional(),
     sortOrder: z.number().int().min(0).optional(),
   })
+  .strict()
   .refine((data) => Object.values(data).some((value) => value !== undefined), {
     message: 'At least one field must be provided',
   });
@@ -292,6 +303,7 @@ export const PostSchema = z.object({
   contentEn: z.string().min(1),
   thumbnailUrl: z.string().url().nullable().optional(),
   status: PostStatusSchema,
+  rejectionReason: z.string().nullable().optional(),
   publishedAt: z.coerce.date().nullable().optional(),
   scheduledAt: z.coerce.date().nullable().optional(),
   authorId: z.string().uuid().nullable().optional(),
@@ -313,6 +325,7 @@ export interface PostBrandInfo {
   slug: string;
   nameVi: string;
   nameEn: string;
+  deletedAt?: string | null;
 }
 
 export interface PostWithRelations {
@@ -326,6 +339,7 @@ export interface PostWithRelations {
   contentEn: string;
   thumbnailUrl: string | null;
   status: PostStatus;
+  rejectionReason: string | null;
   publishedAt: string | null;
   scheduledAt: string | null;
   authorId: string | null;

@@ -41,6 +41,7 @@ describe('PostsService', () => {
     },
     brand: {
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
     },
   } as unknown as PrismaService;
 
@@ -63,11 +64,55 @@ describe('PostsService', () => {
           AND: expect.arrayContaining([
             { OR: [{ publishedAt: null }, { publishedAt: { lte: expect.any(Date) } }] },
             { OR: [{ scheduledAt: null }, { scheduledAt: { lte: expect.any(Date) } }] },
+            {
+              OR: [
+                { brandId: null },
+                {
+                  brand: {
+                    isActive: true,
+                    deletedAt: null,
+                    OR: [{ scheduledAt: null }, { scheduledAt: { lte: expect.any(Date) } }],
+                  },
+                },
+              ],
+            },
           ]),
         }),
         take: 3,
       })
     );
+  });
+
+  it('findPublicAll & findPublicBySlug sanitize brand to null when brand is absent or non-public (Policy A)', async () => {
+    (mockPrisma.post.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: 'p-general',
+        slug: 'tin-chung',
+        brand: null,
+      },
+      {
+        id: 'p-public-brand',
+        slug: 'tin-lomora',
+        brand: {
+          id: 'b-1',
+          slug: 'lomora-coffee',
+          nameVi: 'Cà phê Lomora',
+          nameEn: 'Lomora Coffee',
+          isActive: true,
+          deletedAt: null,
+          scheduledAt: null,
+        },
+      },
+    ]);
+
+    const list = await service.findPublicAll();
+    expect(list[0]?.brand).toBeNull();
+    expect(list[1]?.brand).toEqual({
+      id: 'b-1',
+      slug: 'lomora-coffee',
+      nameVi: 'Cà phê Lomora',
+      nameEn: 'Lomora Coffee',
+    });
   });
 
   it('findPublicBySlug throws NotFoundException when post is unpublished or scheduled in future', async () => {
