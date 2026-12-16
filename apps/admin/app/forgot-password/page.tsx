@@ -1,13 +1,14 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { type ForgotPasswordRequest, ForgotPasswordRequestSchema } from '@hungphu/shared';
 import { Button } from '@hungphu/ui';
-import { AuthCard } from '@/components/auth/AuthCard';
+import { AuthSplitLayout } from '@/components/auth/AuthSplitLayout';
 import { ApiError, apiFetch } from '@/lib/api-client';
 
 export default function ForgotPasswordPage() {
@@ -43,16 +44,16 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <AuthCard
-      title="Quên mật khẩu"
-      subtitle="Nhập email tài khoản để nhận liên kết đặt lại mật khẩu (hiệu lực 15 phút)."
+    <AuthSplitLayout
+      title="Khôi phục mật khẩu"
+      subtitle="Nhập email tài khoản quản trị để nhận liên kết đặt lại mật khẩu (hiệu lực 15 phút)."
       shakeKey={shakeKey}
     >
       {submitted ? (
-        <div className="space-y-4">
+        <div className="space-y-5">
           <div
             role="status"
-            className="rounded-lg border border-brand-primary/25 bg-brand-primary/10 p-4 text-sm text-brand-primary"
+            className="rounded-lg border border-brand-primary/25 bg-brand-primary/10 p-4 text-sm leading-relaxed text-brand-primary"
           >
             Nếu email tồn tại và đang hoạt động, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu. Vui
             lòng kiểm tra hộp thư (hoặc console server khi chạy local).
@@ -99,8 +100,9 @@ export default function ForgotPasswordPage() {
             ) : null}
           </div>
 
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
-            {isSubmitting ? 'Đang gửi...' : 'Gửi liên kết đặt lại'}
+          <Button type="submit" className="w-full gap-2" disabled={isSubmitting}>
+            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+            <span>{isSubmitting ? 'Đang gửi...' : 'Gửi liên kết đặt lại'}</span>
           </Button>
 
           <div className="text-center">
@@ -113,6 +115,6 @@ export default function ForgotPasswordPage() {
           </div>
         </form>
       )}
-    </AuthCard>
+    </AuthSplitLayout>
   );
 }

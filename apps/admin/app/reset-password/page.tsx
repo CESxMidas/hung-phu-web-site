@@ -1,6 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
@@ -8,7 +9,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { type ResetPasswordRequest, ResetPasswordRequestSchema } from '@hungphu/shared';
 import { Button } from '@hungphu/ui';
-import { AuthCard } from '@/components/auth/AuthCard';
+import { AuthSplitLayout } from '@/components/auth/AuthSplitLayout';
 import { PasswordField } from '@/components/auth/PasswordField';
 import { PasswordStrengthMeter } from '@/components/auth/PasswordStrengthMeter';
 import { apiFetch } from '@/lib/api-client';
@@ -52,7 +53,7 @@ function ResetPasswordForm() {
 
   if (!token) {
     return (
-      <AuthCard title="Liên kết không hợp lệ" shakeKey={shakeKey}>
+      <AuthSplitLayout title="Liên kết không hợp lệ" shakeKey={shakeKey}>
         <div className="space-y-4">
           <p className="text-sm text-red-700">
             Thiếu mã đặt lại mật khẩu. Vui lòng yêu cầu liên kết mới.
@@ -64,14 +65,14 @@ function ResetPasswordForm() {
             Yêu cầu lại
           </Link>
         </div>
-      </AuthCard>
+      </AuthSplitLayout>
     );
   }
 
   return (
-    <AuthCard
-      title="Đặt lại mật khẩu"
-      subtitle="Tạo mật khẩu mới đáp ứng đủ 4 tiêu chí bảo mật."
+    <AuthSplitLayout
+      title="Đặt lại mật khẩu mới"
+      subtitle="Tạo mật khẩu mới đáp ứng đủ 4 tiêu chí bảo mật cho tài khoản quản trị."
       shakeKey={shakeKey}
     >
       <form
@@ -97,11 +98,12 @@ function ResetPasswordForm() {
           {...register('confirmPassword')}
         />
 
-        <Button type="submit" className="w-full" disabled={isSubmitting}>
-          {isSubmitting ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
+        <Button type="submit" className="w-full gap-2" disabled={isSubmitting}>
+          {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+          <span>{isSubmitting ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}</span>
         </Button>
       </form>
-    </AuthCard>
+    </AuthSplitLayout>
   );
 }
 

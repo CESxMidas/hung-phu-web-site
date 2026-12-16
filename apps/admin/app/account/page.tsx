@@ -1,6 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
@@ -150,8 +151,9 @@ export default function AdminAccountPage() {
             />
 
             <div className="pt-2">
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? 'Đang lưu...' : 'Đổi mật khẩu'}
+              <Button type="submit" className="gap-2" disabled={isSubmitting}>
+                {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                <span>{isSubmitting ? 'Đang lưu...' : 'Đổi mật khẩu'}</span>
               </Button>
             </div>
           </form>

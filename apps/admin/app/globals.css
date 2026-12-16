@@ -6,3 +6,8 @@ body {
   background-color: var(--color-surface-soft);
   color: var(--color-text-main);
 }
+
+::selection {
+  background-color: color-mix(in srgb, var(--color-brand-primary) 18%, transparent);
+  color: var(--color-brand-primary);
+}

@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -44,9 +45,16 @@ export function AdminShell({ user, children }: AdminShellProps) {
           <div className="flex flex-wrap items-center gap-2 sm:gap-4">
             <Link
               href="/dashboard"
-              className="inline-flex min-h-11 items-center text-base font-bold text-brand-primary"
+              className="inline-flex min-h-11 items-center gap-2.5 text-base font-bold text-brand-primary"
             >
-              Hưng Phú Admin
+              <Image
+                src="/images/hung-phu-logo.webp"
+                alt="Logo Hưng Phú"
+                width={32}
+                height={32}
+                className="h-8 w-8 object-contain"
+              />
+              <span>Hưng Phú Admin</span>
             </Link>
             <nav aria-label="Điều hướng quản trị" className="flex flex-wrap items-center gap-1">
               {NAV_ITEMS.map((item) => {

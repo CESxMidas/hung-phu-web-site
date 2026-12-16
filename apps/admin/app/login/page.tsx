@@ -1,6 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -8,17 +9,21 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { type AuthUser, type LoginRequest, LoginRequestSchema } from '@hungphu/shared';
 import { Button } from '@hungphu/ui';
-import { AuthCard } from '@/components/auth/AuthCard';
+import { AuthSplitLayout } from '@/components/auth/AuthSplitLayout';
 import { PasswordField } from '@/components/auth/PasswordField';
 import { ApiError, apiFetch } from '@/lib/api-client';
+
+const REMEMBERED_EMAIL_KEY = 'hp_admin_remembered_email';
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const [checkingSession, setCheckingSession] = useState(true);
+  const [rememberEmail, setRememberEmail] = useState(false);
   const [shakeKey, setShakeKey] = useState(0);
 
   const {
     register,
+    setValue,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<LoginRequest>({
@@ -37,9 +42,19 @@ export default function AdminLoginPage() {
           router.replace('/dashboard');
         }
       } catch {
-        if (active) {
-          setCheckingSession(false);
+        if (!active) {
+          return;
         }
+        try {
+          const savedEmail = window.localStorage.getItem(REMEMBERED_EMAIL_KEY);
+          if (savedEmail) {
+            setValue('email', savedEmail);
+            setRememberEmail(true);
+          }
+        } catch {
+          // Bỏ qua nếu trình duyệt chặn localStorage
+        }
+        setCheckingSession(false);
       }
     }
 
@@ -47,7 +62,7 @@ export default function AdminLoginPage() {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [router, setValue]);
 
   async function onSubmit(values: LoginRequest): Promise<void> {
     try {
@@ -55,6 +70,18 @@ export default function AdminLoginPage() {
         method: 'POST',
         body: JSON.stringify(values),
       });
+
+      // Chỉ lưu email để tiện đăng nhập lại, tuyệt đối không lưu token hay mật khẩu
+      try {
+        if (rememberEmail) {
+          window.localStorage.setItem(REMEMBERED_EMAIL_KEY, values.email.trim());
+        } else {
+          window.localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+        }
+      } catch {
+        // Bỏ qua nếu localStorage không khả dụng
+      }
+
       toast.success('Đăng nhập thành công.');
       router.replace('/dashboard');
     } catch (error) {
@@ -82,10 +109,17 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <AuthCard
-      title="Đăng nhập quản trị"
-      subtitle="Dành cho quản trị viên và biên tập viên hệ sinh thái Hưng Phú."
+    <AuthSplitLayout
+      title="Đăng nhập hệ thống quản trị"
+      subtitle="Chào mừng trở lại! Đăng nhập để quản lý thương hiệu, bài viết và nội dung hệ sinh thái Hưng Phú."
       shakeKey={shakeKey}
+      footer={
+        <p>
+          Chưa có tài khoản? Vui lòng liên hệ{' '}
+          <strong className="font-semibold text-text-main">Quản trị viên (Admin)</strong> để được
+          cấp quyền truy cập.
+        </p>
+      }
     >
       <form
         onSubmit={handleSubmit(onSubmit, () => setShakeKey((prev) => prev + 1))}
@@ -125,7 +159,17 @@ export default function AdminLoginPage() {
           {...register('password')}
         />
 
-        <div className="flex items-center justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-text-main">
+            <input
+              type="checkbox"
+              checked={rememberEmail}
+              onChange={(event) => setRememberEmail(event.target.checked)}
+              className="h-4 w-4 rounded accent-brand-primary"
+            />
+            <span>Ghi nhớ email</span>
+          </label>
+
           <Link
             href="/forgot-password"
             className="inline-flex min-h-11 items-center text-sm font-medium text-brand-secondary hover:underline"
@@ -134,10 +178,11 @@ export default function AdminLoginPage() {
           </Link>
         </div>
 
-        <Button type="submit" className="w-full" disabled={isSubmitting}>
-          {isSubmitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
+        <Button type="submit" className="w-full gap-2" disabled={isSubmitting}>
+          {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+          <span>{isSubmitting ? 'Đang đăng nhập...' : 'Đăng nhập'}</span>
         </Button>
       </form>
-    </AuthCard>
+    </AuthSplitLayout>
   );
 }
