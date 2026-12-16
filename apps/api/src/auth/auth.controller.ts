@@ -131,14 +131,26 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(AuthGuard)
   @ApiCookieAuth(ACCESS_TOKEN_COOKIE_NAME)
-  @ApiOkResponse({ description: 'Changed password for authenticated user' })
+  @ApiOkResponse({ description: 'Changed password and refreshed session cookie for current device' })
   @ApiBadRequestResponse({ description: 'Invalid current password' })
   @ApiUnauthorizedResponse({ description: 'Missing or invalid authentication cookie' })
-  changePassword(
+  async changePassword(
     @CurrentUser() user: AuthUser,
-    @Body(new ZodValidationPipe(ChangePasswordRequestSchema)) body: ChangePasswordRequest
+    @Body(new ZodValidationPipe(ChangePasswordRequestSchema)) body: ChangePasswordRequest,
+    @Res({ passthrough: true }) response: Response
   ): Promise<{ message: string }> {
-    return this.authService.changePassword(user.id, body);
+    const { message, accessToken } = await this.authService.changePassword(user.id, body);
+
+    const nodeEnv = process.env.NODE_ENV ?? 'development';
+    const maxAgeMs = parseExpiresInToMs(process.env.JWT_EXPIRES_IN ?? '1d');
+
+    response.cookie(
+      ACCESS_TOKEN_COOKIE_NAME,
+      accessToken,
+      buildAuthCookieOptions(nodeEnv, maxAgeMs)
+    );
+
+    return { message };
   }
 
   @Post('complete-profile')

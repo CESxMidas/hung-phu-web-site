@@ -52,8 +52,16 @@ export class UsersController {
   @ApiOkResponse({ description: 'Invite a new admin/editor account via activation link' })
   create(
     @Body(new ZodValidationPipe(CreateUserRequestSchema)) body: CreateUserRequest
-  ): Promise<{ user: PublicUser; devInviteUrl?: string }> {
+  ): Promise<{ user: PublicUser; devInviteUrl?: string; mailSent: boolean }> {
     return this.usersService.create(body);
+  }
+
+  @Post(':id/resend-invite')
+  @ApiOkResponse({ description: 'Regenerate and resend activation link for pending account' })
+  resendInvite(
+    @Param('id', ParseUUIDPipe) id: string
+  ): Promise<{ message: string; devInviteUrl?: string; mailSent: boolean }> {
+    return this.usersService.resendInvite(id);
   }
 
   @Patch(':id')

@@ -15,7 +15,7 @@ import { Button } from '@hungphu/ui';
 import { AdminShell } from '@/components/AdminShell';
 import { PasswordField } from '@/components/auth/PasswordField';
 import { PasswordStrengthMeter } from '@/components/auth/PasswordStrengthMeter';
-import { FormSkeleton } from '@/components/ui/Skeletons';
+import { PageShellSkeleton } from '@/components/ui/Skeletons';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { usePageTitle } from '@/lib/use-page-title';
 
@@ -91,11 +91,7 @@ export default function AdminChangePasswordPage() {
   }
 
   if (loading) {
-    return (
-      <main className="mx-auto w-full max-w-2xl flex-1 p-4 sm:p-6 lg:p-8">
-        <FormSkeleton fields={3} />
-      </main>
-    );
+    return <PageShellSkeleton />;
   }
 
   if (!user) {

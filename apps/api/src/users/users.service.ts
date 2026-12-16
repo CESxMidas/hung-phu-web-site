@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -79,6 +80,8 @@ function toPublicUser(row: {
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly mailService: MailService
@@ -102,7 +105,9 @@ export class UsersService {
     return rows.map(toPublicUser);
   }
 
-  async create(input: CreateUserRequest): Promise<{ user: PublicUser; devInviteUrl?: string }> {
+  async create(
+    input: CreateUserRequest
+  ): Promise<{ user: PublicUser; devInviteUrl?: string; mailSent: boolean }> {
     const normalizedEmail = input.email.trim().toLowerCase();
     const existing = await this.prisma.user.findUnique({
       where: { email: normalizedEmail },
@@ -147,17 +152,91 @@ export class UsersService {
     const adminAppUrl = (process.env.ADMIN_APP_URL ?? 'http://localhost:3001').replace(/\/+$/, '');
     const inviteUrl = `${adminAppUrl}/activate?token=${encodeURIComponent(rawToken)}`;
 
-    await this.mailService.sendInviteEmail({
-      to: created.email,
-      fullName: created.fullName,
-      inviteUrl,
-    });
+    const { mailSent } = await this.deliverInviteEmail(created.email, created.fullName, inviteUrl);
 
     const isProd = process.env.NODE_ENV === 'production';
     return {
       user: toPublicUser(created),
+      mailSent,
       ...(isProd ? {} : { devInviteUrl: inviteUrl }),
     };
+  }
+
+  async resendInvite(
+    targetUserId: string
+  ): Promise<{ message: string; devInviteUrl?: string; mailSent: boolean }> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: {
+        id: true,
+        email: true,
+        fullName: true,
+        passwordHash: true,
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (user.passwordHash) {
+      throw new BadRequestException('Tài khoản đã được kích hoạt mật khẩu.');
+    }
+
+    const rawToken = randomBytes(32).toString('hex');
+    const tokenHash = hashSecurityToken(rawToken);
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + INVITE_TOKEN_TTL_MS);
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.passwordResetToken.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: now },
+      });
+
+      await tx.passwordResetToken.create({
+        data: {
+          userId: user.id,
+          tokenHash,
+          expiresAt,
+        },
+      });
+    });
+
+    const adminAppUrl = (process.env.ADMIN_APP_URL ?? 'http://localhost:3001').replace(/\/+$/, '');
+    const inviteUrl = `${adminAppUrl}/activate?token=${encodeURIComponent(rawToken)}`;
+
+    const { mailSent } = await this.deliverInviteEmail(user.email, user.fullName, inviteUrl);
+
+    const isProd = process.env.NODE_ENV === 'production';
+    return {
+      message: mailSent
+        ? 'Đã gửi lại liên kết kích hoạt tài khoản.'
+        : 'Đã tạo liên kết kích hoạt mới (chưa gửi được email ở chế độ dev).',
+      mailSent,
+      ...(isProd ? {} : { devInviteUrl: inviteUrl }),
+    };
+  }
+
+  private async deliverInviteEmail(
+    to: string,
+    fullName: string,
+    inviteUrl: string
+  ): Promise<{ mailSent: boolean }> {
+    const isProd = process.env.NODE_ENV === 'production';
+    try {
+      await this.mailService.sendInviteEmail({ to, fullName, inviteUrl });
+      return { mailSent: true };
+    } catch (error) {
+      if (isProd) {
+        throw error;
+      }
+      // Ở môi trường dev (dùng Gmail ảo hoặc Resend sandbox), không ném 500 để vẫn copy được devInviteUrl
+      this.logger.warn(
+        `[DEV INVITE] Không gửi được email tới ${to}: ${error instanceof Error ? error.message : String(error)}`
+      );
+      return { mailSent: false };
+    }
   }
 
   async update(

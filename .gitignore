@@ -39,4 +39,5 @@ next-env.d.ts
 apps/*/AGENTS.md
 apps/api/src/generated/prisma
 .claude/
+.vscode/
 skills-lock.json

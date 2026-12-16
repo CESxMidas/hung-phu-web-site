@@ -3,6 +3,7 @@
 import {
   Check,
   Copy,
+  Link2,
   Loader2,
   Lock,
   Pencil,
@@ -145,11 +146,20 @@ export default function AdminUsersPage() {
 
     setCreating(true);
     try {
-      const res = await apiFetch<{ user: StaffRow; devInviteUrl?: string }>('/users', {
-        method: 'POST',
-        body: JSON.stringify(parsed.data),
-      });
-      toast.success(`Đã tạo lời mời cho ${res.user.fullName}.`);
+      const res = await apiFetch<{ user: StaffRow; devInviteUrl?: string; mailSent?: boolean }>(
+        '/users',
+        {
+          method: 'POST',
+          body: JSON.stringify(parsed.data),
+        }
+      );
+      if (res.mailSent === false && res.devInviteUrl) {
+        toast.warning(
+          `Đã tạo nhân viên ${res.user.fullName} (chưa gửi được email ở chế độ dev) — hãy copy link kích hoạt.`
+        );
+      } else {
+        toast.success(`Đã tạo lời mời cho ${res.user.fullName}.`);
+      }
       setCreateOpen(false);
       setCreateFullName('');
       setCreateEmail('');
@@ -202,6 +212,31 @@ export default function AdminUsersPage() {
       toast.error(error instanceof Error ? error.message : 'Cập nhật thất bại.');
     } finally {
       setSavingEdit(false);
+    }
+  }
+
+  async function handleResendInvite(row: StaffRow): Promise<void> {
+    setBusyId(row.id);
+    try {
+      const res = await apiFetch<{ message: string; devInviteUrl?: string; mailSent?: boolean }>(
+        `/users/${row.id}/resend-invite`,
+        {
+          method: 'POST',
+        }
+      );
+      if (res.mailSent === false && res.devInviteUrl) {
+        toast.warning(res.message);
+      } else {
+        toast.success(res.message);
+      }
+      if (res.devInviteUrl) {
+        setInviteModalUrl(res.devInviteUrl);
+        setCopiedInvite(false);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Tạo lại link mời thất bại.');
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -363,6 +398,18 @@ export default function AdminUsersPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {!row.hasPassword ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => void handleResendInvite(row)}
+                    disabled={busyId === row.id}
+                    className="cursor-pointer gap-1.5"
+                  >
+                    <Link2 className="h-4 w-4" aria-hidden="true" />
+                    <span>Tạo lại link mời</span>
+                  </Button>
+                ) : null}
+
                 <Button variant="outline" onClick={() => openEditModal(row)} className="gap-1.5">
                   <Pencil className="h-4 w-4" aria-hidden="true" />
                   <span>Sửa</span>

@@ -14,6 +14,7 @@ describe('UsersService', () => {
     },
     passwordResetToken: {
       create: jest.fn(),
+      updateMany: jest.fn(),
     },
     $transaction: jest.fn(),
   } as unknown as PrismaService;
@@ -78,9 +79,73 @@ describe('UsersService', () => {
 
     expect(result.user.slug).toBe('nguyen-van-a');
     expect(result.user.hasPassword).toBe(false);
+    expect(result.mailSent).toBe(true);
     expect(result.devInviteUrl).toContain('/activate?token=');
     expect(mockPrisma.passwordResetToken.create).toHaveBeenCalledTimes(1);
     expect(mockMailService.sendInviteEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('create still returns devInviteUrl with mailSent=false when Resend fails in non-production', async () => {
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValue(null);
+    (mockPrisma.$transaction as jest.Mock).mockImplementation(
+      async (cb: (tx: typeof mockPrisma) => Promise<unknown>) => cb(mockPrisma)
+    );
+    (mockPrisma.user.create as jest.Mock).mockResolvedValue({
+      id: 'u-2',
+      slug: 'tran-thi-b',
+      email: 'fake@gmail.com',
+      fullName: 'Trần Thị B',
+      role: 'EDITOR',
+      permissions: ['MANAGE_BRANDS'],
+      avatarUrl: null,
+      phone: null,
+      dateOfBirth: null,
+      profileCompleted: false,
+      isActive: true,
+      passwordHash: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    (mockMailService.sendInviteEmail as jest.Mock).mockRejectedValueOnce(
+      new Error('Resend 403 sandbox restriction')
+    );
+
+    const result = await service.create({
+      fullName: 'Trần Thị B',
+      email: 'fake@gmail.com',
+      role: 'EDITOR',
+      permissions: ['MANAGE_BRANDS'],
+    });
+
+    expect(result.mailSent).toBe(false);
+    expect(result.devInviteUrl).toContain('/activate?token=');
+  });
+
+  it('resendInvite rejects already-activated users and generates fresh invite link for pending users', async () => {
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValueOnce({
+      id: 'u-active',
+      email: 'active@hungphu.vn',
+      fullName: 'Active User',
+      passwordHash: 'hashed',
+    });
+
+    await expect(service.resendInvite('u-active')).rejects.toThrow(BadRequestException);
+
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValueOnce({
+      id: 'u-pending',
+      email: 'pending@hungphu.vn',
+      fullName: 'Pending User',
+      passwordHash: null,
+    });
+    (mockPrisma.$transaction as jest.Mock).mockImplementation(
+      async (cb: (tx: typeof mockPrisma) => Promise<unknown>) => cb(mockPrisma)
+    );
+
+    const res = await service.resendInvite('u-pending');
+    expect(res.mailSent).toBe(true);
+    expect(res.devInviteUrl).toContain('/activate?token=');
+    expect(mockPrisma.passwordResetToken.updateMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.passwordResetToken.create).toHaveBeenCalledTimes(1);
   });
 
   it('remove blocks self-delete with 400 and permanently deletes another user', async () => {

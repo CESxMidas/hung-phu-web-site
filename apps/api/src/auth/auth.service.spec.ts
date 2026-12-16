@@ -225,18 +225,25 @@ describe('AuthService & LoginRateLimitService', () => {
     }
 
     rateLimit.reset('change-pw:user-1');
+    (mockPrisma.user.update as jest.Mock).mockResolvedValueOnce({
+      id: 'user-1',
+      tokenVersion: 3,
+    });
+    (mockJwtService.signAsync as jest.Mock).mockResolvedValueOnce('refreshed-jwt-token');
     const res = await authService.changePassword('user-1', {
       currentPassword: 'OldPassword@123',
       newPassword: 'NewPassword@123',
       confirmPassword: 'NewPassword@123',
     });
     expect(res.message).toContain('thành công');
+    expect(res.accessToken).toBeTruthy();
     expect(mockPrisma.user.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'user-1' },
         data: expect.objectContaining({ tokenVersion: { increment: 1 } }),
       })
     );
+    expect(mockJwtService.signAsync).toHaveBeenCalledWith({ sub: 'user-1', tv: 3 });
   });
 
   it('activateAccount sets passwordHash, activates user, and marks invite token used', async () => {

@@ -266,7 +266,10 @@ export class AuthService {
     return { message: 'Kích hoạt tài khoản thành công. Bạn có thể đăng nhập ngay.' };
   }
 
-  async changePassword(userId: string, input: ChangePasswordRequest): Promise<{ message: string }> {
+  async changePassword(
+    userId: string,
+    input: ChangePasswordRequest
+  ): Promise<{ message: string; accessToken: string }> {
     const rateKey = `change-pw:${userId}`;
     this.rateLimit.assertNotRateLimited(rateKey);
 
@@ -292,15 +295,25 @@ export class AuthService {
     this.rateLimit.reset(rateKey);
 
     const passwordHash = await bcrypt.hash(input.newPassword, BCRYPT_COST);
-    await this.prisma.user.update({
+    const updated = await this.prisma.user.update({
       where: { id: user.id },
       data: {
         passwordHash,
         tokenVersion: { increment: 1 },
       },
+      select: {
+        id: true,
+        tokenVersion: true,
+      },
     });
 
-    return { message: 'Đổi mật khẩu thành công.' };
+    // Cấp token mới cho phiên hiện tại để không bị 401 ở request kế tiếp, trong khi vẫn vô hiệu các phiên cũ khác
+    const accessToken = await this.jwtService.signAsync({
+      sub: updated.id,
+      tv: updated.tokenVersion,
+    });
+
+    return { message: 'Đổi mật khẩu thành công.', accessToken };
   }
 
   async completeProfile(userId: string, input: CompleteProfileRequest): Promise<{ user: AuthUser }> {
