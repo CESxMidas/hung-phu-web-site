@@ -10,9 +10,9 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import type { PostWithRelations, ReviewPostAction } from '@hungphu/shared';
+import type { BrandOption, PostWithRelations, ReviewPostAction } from '@hungphu/shared';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { fromVnDatetimeLocalToIso, toVnDatetimeLocal } from '@/lib/vn-datetime';
 
@@ -30,14 +30,16 @@ const DIFF_FIELDS = [
   { key: 'contentVi', label: 'Nội dung (VI)' },
   { key: 'contentEn', label: 'Nội dung (EN)' },
   { key: 'thumbnailUrl', label: 'Ảnh bìa' },
-  { key: 'brandId', label: 'Mã Hệ sinh thái' },
+  { key: 'brandId', label: 'Hệ sinh thái' },
 ] as const;
 
-function displayValue(val: string | null | undefined): string {
+type DiffFieldKey = (typeof DIFF_FIELDS)[number]['key'];
+
+function displayTextValue(val: string | null | undefined): string {
   if (!val || val.trim().length === 0) {
     return '(Trống)';
   }
-  return val.length > 220 ? `${val.slice(0, 220)}…` : val;
+  return val;
 }
 
 function PostReviewDiffContent({
@@ -52,20 +54,78 @@ function PostReviewDiffContent({
   const [rejectionReason, setRejectionReason] = useState('');
   const [forceOverwriteStaleDraft, setForceOverwriteStaleDraft] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [brandNamesById, setBrandNamesById] = useState<Record<string, string>>(() =>
+    post.brand ? { [post.brand.id]: post.brand.nameVi } : {}
+  );
+
+  useEffect(() => {
+    let active = true;
+    async function loadBrands(): Promise<void> {
+      try {
+        const list = await apiFetch<BrandOption[]>('/admin/brands');
+        if (!active) {
+          return;
+        }
+        const map: Record<string, string> = {};
+        for (const item of list) {
+          map[item.id] = item.nameVi;
+        }
+        setBrandNamesById((prev) => ({ ...prev, ...map }));
+      } catch {
+        // Bỏ qua nếu không tải được danh sách brand phụ trợ; giữ fallback hiện có
+      }
+    }
+    void loadBrands();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent): void {
+      if (event.key === 'Escape' && !submitting) {
+        onClose();
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose, submitting]);
 
   const diffItems = useMemo(() => {
     if (!post.draft) {
       return [];
     }
+    function resolveBrandLabel(brandId: string | null | undefined): string {
+      if (!brandId) {
+        return 'Tin chung Hưng Phú';
+      }
+      return brandNamesById[brandId] ?? `Đơn vị (${brandId.slice(0, 8)}…)`;
+    }
+
     return DIFF_FIELDS.filter(({ key }) => post[key] !== post.draft?.[key]).map(
-      ({ key, label }) => ({
-        key,
-        label,
-        before: displayValue(post[key]),
-        after: displayValue(post.draft?.[key]),
-      })
+      ({ key, label }) => {
+        const rawBefore = post[key];
+        const rawAfter = post.draft?.[key];
+        const before =
+          key === 'brandId'
+            ? resolveBrandLabel(rawBefore)
+            : displayTextValue(rawBefore);
+        const after =
+          key === 'brandId'
+            ? resolveBrandLabel(rawAfter)
+            : displayTextValue(rawAfter);
+
+        return {
+          key: key as DiffFieldKey,
+          label,
+          rawBefore: rawBefore ?? null,
+          rawAfter: rawAfter ?? null,
+          before,
+          after,
+        };
+      }
     );
-  }, [post]);
+  }, [brandNamesById, post]);
 
   const activeDraft = post.draft ?? null;
   const hasPendingDraft = activeDraft?.status === 'PENDING_REVIEW';
@@ -248,17 +308,63 @@ function PostReviewDiffContent({
                             <p className="mb-1 text-[11px] font-semibold text-red-800">
                               Bản đang có
                             </p>
-                            <p className="whitespace-pre-line break-words text-text-main/85">
-                              {diff.before}
-                            </p>
+                            {diff.key === 'thumbnailUrl' ? (
+                              diff.rawBefore ? (
+                                <div className="space-y-1.5">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={diff.rawBefore}
+                                    alt="Ảnh bìa hiện tại"
+                                    className="h-24 w-40 rounded-md border border-red-200 object-cover"
+                                  />
+                                  <a
+                                    href={diff.rawBefore}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="block break-all text-[11px] text-brand-secondary underline"
+                                  >
+                                    {diff.rawBefore}
+                                  </a>
+                                </div>
+                              ) : (
+                                <p className="text-text-main/70">(Không có ảnh)</p>
+                              )
+                            ) : (
+                              <div className="max-h-56 overflow-y-auto whitespace-pre-wrap break-words text-text-main/85">
+                                {diff.before}
+                              </div>
+                            )}
                           </div>
                           <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/60 p-2.5">
                             <p className="mb-1 text-[11px] font-semibold text-brand-primary">
                               Đề xuất mới
                             </p>
-                            <p className="whitespace-pre-line break-words text-text-main">
-                              {diff.after}
-                            </p>
+                            {diff.key === 'thumbnailUrl' ? (
+                              diff.rawAfter ? (
+                                <div className="space-y-1.5">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={diff.rawAfter}
+                                    alt="Ảnh bìa đề xuất mới"
+                                    className="h-24 w-40 rounded-md border border-emerald-200 object-cover"
+                                  />
+                                  <a
+                                    href={diff.rawAfter}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="block break-all text-[11px] text-brand-secondary underline"
+                                  >
+                                    {diff.rawAfter}
+                                  </a>
+                                </div>
+                              ) : (
+                                <p className="text-text-main/70">(Xóa ảnh bìa)</p>
+                              )
+                            ) : (
+                              <div className="max-h-56 overflow-y-auto whitespace-pre-wrap break-words text-text-main">
+                                {diff.after}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>

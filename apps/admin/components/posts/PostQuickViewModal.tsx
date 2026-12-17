@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import type { PostRevisionInfo, PostWithRelations } from '@hungphu/shared';
 import { ApiError, apiFetch } from '@/lib/api-client';
@@ -27,11 +27,16 @@ const WEB_BASE_URL = (process.env.NEXT_PUBLIC_WEB_URL ?? 'http://localhost:3000'
 const ACTION_LABELS: Record<string, string> = {
   CREATE: 'Tạo bài viết',
   UPDATE: 'Cập nhật nội dung',
+  SAVE_DRAFT: 'Lưu bản sửa nháp',
   SUBMIT_REVIEW: 'Gửi chờ duyệt',
+  SUBMIT_DRAFT: 'Gửi duyệt bản sửa',
   PUBLISH_NOW: 'Xuất bản ngay',
+  APPROVE_PUBLISH: 'Duyệt xuất bản ngay',
   SCHEDULE: 'Đặt lịch đăng',
+  APPROVE_SCHEDULE: 'Duyệt và đặt lịch đăng',
   APPROVE_DRAFT: 'Gộp bản sửa',
   REJECT: 'Từ chối',
+  REJECT_DRAFT: 'Từ chối bản sửa',
   RETURN_TO_DRAFT: 'Trả về nháp',
   UNPUBLISH: 'Gỡ bài',
   RESTORE: 'Khôi phục phiên bản',
@@ -108,6 +113,16 @@ function PostQuickViewContent({
   const [loadingRevisions, setLoadingRevisions] = useState(false);
   const [restoringId, setRestoringId] = useState<string | null>(null);
   const [confirmRestoreId, setConfirmRestoreId] = useState<string | null>(null);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent): void {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
 
   async function loadRevisions(): Promise<void> {
     setLoadingRevisions(true);

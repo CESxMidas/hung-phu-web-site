@@ -24,7 +24,17 @@ export function NewsFilterBar({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [queryInput, setQueryInput] = useState(activeQuery);
+  const [prevActiveQuery, setPrevActiveQuery] = useState(activeQuery);
   const lastPushedRef = useRef(activeQuery);
+
+  if (activeQuery !== prevActiveQuery) {
+    setPrevActiveQuery(activeQuery);
+    setQueryInput(activeQuery);
+  }
+
+  useEffect(() => {
+    lastPushedRef.current = activeQuery;
+  }, [activeQuery]);
 
   function pushParams(nextQ: string, nextBrandSlug: string): void {
     const params = new URLSearchParams(searchParams.toString());
@@ -42,6 +52,12 @@ export function NewsFilterBar({
     params.delete('page');
     const qs = params.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }
+
+  function handleSelectBrand(nextBrandSlug: string): void {
+    const trimmed = queryInput.trim();
+    lastPushedRef.current = trimmed;
+    pushParams(trimmed, nextBrandSlug);
   }
 
   useEffect(() => {
@@ -125,7 +141,7 @@ export function NewsFilterBar({
         >
           <button
             type="button"
-            onClick={() => pushParams(queryInput, '')}
+            onClick={() => handleSelectBrand('')}
             className={`min-h-11 cursor-pointer rounded-full px-4 text-xs font-semibold transition-colors ${
               activeBrandSlug === ''
                 ? 'bg-brand-primary text-white shadow-sm'
@@ -142,7 +158,7 @@ export function NewsFilterBar({
               <button
                 key={brand.id}
                 type="button"
-                onClick={() => pushParams(queryInput, isSelected ? '' : brand.slug)}
+                onClick={() => handleSelectBrand(isSelected ? '' : brand.slug)}
                 className={`min-h-11 cursor-pointer rounded-full px-4 text-xs font-semibold transition-colors ${
                   isSelected
                     ? 'bg-brand-primary text-white shadow-sm'
