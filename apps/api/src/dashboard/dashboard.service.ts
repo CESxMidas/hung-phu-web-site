@@ -4,6 +4,7 @@ import type {
   DashboardPendingItem,
   DashboardSummaryResponse,
 } from '@hungphu/shared';
+import { isBannerPublic } from '../common/banner-visibility';
 import { isBrandPublic } from '../common/brand-visibility';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -42,6 +43,45 @@ export class DashboardService {
     };
   }
 
+  private async getBannerCounts(now: Date) {
+    const [total, publicCount, scheduledCount, expiredCount, hiddenCount] = await Promise.all([
+      this.prisma.banner.count({
+        where: { deletedAt: null },
+      }),
+      this.prisma.banner.count({
+        where: isBannerPublic(now),
+      }),
+      this.prisma.banner.count({
+        where: {
+          deletedAt: null,
+          isActive: true,
+          startAt: { gt: now },
+        },
+      }),
+      this.prisma.banner.count({
+        where: {
+          deletedAt: null,
+          isActive: true,
+          endAt: { lte: now },
+        },
+      }),
+      this.prisma.banner.count({
+        where: {
+          deletedAt: null,
+          isActive: false,
+        },
+      }),
+    ]);
+
+    return {
+      total,
+      publicCount,
+      scheduledCount,
+      expiredCount,
+      hiddenCount,
+    };
+  }
+
   private async getContactCounts() {
     const [total, newCount, failedCount] = await Promise.all([
       this.prisma.contact.count(),
@@ -63,6 +103,7 @@ export class DashboardService {
       const [
         ecosystems,
         contacts,
+        banners,
         pendingPostsCount,
         pendingDraftsCount,
         publishedCount,
@@ -75,6 +116,7 @@ export class DashboardService {
       ] = await Promise.all([
         this.getEcosystemCounts(now),
         this.getContactCounts(),
+        this.getBannerCounts(now),
         this.prisma.post.count({
           where: {
             deletedAt: null,
@@ -182,6 +224,7 @@ export class DashboardService {
         scope: 'ADMIN',
         ecosystems,
         contacts,
+        banners,
         pendingReview: {
           total: pendingPostsCount + pendingDraftsCount,
           pendingPosts: pendingPostsCount,
@@ -201,9 +244,10 @@ export class DashboardService {
       };
     }
 
-    const [ecosystems, contacts, myPosts] = await Promise.all([
+    const [ecosystems, contacts, banners, myPosts] = await Promise.all([
       this.getEcosystemCounts(now),
       this.getContactCounts(),
+      this.getBannerCounts(now),
       Promise.all([
         this.prisma.post.count({ where: { authorId: actor.id, deletedAt: null } }),
         this.prisma.post.count({
@@ -255,6 +299,7 @@ export class DashboardService {
       scope: 'EDITOR',
       ecosystems,
       contacts,
+      banners,
       pendingReview: null,
       posts: null,
       staff: null,

@@ -32,6 +32,20 @@ enum ContactStatus {
   PROCESSED
 }
 
+enum BannerDisplayMode {
+  IMAGE_WITH_OVERLAY
+  IMAGE_ONLY
+}
+
+enum BannerPlacement {
+  HOME_HERO
+}
+
+enum BannerTextAlign {
+  LEFT
+  CENTER
+}
+
 model User {
   id               String    @id @default(uuid()) @db.Uuid
   slug             String    @unique
@@ -208,4 +222,38 @@ model SiteSetting {
   updatedAt       DateTime @updatedAt @map("updated_at")
 
   @@map("site_settings")
+}
+
+model Banner {
+  id                  String            @id @default(uuid()) @db.Uuid
+  placement           BannerPlacement   @default(HOME_HERO)
+  displayMode         BannerDisplayMode @default(IMAGE_WITH_OVERLAY) @map("display_mode")
+  imageUrlVi          String            @map("image_url_vi")
+  imageUrlEn          String?           @map("image_url_en")
+  mobileImageUrlVi    String?           @map("mobile_image_url_vi")
+  mobileImageUrlEn    String?           @map("mobile_image_url_en")
+  badgeVi             String?           @map("badge_vi")
+  badgeEn             String?           @map("badge_en")
+  titleVi             String            @map("title_vi")
+  titleEn             String            @map("title_en")
+  subtitleVi          String?           @map("subtitle_vi")
+  subtitleEn          String?           @map("subtitle_en")
+  ctaLabelVi          String?           @map("cta_label_vi")
+  ctaLabelEn          String?           @map("cta_label_en")
+  ctaHref             String?           @map("cta_href")
+  secondaryCtaLabelVi String?           @map("secondary_cta_label_vi")
+  secondaryCtaLabelEn String?           @map("secondary_cta_label_en")
+  secondaryCtaHref    String?           @map("secondary_cta_href")
+  openInNewTab        Boolean           @default(false) @map("open_in_new_tab")
+  textAlign           BannerTextAlign   @default(LEFT) @map("text_align")
+  isActive            Boolean           @default(true) @map("is_active")
+  startAt             DateTime?         @map("start_at")
+  endAt               DateTime?         @map("end_at")
+  sortOrder           Int               @default(1) @map("sort_order")
+  deletedAt           DateTime?         @map("deleted_at")
+  createdAt           DateTime          @default(now()) @map("created_at")
+  updatedAt           DateTime          @updatedAt @map("updated_at")
+
+  @@index([placement, deletedAt, isActive, startAt, endAt, sortOrder])
+  @@map("banners")
 }

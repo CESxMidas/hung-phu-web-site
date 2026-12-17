@@ -33,6 +33,9 @@ describe('DashboardService', () => {
       contact: {
         count: jest.fn(),
       },
+      banner: {
+        count: jest.fn(),
+      },
       post: {
         count: jest.fn(),
         findMany: jest.fn(),
@@ -57,6 +60,12 @@ describe('DashboardService', () => {
     prisma.contact.count
       .mockResolvedValueOnce(10)
       .mockResolvedValueOnce(3)
+      .mockResolvedValueOnce(1);
+    prisma.banner.count
+      .mockResolvedValueOnce(4)
+      .mockResolvedValueOnce(2)
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(0)
       .mockResolvedValueOnce(1);
     prisma.post.count
       .mockResolvedValueOnce(3) // pendingPosts
@@ -106,6 +115,13 @@ describe('DashboardService', () => {
       newCount: 3,
       failedCount: 1,
     });
+    expect(summary.banners).toEqual({
+      total: 4,
+      publicCount: 2,
+      scheduledCount: 1,
+      expiredCount: 0,
+      hiddenCount: 1,
+    });
     expect(summary.pendingReview).toEqual({
       total: 5,
       pendingPosts: 3,
@@ -145,6 +161,12 @@ describe('DashboardService', () => {
       .mockResolvedValueOnce(7)
       .mockResolvedValueOnce(2)
       .mockResolvedValueOnce(0);
+    prisma.banner.count
+      .mockResolvedValueOnce(3)
+      .mockResolvedValueOnce(2)
+      .mockResolvedValueOnce(0)
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(0);
     prisma.post.count
       .mockResolvedValueOnce(5) // total
       .mockResolvedValueOnce(1) // draft
@@ -170,6 +192,13 @@ describe('DashboardService', () => {
       total: 7,
       newCount: 2,
       failedCount: 0,
+    });
+    expect(summary.banners).toEqual({
+      total: 3,
+      publicCount: 2,
+      scheduledCount: 0,
+      expiredCount: 1,
+      hiddenCount: 0,
     });
     expect(summary.pendingReview).toBeNull();
     expect(summary.posts).toBeNull();

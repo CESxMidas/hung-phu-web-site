@@ -41,4 +41,16 @@ describe('ContentEventsService', () => {
 
     service.onModuleDestroy();
   });
+
+  it('emits banners resource when notify("banners") is called', async () => {
+    const service = new ContentEventsService();
+    const nextEventPromise = firstValueFrom(service.stream(60_000).pipe(take(1)));
+
+    service.notify('banners');
+
+    const event = await nextEventPromise;
+    expect(event.data).toMatchObject({ resource: 'banners' });
+
+    service.onModuleDestroy();
+  });
 });
