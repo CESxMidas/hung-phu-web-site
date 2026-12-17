@@ -6,6 +6,7 @@ import {
   Building2,
   ChevronDown,
   FileText,
+  GalleryHorizontal,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -116,6 +117,12 @@ export function AdminShell({ user, children }: AdminShellProps) {
     {
       title: 'Nội dung',
       items: [
+        {
+          href: '/banners',
+          label: 'Banner',
+          icon: GalleryHorizontal,
+          visible: true,
+        },
         {
           href: '/ecosystems',
           label: 'Hệ sinh thái',

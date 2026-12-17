@@ -8,7 +8,9 @@ import {
   Eye,
   FileCheck2,
   FileText,
+  GalleryHorizontal,
   Loader2,
+  Mail,
   UserCog,
   Users,
 } from 'lucide-react';
@@ -95,6 +97,13 @@ export default function AdminDashboardPage() {
 
   const quickActions = [
     {
+      href: '/banners',
+      title: 'Quản lý Banner',
+      description: 'Cập nhật slider Trang chủ, chọn chế độ có chữ đè hoặc ảnh thiết kế sẵn và hẹn lịch.',
+      icon: GalleryHorizontal,
+      visible: true,
+    },
+    {
       href: '/ecosystems',
       title: 'Quản lý Hệ sinh thái',
       description: 'Cập nhật mô tả song ngữ Việt / Anh, ảnh đại diện 4:3, thứ tự và trạng thái hiển thị.',
@@ -106,6 +115,13 @@ export default function AdminDashboardPage() {
       title: 'Quản lý Bài viết',
       description: 'Soạn thảo tin tức song ngữ, gửi chờ duyệt và lên lịch xuất bản lên trang công khai.',
       icon: FileText,
+      visible: true,
+    },
+    {
+      href: '/contacts',
+      title: 'Quản lý Liên hệ',
+      description: 'Theo dõi yêu cầu tư vấn từ khách hàng, đánh dấu đã xử lý hoặc gửi lại email thông báo.',
+      icon: Mail,
       visible: true,
     },
     {
@@ -270,6 +286,21 @@ export default function AdminDashboardPage() {
                       </p>
                     </div>
                   </>
+                ) : null}
+
+                {summary.banners ? (
+                  <div className="rounded-2xl border border-brand-primary/12 bg-surface p-5 shadow-sm">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-text-main/60">
+                      Banner Trang chủ
+                    </span>
+                    <p className="mt-3 text-3xl font-bold text-brand-primary">
+                      {summary.banners.total}
+                    </p>
+                    <p className="mt-1.5 text-xs text-text-main/75">
+                      {summary.banners.publicCount} hiển thị · {summary.banners.scheduledCount} hẹn
+                      lịch · {summary.banners.hiddenCount} ẩn
+                    </p>
+                  </div>
                 ) : null}
 
                 {summary.ecosystems ? (
