@@ -26,8 +26,12 @@ export function getEcosystemAnchorPath(locale: Locale): string {
   return `/${locale}#he-sinh-thai`;
 }
 
+export function getContactPath(locale: Locale): string {
+  return locale === 'vi' ? '/vi/lien-he' : '/en/contact';
+}
+
 export function getContactAnchorPath(locale: Locale): string {
-  return `/${locale}#lien-he`;
+  return getContactPath(locale);
 }
 
 export function getPrivacyPath(locale: Locale): string {
@@ -81,6 +85,10 @@ export function switchLocalePath(pathname: string, targetLocale: Locale): string
 
   if (clean === '/vi/chinh-sach-bao-mat' || clean === '/en/privacy-policy') {
     return getPrivacyPath(targetLocale);
+  }
+
+  if (clean === '/vi/lien-he' || clean === '/en/contact') {
+    return getContactPath(targetLocale);
   }
 
   if (clean === '/vi' || clean === '/en' || clean === '/') {
