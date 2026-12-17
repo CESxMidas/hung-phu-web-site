@@ -96,7 +96,6 @@ export function NewsListView({
         }
       >
         <NewsFilterBar
-          key={`${activeQuery}::${activeBrandSlug}`}
           locale={locale}
           brands={brands}
           activeQuery={activeQuery}

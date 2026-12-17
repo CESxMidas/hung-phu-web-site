@@ -9,7 +9,7 @@ import { SafeBrandImage } from '@/src/components/SafeBrandImage';
 import { WebBrandCard } from '@/src/components/WebBrandCard';
 import { getDictionary } from '@/src/i18n/dictionaries';
 import {
-  getContactAnchorPath,
+  getContactPath,
   getEcosystemAnchorPath,
   getEcosystemDetailPath,
   getEcosystemListPath,
@@ -120,7 +120,7 @@ export default async function LocalizedHomePage({ params, searchParams }: HomePa
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link
-                  href={getContactAnchorPath(locale)}
+                  href={getContactPath(locale)}
                   className="inline-flex min-h-11 items-center rounded-lg border border-white/40 bg-white/15 px-6 py-2.5 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   {dict.hero.secondaryCta}
@@ -244,7 +244,7 @@ export default async function LocalizedHomePage({ params, searchParams }: HomePa
 
             <div className="pt-2">
               <Link
-                href={getContactAnchorPath(locale)}
+                href={getContactPath(locale)}
                 className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-secondary px-6 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
               >
                 <span>{dict.building.cta}</span>

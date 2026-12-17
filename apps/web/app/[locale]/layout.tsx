@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
+import { CookieBanner } from '@/src/components/CookieBanner';
 import { LiveContentSync } from '@/src/components/LiveContentSync';
 import { MotionProvider } from '@/src/components/MotionProvider';
 import { SiteFooter } from '@/src/components/SiteFooter';
@@ -24,6 +25,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
         <SiteHeader locale={locale} />
         <div className="flex-1">{children}</div>
         <SiteFooter locale={locale} />
+        <CookieBanner locale={locale} />
       </div>
     </MotionProvider>
   );

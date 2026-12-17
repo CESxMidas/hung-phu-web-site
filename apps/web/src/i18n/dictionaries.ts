@@ -1,6 +1,6 @@
 import { type Locale, type NavItem, SITE_PLACEHOLDER_CONFIG } from '@hungphu/shared';
 import {
-  getContactAnchorPath,
+  getContactPath,
   getEcosystemListPath,
   getHomePath,
   getNewsListPath,
@@ -118,6 +118,51 @@ export interface WebDictionary {
     nextPage: string;
     pageLabel: string;
   };
+  contact: {
+    metaTitle: string;
+    metaDescription: string;
+    title: string;
+    subtitle: string;
+    infoTitle: string;
+    infoSubtitle: string;
+    hotlineLabel: string;
+    zaloLabel: string;
+    emailLabel: string;
+    addressLabel: string;
+    addressValue: string;
+    hoursLabel: string;
+    hoursValue: string;
+    privacyCommitment: string;
+    privacyLinkLabel: string;
+    formTitle: string;
+    fullNameLabel: string;
+    fullNamePlaceholder: string;
+    phoneLabel: string;
+    phonePlaceholder: string;
+    emailInputLabel: string;
+    emailPlaceholder: string;
+    subjectLabel: string;
+    subjectPlaceholder: string;
+    messageLabel: string;
+    messagePlaceholder: string;
+    consentPrefix: string;
+    consentLinkText: string;
+    consentSuffix: string;
+    consentRequiredError: string;
+    turnstileLabel: string;
+    turnstileRequiredError: string;
+    submitButton: string;
+    submittingButton: string;
+    successTitle: string;
+    rateLimitError: string;
+  };
+  cookieBanner: {
+    ariaLabel: string;
+    message: string;
+    policyLinkLabel: string;
+    acceptAll: string;
+    essentialOnly: string;
+  };
 }
 
 export function getDictionary(locale: Locale): WebDictionary {
@@ -142,7 +187,7 @@ export function getDictionary(locale: Locale): WebDictionary {
           { key: 'home', href: getHomePath('en'), label: 'Home' },
           { key: 'ecosystem', href: getEcosystemListPath('en'), label: 'Ecosystem' },
           { key: 'news', href: getNewsListPath('en'), label: 'News' },
-          { key: 'contact', href: getContactAnchorPath('en'), label: 'Contact' },
+          { key: 'contact', href: getContactPath('en'), label: 'Contact' },
         ],
       },
       hero: {
@@ -213,6 +258,7 @@ export function getDictionary(locale: Locale): WebDictionary {
           { key: 'home', href: getHomePath('en'), label: 'Home' },
           { key: 'ecosystem', href: getEcosystemListPath('en'), label: 'Ecosystem' },
           { key: 'news', href: getNewsListPath('en'), label: 'News' },
+          { key: 'contact', href: getContactPath('en'), label: 'Contact' },
           { key: 'privacy', href: getPrivacyPath('en'), label: 'Privacy Policy' },
         ],
         copyrightText: `© ${new Date().getFullYear()} ${SITE_PLACEHOLDER_CONFIG.companyNameEn}. All rights reserved.`,
@@ -273,6 +319,55 @@ export function getDictionary(locale: Locale): WebDictionary {
         nextPage: 'Next',
         pageLabel: 'Page',
       },
+      contact: {
+        metaTitle: 'Contact Us | Hung Phu Ecosystem',
+        metaDescription:
+          'Send inquiries, service feedback, or partnership requests to Hung Phu Investment - Service - Tourism Co., Ltd.',
+        title: 'Contact Hung Phu',
+        subtitle:
+          'Have a question about our coffee, supermarket, dining, or event spaces? Send us a message and our team will get back to you.',
+        infoTitle: 'Direct Contact Channels',
+        infoSubtitle: 'Our resident and customer support team handles inquiries daily.',
+        hotlineLabel: 'Hotline',
+        zaloLabel: 'Zalo',
+        emailLabel: 'Email',
+        addressLabel: 'Address',
+        addressValue: 'Hung Phu Urban Area (Address updating)',
+        hoursLabel: 'Support hours',
+        hoursValue: '08:00 – 17:30 (Mon – Sat)',
+        privacyCommitment:
+          'Submitted contact records are stored for up to 24 months and deleted within 72 hours upon request.',
+        privacyLinkLabel: 'Read Privacy Policy',
+        formTitle: 'Send a Message',
+        fullNameLabel: 'Full name',
+        fullNamePlaceholder: 'Nguyen Van An',
+        phoneLabel: 'Phone number',
+        phonePlaceholder: '0901 234 567',
+        emailInputLabel: 'Email (optional)',
+        emailPlaceholder: 'you@example.com',
+        subjectLabel: 'Subject',
+        subjectPlaceholder: 'Event venue inquiry, resident feedback, partnership...',
+        messageLabel: 'Message',
+        messagePlaceholder: 'Please share the details we can help you with...',
+        consentPrefix: 'I agree to the collection and processing of my contact details under the ',
+        consentLinkText: 'Privacy Policy',
+        consentSuffix: '.',
+        consentRequiredError: 'Please tick the consent box before submitting.',
+        turnstileLabel: 'Security verification',
+        turnstileRequiredError: 'Please complete the security check before submitting.',
+        submitButton: 'Send inquiry',
+        submittingButton: 'Sending...',
+        successTitle: 'Message received',
+        rateLimitError: 'Too many requests from your connection. Please wait 15 minutes and try again.',
+      },
+      cookieBanner: {
+        ariaLabel: 'Cookie preferences notice',
+        message:
+          'We use essential browser storage to keep language preferences and improve your experience across the Hung Phu website.',
+        policyLinkLabel: 'Privacy Policy',
+        acceptAll: 'Accept all',
+        essentialOnly: 'Essential only',
+      },
     };
   }
 
@@ -296,7 +391,7 @@ export function getDictionary(locale: Locale): WebDictionary {
         { key: 'home', href: getHomePath('vi'), label: 'Trang chủ' },
         { key: 'ecosystem', href: getEcosystemListPath('vi'), label: 'Hệ sinh thái' },
         { key: 'news', href: getNewsListPath('vi'), label: 'Tin tức' },
-        { key: 'contact', href: getContactAnchorPath('vi'), label: 'Liên hệ' },
+        { key: 'contact', href: getContactPath('vi'), label: 'Liên hệ' },
       ],
     },
     hero: {
@@ -367,6 +462,7 @@ export function getDictionary(locale: Locale): WebDictionary {
         { key: 'home', href: getHomePath('vi'), label: 'Trang chủ' },
         { key: 'ecosystem', href: getEcosystemListPath('vi'), label: 'Hệ sinh thái' },
         { key: 'news', href: getNewsListPath('vi'), label: 'Tin tức' },
+        { key: 'contact', href: getContactPath('vi'), label: 'Liên hệ' },
         { key: 'privacy', href: getPrivacyPath('vi'), label: 'Chính sách bảo mật' },
       ],
       copyrightText: `© ${new Date().getFullYear()} ${SITE_PLACEHOLDER_CONFIG.companyNameVi}.`,
@@ -426,6 +522,55 @@ export function getDictionary(locale: Locale): WebDictionary {
       prevPage: 'Trang trước',
       nextPage: 'Trang sau',
       pageLabel: 'Trang',
+    },
+    contact: {
+      metaTitle: 'Liên hệ | Hệ sinh thái Hưng Phú',
+      metaDescription:
+        'Gửi yêu cầu tư vấn dịch vụ, đặt tiệc, góp ý cư dân hoặc liên hệ hợp tác tới Công ty TNHH Đầu tư – Dịch vụ – Du lịch Hưng Phú.',
+      title: 'Liên hệ Hưng Phú',
+      subtitle:
+        'Cư dân và quý khách cần tư vấn về dịch vụ cà phê, siêu thị, ẩm thực hay tổ chức tiệc tại Khu đô thị Hưng Phú? Hãy để lại thông tin để chúng tôi phản hồi nhanh chóng.',
+      infoTitle: 'Thông tin kết nối trực tiếp',
+      infoSubtitle: 'Bộ phận tiếp nhận yêu cầu hỗ trợ cư dân và đối tác làm việc hằng ngày.',
+      hotlineLabel: 'Hotline',
+      zaloLabel: 'Zalo',
+      emailLabel: 'Email',
+      addressLabel: 'Địa chỉ',
+      addressValue: 'Khu đô thị Hưng Phú (Đang cập nhật địa chỉ chính thức)',
+      hoursLabel: 'Giờ hỗ trợ',
+      hoursValue: '08:00 – 17:30 (Thứ 2 – Thứ 7)',
+      privacyCommitment:
+        'Thông tin liên hệ được lưu trữ tối đa 24 tháng và xóa hoàn toàn trong vòng 72 giờ khi bạn yêu cầu.',
+      privacyLinkLabel: 'Xem Chính sách bảo mật',
+      formTitle: 'Gửi yêu cầu liên hệ',
+      fullNameLabel: 'Họ và tên',
+      fullNamePlaceholder: 'Nguyễn Văn An',
+      phoneLabel: 'Số điện thoại',
+      phonePlaceholder: '0901 234 567',
+      emailInputLabel: 'Email (không bắt buộc)',
+      emailPlaceholder: 'ban@example.com',
+      subjectLabel: 'Chủ đề liên hệ',
+      subjectPlaceholder: 'Tư vấn đặt tiệc, góp ý dịch vụ, hợp tác mặt bằng...',
+      messageLabel: 'Nội dung chi tiết',
+      messagePlaceholder: 'Nhập câu hỏi hoặc nhu cầu cần hỗ trợ của bạn...',
+      consentPrefix: 'Tôi đồng ý cho phép thu thập và xử lý thông tin liên hệ theo ',
+      consentLinkText: 'Chính sách bảo mật',
+      consentSuffix: '.',
+      consentRequiredError: 'Vui lòng tích chọn đồng ý thu thập dữ liệu trước khi gửi.',
+      turnstileLabel: 'Xác thực bảo mật chống spam',
+      turnstileRequiredError: 'Vui lòng hoàn tất bước xác thực bảo mật trước khi gửi.',
+      submitButton: 'Gửi liên hệ',
+      submittingButton: 'Đang gửi yêu cầu...',
+      successTitle: 'Đã tiếp nhận yêu cầu',
+      rateLimitError: 'Bạn đã gửi quá nhiều yêu cầu liên tục. Vui lòng thử lại sau 15 phút.',
+    },
+    cookieBanner: {
+      ariaLabel: 'Thông báo về cookie và lưu trữ trình duyệt',
+      message:
+        'Website sử dụng lưu trữ trình duyệt thiết yếu để ghi nhớ ngôn ngữ hiển thị và nâng cao trải nghiệm cho cư dân Hưng Phú.',
+      policyLinkLabel: 'Chính sách bảo mật',
+      acceptAll: 'Đồng ý',
+      essentialOnly: 'Chỉ thiết yếu',
     },
   };
 }

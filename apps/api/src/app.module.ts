@@ -4,6 +4,7 @@ import { AuthModule } from './auth/auth.module';
 import { BrandsModule } from './brands/brands.module';
 import { ContentEventsModule } from './common/content-events.module';
 import { OriginCheckGuard } from './common/guards/origin-check.guard';
+import { ContactsModule } from './contacts/contacts.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { HealthModule } from './health/health.module';
 import { MediaModule } from './media/media.module';
@@ -19,6 +20,7 @@ import { UsersModule } from './users/users.module';
     UsersModule,
     BrandsModule,
     PostsModule,
+    ContactsModule,
     DashboardModule,
     MediaModule,
     HealthModule,

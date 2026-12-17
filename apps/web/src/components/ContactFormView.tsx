@@ -1,0 +1,473 @@
+'use client';
+
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  Loader2,
+  Mail,
+  MapPin,
+  MessageSquare,
+  Phone,
+  ShieldCheck,
+} from 'lucide-react';
+import Link from 'next/link';
+import { type FormEvent, useCallback, useState } from 'react';
+import {
+  ContactRequestSchema,
+  type Locale,
+  SITE_PLACEHOLDER_CONFIG,
+} from '@hungphu/shared';
+import { TurnstileWidget } from '@/src/components/TurnstileWidget';
+import { getDictionary } from '@/src/i18n/dictionaries';
+import { getPrivacyPath } from '@/src/i18n/routes';
+
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000').replace(
+  /\/+$/,
+  ''
+);
+
+interface ContactFormViewProps {
+  locale: Locale;
+}
+
+export function ContactFormView({ locale }: ContactFormViewProps) {
+  const dict = getDictionary(locale).contact;
+  const companyName =
+    locale === 'vi'
+      ? SITE_PLACEHOLDER_CONFIG.companyNameVi
+      : SITE_PLACEHOLDER_CONFIG.companyNameEn;
+
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [subject, setSubject] = useState('');
+  const [message, setMessage] = useState('');
+  const [website, setWebsite] = useState('');
+  const [consentAccepted, setConsentAccepted] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [resetNonce, setResetNonce] = useState(0);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const handleTurnstileToken = useCallback((token: string) => {
+    setTurnstileToken(token);
+    if (token) {
+      setFieldErrors((prev) => {
+        if (!prev.turnstileToken) {
+          return prev;
+        }
+        const next = { ...prev };
+        delete next.turnstileToken;
+        return next;
+      });
+    }
+  }, []);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    setSubmitError(null);
+    setSuccessMessage(null);
+
+    if (!consentAccepted) {
+      setFieldErrors({ consentAccepted: dict.consentRequiredError });
+      return;
+    }
+
+    if (!turnstileToken.trim()) {
+      setFieldErrors({ turnstileToken: dict.turnstileRequiredError });
+      return;
+    }
+
+    const parsed = ContactRequestSchema.safeParse({
+      fullName,
+      phone,
+      email,
+      subject,
+      message,
+      consentAccepted: true,
+      website,
+      turnstileToken,
+    });
+
+    if (!parsed.success) {
+      const nextErrors: Record<string, string> = {};
+      for (const issue of parsed.error.issues) {
+        const key = String(issue.path[0] ?? 'form');
+        if (!nextErrors[key]) {
+          nextErrors[key] = issue.message;
+        }
+      }
+      setFieldErrors(nextErrors);
+      return;
+    }
+
+    setFieldErrors({});
+    setSubmitting(true);
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/contacts`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(parsed.data),
+      });
+
+      const payload = (await response.json().catch(() => ({}))) as {
+        message?: string | string[];
+      };
+
+      if (response.status === 429) {
+        setSubmitError(dict.rateLimitError);
+        setResetNonce((prev) => prev + 1);
+        return;
+      }
+
+      if (!response.ok) {
+        const rawMessage = Array.isArray(payload.message)
+          ? payload.message[0]
+          : payload.message;
+        setSubmitError(rawMessage || dict.turnstileRequiredError);
+        setResetNonce((prev) => prev + 1);
+        return;
+      }
+
+      setSuccessMessage(
+        typeof payload.message === 'string' && payload.message.trim()
+          ? payload.message
+          : dict.successTitle
+      );
+      setFullName('');
+      setPhone('');
+      setEmail('');
+      setSubject('');
+      setMessage('');
+      setWebsite('');
+      setConsentAccepted(false);
+      setResetNonce((prev) => prev + 1);
+    } catch {
+      setSubmitError(
+        locale === 'vi'
+          ? 'Không thể kết nối máy chủ liên hệ lúc này. Vui lòng thử lại sau.'
+          : 'Unable to reach the contact server right now. Please try again shortly.'
+      );
+      setResetNonce((prev) => prev + 1);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <main className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+      <div className="max-w-2xl">
+        <h1 className="text-3xl font-bold tracking-tight text-brand-primary sm:text-4xl">
+          {dict.title}
+        </h1>
+        <p className="mt-3 text-sm leading-relaxed text-text-main/80 sm:text-base">
+          {dict.subtitle}
+        </p>
+      </div>
+
+      <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-start">
+        <aside className="rounded-2xl bg-brand-primary p-6 text-white shadow-sm sm:p-8 lg:col-span-5">
+          <h2 className="text-xl font-bold tracking-tight">{dict.infoTitle}</h2>
+          <p className="mt-1.5 text-sm text-white/80">{companyName}</p>
+          <p className="mt-3 text-sm leading-relaxed text-white/85">{dict.infoSubtitle}</p>
+
+          <dl className="mt-6 space-y-4 border-t border-white/15 pt-6 text-sm">
+            <div className="flex items-start gap-3">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/12 text-brand-accent">
+                <Phone className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <dt className="text-xs text-white/70">{dict.hotlineLabel}</dt>
+                <dd className="mt-0.5 font-semibold text-white">
+                  {SITE_PLACEHOLDER_CONFIG.hotline}
+                </dd>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/12 text-brand-accent">
+                <MessageSquare className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <dt className="text-xs text-white/70">{dict.zaloLabel}</dt>
+                <dd className="mt-0.5 font-semibold text-white">
+                  {SITE_PLACEHOLDER_CONFIG.zalo}
+                </dd>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/12 text-brand-accent">
+                <Mail className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <dt className="text-xs text-white/70">{dict.emailLabel}</dt>
+                <dd className="mt-0.5 break-all font-semibold text-white">
+                  {SITE_PLACEHOLDER_CONFIG.email}
+                </dd>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/12 text-brand-accent">
+                <MapPin className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <dt className="text-xs text-white/70">{dict.addressLabel}</dt>
+                <dd className="mt-0.5 font-medium text-white/95">{dict.addressValue}</dd>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/12 text-brand-accent">
+                <Clock className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <dt className="text-xs text-white/70">{dict.hoursLabel}</dt>
+                <dd className="mt-0.5 font-medium text-white/95">{dict.hoursValue}</dd>
+              </div>
+            </div>
+          </dl>
+
+          <div className="mt-7 rounded-xl border border-white/15 bg-white/8 p-4 text-xs leading-relaxed text-white/85">
+            <div className="flex items-start gap-2.5">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-accent" aria-hidden="true" />
+              <div>
+                <p>{dict.privacyCommitment}</p>
+                <Link
+                  href={getPrivacyPath(locale)}
+                  className="mt-2 inline-flex min-h-11 items-center font-semibold text-white underline underline-offset-4 hover:text-white/85"
+                >
+                  {dict.privacyLinkLabel}
+                </Link>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <section className="rounded-2xl border border-brand-primary/15 bg-surface p-6 shadow-sm sm:p-8 lg:col-span-7">
+          <h2 className="text-xl font-bold text-brand-primary">{dict.formTitle}</h2>
+
+          {successMessage ? (
+            <div
+              role="status"
+              className="mt-5 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-brand-primary"
+            >
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+              <div>
+                <p className="font-semibold">{dict.successTitle}</p>
+                <p className="mt-1 text-text-main/85">{successMessage}</p>
+              </div>
+            </div>
+          ) : null}
+
+          {submitError ? (
+            <div
+              role="alert"
+              className="mt-5 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+            >
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+              <p>{submitError}</p>
+            </div>
+          ) : null}
+
+          <form onSubmit={handleSubmit} className="mt-6 space-y-5" noValidate>
+            {/* Trường honeypot ẩn chống bot tự động */}
+            <div className="sr-only" aria-hidden="true">
+              <label htmlFor="contact-website">Website</label>
+              <input
+                id="contact-website"
+                name="website"
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                value={website}
+                onChange={(event) => setWebsite(event.target.value)}
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="contact-fullName"
+                  className="block text-sm font-medium text-text-main"
+                >
+                  {dict.fullNameLabel} <span className="text-red-700">*</span>
+                </label>
+                <input
+                  id="contact-fullName"
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(event) => setFullName(event.target.value)}
+                  placeholder={dict.fullNamePlaceholder}
+                  aria-invalid={Boolean(fieldErrors.fullName)}
+                  className="mt-1.5 min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main placeholder:text-text-main/45 focus:border-brand-primary focus:outline-2 focus:outline-offset-0 focus:outline-brand-primary/40"
+                />
+                {fieldErrors.fullName ? (
+                  <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.fullName}</p>
+                ) : null}
+              </div>
+
+              <div>
+                <label htmlFor="contact-phone" className="block text-sm font-medium text-text-main">
+                  {dict.phoneLabel} <span className="text-red-700">*</span>
+                </label>
+                <input
+                  id="contact-phone"
+                  type="tel"
+                  required
+                  value={phone}
+                  onChange={(event) => setPhone(event.target.value)}
+                  placeholder={dict.phonePlaceholder}
+                  aria-invalid={Boolean(fieldErrors.phone)}
+                  className="mt-1.5 min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main placeholder:text-text-main/45 focus:border-brand-primary focus:outline-2 focus:outline-offset-0 focus:outline-brand-primary/40"
+                />
+                {fieldErrors.phone ? (
+                  <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.phone}</p>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="contact-email" className="block text-sm font-medium text-text-main">
+                  {dict.emailInputLabel}
+                </label>
+                <input
+                  id="contact-email"
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder={dict.emailPlaceholder}
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  className="mt-1.5 min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main placeholder:text-text-main/45 focus:border-brand-primary focus:outline-2 focus:outline-offset-0 focus:outline-brand-primary/40"
+                />
+                {fieldErrors.email ? (
+                  <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.email}</p>
+                ) : null}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="contact-subject"
+                  className="block text-sm font-medium text-text-main"
+                >
+                  {dict.subjectLabel} <span className="text-red-700">*</span>
+                </label>
+                <input
+                  id="contact-subject"
+                  type="text"
+                  required
+                  value={subject}
+                  onChange={(event) => setSubject(event.target.value)}
+                  placeholder={dict.subjectPlaceholder}
+                  aria-invalid={Boolean(fieldErrors.subject)}
+                  className="mt-1.5 min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main placeholder:text-text-main/45 focus:border-brand-primary focus:outline-2 focus:outline-offset-0 focus:outline-brand-primary/40"
+                />
+                {fieldErrors.subject ? (
+                  <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.subject}</p>
+                ) : null}
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="contact-message"
+                  className="block text-sm font-medium text-text-main"
+                >
+                  {dict.messageLabel} <span className="text-red-700">*</span>
+                </label>
+                <span className="text-xs text-text-main/60">{message.length}/2000</span>
+              </div>
+              <textarea
+                id="contact-message"
+                rows={4}
+                required
+                value={message}
+                onChange={(event) => setMessage(event.target.value)}
+                placeholder={dict.messagePlaceholder}
+                aria-invalid={Boolean(fieldErrors.message)}
+                className="mt-1.5 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 py-3 text-sm text-text-main placeholder:text-text-main/45 focus:border-brand-primary focus:outline-2 focus:outline-offset-0 focus:outline-brand-primary/40"
+              />
+              {fieldErrors.message ? (
+                <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.message}</p>
+              ) : null}
+            </div>
+
+            <div>
+              <span className="mb-1.5 block text-xs font-semibold text-text-main/80">
+                {dict.turnstileLabel} <span className="text-red-700">*</span>
+              </span>
+              <TurnstileWidget
+                locale={locale}
+                resetNonce={resetNonce}
+                onTokenChange={handleTurnstileToken}
+              />
+              {fieldErrors.turnstileToken ? (
+                <p className="mt-1 text-xs font-medium text-red-700">
+                  {fieldErrors.turnstileToken}
+                </p>
+              ) : null}
+            </div>
+
+            <div>
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-brand-primary/12 bg-surface-soft/50 p-3.5 text-sm leading-relaxed text-text-main">
+                <input
+                  type="checkbox"
+                  checked={consentAccepted}
+                  onChange={(event) => {
+                    setConsentAccepted(event.target.checked);
+                    if (event.target.checked) {
+                      setFieldErrors((prev) => {
+                        if (!prev.consentAccepted) {
+                          return prev;
+                        }
+                        const next = { ...prev };
+                        delete next.consentAccepted;
+                        return next;
+                      });
+                    }
+                  }}
+                  className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-brand-primary"
+                />
+                <span>
+                  {dict.consentPrefix}
+                  <Link
+                    href={getPrivacyPath(locale)}
+                    className="font-semibold text-brand-secondary underline underline-offset-2 hover:text-brand-primary"
+                  >
+                    {dict.consentLinkText}
+                  </Link>
+                  {dict.consentSuffix}
+                </span>
+              </label>
+              {fieldErrors.consentAccepted ? (
+                <p className="mt-1 text-xs font-medium text-red-700">
+                  {fieldErrors.consentAccepted}
+                </p>
+              ) : null}
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand-primary px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+            >
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+              <span>{submitting ? dict.submittingButton : dict.submitButton}</span>
+            </button>
+          </form>
+        </section>
+      </div>
+    </main>
+  );
+}
