@@ -100,5 +100,9 @@ export function TurnstileWidget({ locale, resetNonce, onTokenChange }: Turnstile
     }
   }, [resetNonce]);
 
-  return <div ref={containerRef} className="min-h-[65px]" />;
+  return (
+    <div className="w-full max-w-full overflow-x-auto">
+      <div ref={containerRef} className="min-h-[65px] w-fit max-w-full" />
+    </div>
+  );
 }

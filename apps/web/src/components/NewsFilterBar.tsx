@@ -142,7 +142,7 @@ export function NewsFilterBar({
           <button
             type="button"
             onClick={() => handleSelectBrand('')}
-            className={`min-h-11 cursor-pointer rounded-full px-4 text-xs font-semibold transition-colors ${
+            className={`min-h-11 max-w-full cursor-pointer break-words rounded-full px-4 py-2 text-left text-xs font-semibold leading-snug transition-colors ${
               activeBrandSlug === ''
                 ? 'bg-brand-primary text-white shadow-sm'
                 : 'border border-brand-primary/15 bg-surface-soft/70 text-text-main hover:bg-surface-soft'
@@ -159,7 +159,7 @@ export function NewsFilterBar({
                 key={brand.id}
                 type="button"
                 onClick={() => handleSelectBrand(isSelected ? '' : brand.slug)}
-                className={`min-h-11 cursor-pointer rounded-full px-4 text-xs font-semibold transition-colors ${
+                className={`min-h-11 max-w-full cursor-pointer break-words rounded-full px-4 py-2 text-left text-xs font-semibold leading-snug transition-colors ${
                   isSelected
                     ? 'bg-brand-primary text-white shadow-sm'
                     : 'border border-brand-primary/15 bg-surface-soft/70 text-text-main hover:bg-surface-soft'

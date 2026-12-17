@@ -44,7 +44,7 @@ export function EcosystemListView({
         </div>
 
         <form action={listPath} method="get" className="flex w-full items-center gap-2 lg:max-w-sm">
-          <div className="relative flex-1">
+          <div className="relative min-w-0 flex-1">
             <Search
               className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-main/50"
               aria-hidden="true"
@@ -60,7 +60,7 @@ export function EcosystemListView({
           </div>
           <button
             type="submit"
-            className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90"
           >
             {dict.searchButton}
           </button>

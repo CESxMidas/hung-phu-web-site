@@ -21,9 +21,9 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
   return (
     <MotionProvider>
       <LiveContentSync />
-      <div className="flex min-h-screen flex-col">
+      <div className="flex min-h-screen min-w-0 flex-col">
         <SiteHeader locale={locale} />
-        <div className="flex-1">{children}</div>
+        <div className="min-w-0 flex-1">{children}</div>
         <SiteFooter locale={locale} />
         <CookieBanner locale={locale} />
       </div>

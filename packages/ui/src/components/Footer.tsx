@@ -46,11 +46,13 @@ export function Footer({
     <footer className="mt-auto border-t border-brand-primary/15 bg-surface text-text-main">
       <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-12 lg:px-8">
         {/* Cột 1: Nhận diện thương hiệu */}
-        <div className="space-y-4 md:col-span-5">
+        <div className="min-w-0 space-y-4 md:col-span-5">
           <div className="flex items-center gap-3.5">
             {logo}
-            <div>
-              <p className="text-base font-bold leading-snug text-brand-primary">{companyName}</p>
+            <div className="min-w-0">
+              <p className="break-words text-base font-bold leading-snug text-brand-primary">
+                {companyName}
+              </p>
               <p className="mt-0.5 text-sm font-medium text-brand-secondary">{slogan}</p>
             </div>
           </div>
@@ -60,7 +62,7 @@ export function Footer({
         </div>
 
         {/* Cột 2: Liên kết điều hướng */}
-        <div className="space-y-3 md:col-span-3">
+        <div className="min-w-0 space-y-3 md:col-span-3">
           <h2 className="text-sm font-semibold text-brand-primary">{navigationTitle}</h2>
           <ul className="space-y-1">
             {navItems.map((item) => {
@@ -82,7 +84,7 @@ export function Footer({
         </div>
 
         {/* Cột 3: Thông tin liên hệ */}
-        <div className="space-y-3 md:col-span-4">
+        <div className="min-w-0 space-y-3 md:col-span-4">
           <h2 className="text-sm font-semibold text-brand-primary">{contactTitle}</h2>
           <ul className="space-y-2.5 text-sm text-text-main/85">
             <li className="flex items-start gap-2.5">

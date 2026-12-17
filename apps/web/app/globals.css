@@ -15,4 +15,5 @@ html {
 body {
   background-color: var(--color-surface-soft);
   color: var(--color-text-main);
+  overflow-x: clip;
 }

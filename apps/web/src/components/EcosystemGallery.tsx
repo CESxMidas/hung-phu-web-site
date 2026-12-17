@@ -155,7 +155,7 @@ export function EcosystemGallery({ images, altPrefix, locale }: EcosystemGallery
   const activeSrc = images[selectedIndex] ?? images[0];
 
   return (
-    <div className="space-y-3">
+    <div className="w-full min-w-0 space-y-3">
       {/* Khung ảnh chính (Embla) */}
       <div className="group relative overflow-hidden rounded-xl bg-surface-soft">
         <div ref={mainRef} className="overflow-hidden">
