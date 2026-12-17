@@ -1,15 +1,49 @@
+'use client';
+
 import Image from 'next/image';
 import Link from 'next/link';
-import { type Locale, type NavItem, SITE_PLACEHOLDER_CONFIG } from '@hungphu/shared';
+import {
+  type Brand,
+  type Locale,
+  type NavItem,
+  type SiteSettings,
+} from '@hungphu/shared';
 import { Footer } from '@hungphu/ui';
 import { getDictionary } from '@/src/i18n/dictionaries';
+import {
+  getContactPath,
+  getEcosystemDetailPath,
+  getEcosystemListPath,
+  getPrivacyPath,
+} from '@/src/i18n/routes';
 
 interface SiteFooterProps {
   locale: Locale;
+  settings: SiteSettings;
+  brands: Brand[];
 }
 
-export function SiteFooter({ locale }: SiteFooterProps) {
+export function SiteFooter({ locale, settings, brands }: SiteFooterProps) {
   const dict = getDictionary(locale).footer;
+
+  const ecosystemItems: NavItem[] =
+    brands.length > 0
+      ? brands.map((brand) => ({
+          key: brand.id,
+          href: getEcosystemDetailPath(locale, brand.slug),
+          label: locale === 'vi' ? brand.nameVi : brand.nameEn,
+        }))
+      : [
+          {
+            key: 'ecosystem-all',
+            href: getEcosystemListPath(locale),
+            label: dict.ecosystemTitle,
+          },
+        ];
+
+  const addressValue = locale === 'vi' ? settings.addressVi : settings.addressEn;
+  const workingHoursValue =
+    locale === 'vi' ? settings.workingHoursVi : settings.workingHoursEn;
 
   return (
     <div id="lien-he">
@@ -27,17 +61,29 @@ export function SiteFooter({ locale }: SiteFooterProps) {
             className="h-14 w-14 shrink-0 object-contain"
           />
         }
-        hotlineLabel={dict.hotlineLabel}
-        hotlineValue={SITE_PLACEHOLDER_CONFIG.hotline}
-        zaloLabel={dict.zaloLabel}
-        zaloValue={SITE_PLACEHOLDER_CONFIG.zalo}
-        emailLabel={dict.emailLabel}
-        emailValue={SITE_PLACEHOLDER_CONFIG.email}
-        addressLabel={dict.addressLabel}
-        addressValue={dict.addressValue}
+        contactCtaLabel={dict.contactCtaLabel}
+        contactHref={getContactPath(locale)}
+        ecosystemTitle={dict.ecosystemTitle}
+        ecosystemItems={ecosystemItems}
         navigationTitle={dict.navigationTitle}
-        contactTitle={dict.contactTitle}
         navItems={dict.navItems}
+        contactTitle={dict.contactTitle}
+        hotlineLabel={dict.hotlineLabel}
+        hotlineValue={settings.hotline}
+        zaloLabel={dict.zaloLabel}
+        zaloValue={settings.zalo}
+        emailLabel={dict.emailLabel}
+        emailValue={settings.email}
+        updatingLabel={dict.updatingLabel}
+        addressLabel={dict.addressLabel}
+        addressValue={addressValue}
+        mapUrl={settings.mapUrl}
+        viewMapLabel={dict.viewMapLabel}
+        workingHoursLabel={dict.hoursLabel}
+        workingHoursValue={workingHoursValue}
+        privacyHref={getPrivacyPath(locale)}
+        privacyLabel={dict.privacyLabel}
+        backToTopLabel={dict.backToTopLabel}
         copyrightText={dict.copyrightText}
         renderLink={(item: NavItem, className: string) => (
           <Link key={item.key} href={item.href} className={className}>

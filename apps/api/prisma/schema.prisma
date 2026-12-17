@@ -191,3 +191,21 @@ model Contact {
   @@index([status, createdAt])
   @@map("contacts")
 }
+
+model SiteSetting {
+  id              String   @id @default("default")
+  hotline         String   @default("0xxx xxx xxx")
+  zalo            String   @default("0xxx xxx xxx")
+  email           String   @default("")
+  addressVi       String   @map("address_vi")
+  addressEn       String   @map("address_en")
+  mapUrl          String?  @map("map_url")
+  workingHoursVi  String?  @map("working_hours_vi")
+  workingHoursEn  String?  @map("working_hours_en")
+  facebookUrl     String?  @map("facebook_url")
+  hotelWebsiteUrl String?  @map("hotel_website_url")
+  updatedById     String?  @map("updated_by_id") @db.Uuid
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("site_settings")
+}

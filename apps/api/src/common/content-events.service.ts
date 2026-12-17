@@ -1,7 +1,7 @@
 import { Injectable, type MessageEvent, OnModuleDestroy } from '@nestjs/common';
 import { type Observable, Subject, interval, map, merge } from 'rxjs';
 
-export type ContentResource = 'brands' | 'posts';
+export type ContentResource = 'brands' | 'posts' | 'settings';
 
 export interface ContentChangeEvent {
   resource: ContentResource;

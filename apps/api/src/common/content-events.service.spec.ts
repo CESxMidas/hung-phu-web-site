@@ -29,4 +29,16 @@ describe('ContentEventsService', () => {
 
     service.onModuleDestroy();
   });
+
+  it('emits settings resource when notify("settings") is called', async () => {
+    const service = new ContentEventsService();
+    const nextEventPromise = firstValueFrom(service.stream(60_000).pipe(take(1)));
+
+    service.notify('settings');
+
+    const event = await nextEventPromise;
+    expect(event.data).toMatchObject({ resource: 'settings' });
+
+    service.onModuleDestroy();
+  });
 });

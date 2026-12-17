@@ -654,6 +654,83 @@ export const SITE_PLACEHOLDER_CONFIG = {
   sloganVi: 'Cuộc sống thăng hoa',
   hotline: '0xxx xxx xxx',
   zalo: '0xxx xxx xxx',
-  email: 'contact@hungphu-placeholder.vn',
+  email: '',
   domain: 'https://hungphu-placeholder.vn',
+  addressVi:
+    'Khu đô thị Hưng Phú, đường Nguyễn Thị Định, phường Phú Tân, TP. Bến Tre, tỉnh Bến Tre',
+  addressEn:
+    'Hung Phu Urban Area, Nguyen Thi Dinh Street, Phu Tan Ward, Ben Tre City, Ben Tre Province',
+  mapUrl:
+    'https://www.google.com/maps?cid=11799216466722268098&g_mp=CiVnb29nbGUubWFwcy5wbGFjZXMudjEuUGxhY2VzLkdldFBsYWNlEAMYASAF',
+  workingHoursVi: '08:00 – 17:30 (Thứ 2 – Thứ 7)',
+  workingHoursEn: '08:00 – 17:30 (Mon – Sat)',
+  facebookUrl: '',
+  hotelWebsiteUrl: '',
 } as const;
+
+export function extractDigits(val: string): string {
+  return val.replace(/\D/g, '');
+}
+
+export function isRealContactNumber(val: string): boolean {
+  return !/[xX]/.test(val) && extractDigits(val).length >= 8;
+}
+
+const OptionalUrlOrEmptySchema = z
+  .string()
+  .trim()
+  .url('URL không hợp lệ')
+  .or(z.literal(''))
+  .nullable()
+  .optional();
+
+export const UpdateSiteSettingsRequestSchema = z
+  .object({
+    hotline: z.string().trim().min(3, 'Hotline tối thiểu 3 ký tự').max(40),
+    zalo: z.string().trim().min(3, 'Số Zalo tối thiểu 3 ký tự').max(40),
+    email: z.string().trim().email('Email không hợp lệ').or(z.literal('')),
+    addressVi: z.string().trim().min(5, 'Địa chỉ tiếng Việt tối thiểu 5 ký tự').max(300),
+    addressEn: z.string().trim().min(5, 'Địa chỉ tiếng Anh tối thiểu 5 ký tự').max(300),
+    mapUrl: OptionalUrlOrEmptySchema,
+    workingHoursVi: z.string().trim().max(160).nullable().optional(),
+    workingHoursEn: z.string().trim().max(160).nullable().optional(),
+    facebookUrl: OptionalUrlOrEmptySchema,
+    hotelWebsiteUrl: OptionalUrlOrEmptySchema,
+  })
+  .strict();
+
+export type UpdateSiteSettingsRequest = z.infer<typeof UpdateSiteSettingsRequestSchema>;
+
+export const SiteSettingsSchema = z.object({
+  id: z.string(),
+  hotline: z.string(),
+  zalo: z.string(),
+  email: z.string(),
+  addressVi: z.string(),
+  addressEn: z.string(),
+  mapUrl: z.string().nullable(),
+  workingHoursVi: z.string().nullable(),
+  workingHoursEn: z.string().nullable(),
+  facebookUrl: z.string().nullable(),
+  hotelWebsiteUrl: z.string().nullable(),
+  updatedById: z.string().nullable().optional(),
+  updatedAt: z.string().nullable().optional(),
+});
+
+export type SiteSettings = z.infer<typeof SiteSettingsSchema>;
+
+export const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  id: 'default',
+  hotline: SITE_PLACEHOLDER_CONFIG.hotline,
+  zalo: SITE_PLACEHOLDER_CONFIG.zalo,
+  email: SITE_PLACEHOLDER_CONFIG.email,
+  addressVi: SITE_PLACEHOLDER_CONFIG.addressVi,
+  addressEn: SITE_PLACEHOLDER_CONFIG.addressEn,
+  mapUrl: SITE_PLACEHOLDER_CONFIG.mapUrl,
+  workingHoursVi: SITE_PLACEHOLDER_CONFIG.workingHoursVi,
+  workingHoursEn: SITE_PLACEHOLDER_CONFIG.workingHoursEn,
+  facebookUrl: SITE_PLACEHOLDER_CONFIG.facebookUrl || null,
+  hotelWebsiteUrl: SITE_PLACEHOLDER_CONFIG.hotelWebsiteUrl || null,
+  updatedById: null,
+  updatedAt: null,
+};

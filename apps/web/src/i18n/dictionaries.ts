@@ -4,7 +4,6 @@ import {
   getEcosystemListPath,
   getHomePath,
   getNewsListPath,
-  getPrivacyPath,
 } from './routes';
 
 export interface WebDictionary {
@@ -70,13 +69,19 @@ export interface WebDictionary {
     companyName: string;
     slogan: string;
     description: string;
+    contactCtaLabel: string;
+    ecosystemTitle: string;
     navigationTitle: string;
     contactTitle: string;
     hotlineLabel: string;
     zaloLabel: string;
     emailLabel: string;
+    updatingLabel: string;
     addressLabel: string;
-    addressValue: string;
+    viewMapLabel: string;
+    hoursLabel: string;
+    privacyLabel: string;
+    backToTopLabel: string;
     navItems: NavItem[];
     copyrightText: string;
   };
@@ -130,8 +135,10 @@ export interface WebDictionary {
     emailLabel: string;
     addressLabel: string;
     addressValue: string;
+    viewMapLabel: string;
     hoursLabel: string;
     hoursValue: string;
+    updatingLabel: string;
     privacyCommitment: string;
     privacyLinkLabel: string;
     formTitle: string;
@@ -247,19 +254,24 @@ export function getDictionary(locale: Locale): WebDictionary {
         slogan: 'Elevated Living',
         description:
           'Integrated coffee, supermarket, dining, and banquet hospitality ecosystem serving Hung Phu Urban Area residents every day.',
+        contactCtaLabel: 'Send an inquiry',
+        ecosystemTitle: 'Ecosystem',
         navigationTitle: 'Navigation',
         contactTitle: 'Contact Information',
         hotlineLabel: 'Hotline',
         zaloLabel: 'Zalo',
         emailLabel: 'Email',
+        updatingLabel: 'Updating',
         addressLabel: 'Address',
-        addressValue: 'Hung Phu Urban Area (Address updating)',
+        viewMapLabel: 'View on Google Maps',
+        hoursLabel: 'Hours',
+        privacyLabel: 'Privacy Policy',
+        backToTopLabel: 'Back to top',
         navItems: [
           { key: 'home', href: getHomePath('en'), label: 'Home' },
           { key: 'ecosystem', href: getEcosystemListPath('en'), label: 'Ecosystem' },
           { key: 'news', href: getNewsListPath('en'), label: 'News' },
           { key: 'contact', href: getContactPath('en'), label: 'Contact' },
-          { key: 'privacy', href: getPrivacyPath('en'), label: 'Privacy Policy' },
         ],
         copyrightText: `© ${new Date().getFullYear()} ${SITE_PLACEHOLDER_CONFIG.companyNameEn}. All rights reserved.`,
       },
@@ -332,9 +344,11 @@ export function getDictionary(locale: Locale): WebDictionary {
         zaloLabel: 'Zalo',
         emailLabel: 'Email',
         addressLabel: 'Address',
-        addressValue: 'Hung Phu Urban Area (Address updating)',
+        addressValue: SITE_PLACEHOLDER_CONFIG.addressEn,
+        viewMapLabel: 'Open Google Maps directions',
         hoursLabel: 'Support hours',
-        hoursValue: '08:00 – 17:30 (Mon – Sat)',
+        hoursValue: SITE_PLACEHOLDER_CONFIG.workingHoursEn,
+        updatingLabel: 'Updating',
         privacyCommitment:
           'Submitted contact records are stored for up to 24 months and deleted within 72 hours upon request.',
         privacyLinkLabel: 'Read Privacy Policy',
@@ -451,19 +465,24 @@ export function getDictionary(locale: Locale): WebDictionary {
       slogan: SITE_PLACEHOLDER_CONFIG.sloganVi,
       description:
         'Hệ sinh thái cà phê, siêu thị, ẩm thực và tiệc cưới đồng bộ phục vụ cộng đồng cư dân Khu đô thị Hưng Phú mỗi ngày.',
+      contactCtaLabel: 'Gửi yêu cầu liên hệ',
+      ecosystemTitle: 'Hệ sinh thái',
       navigationTitle: 'Điều hướng',
       contactTitle: 'Thông tin liên hệ',
       hotlineLabel: 'Hotline',
       zaloLabel: 'Zalo',
       emailLabel: 'Email',
+      updatingLabel: 'Đang cập nhật',
       addressLabel: 'Địa chỉ',
-      addressValue: 'Khu đô thị Hưng Phú (Đang cập nhật địa chỉ chính thức)',
+      viewMapLabel: 'Xem bản đồ',
+      hoursLabel: 'Giờ phục vụ',
+      privacyLabel: 'Chính sách bảo mật',
+      backToTopLabel: 'Lên đầu trang',
       navItems: [
         { key: 'home', href: getHomePath('vi'), label: 'Trang chủ' },
         { key: 'ecosystem', href: getEcosystemListPath('vi'), label: 'Hệ sinh thái' },
         { key: 'news', href: getNewsListPath('vi'), label: 'Tin tức' },
         { key: 'contact', href: getContactPath('vi'), label: 'Liên hệ' },
-        { key: 'privacy', href: getPrivacyPath('vi'), label: 'Chính sách bảo mật' },
       ],
       copyrightText: `© ${new Date().getFullYear()} ${SITE_PLACEHOLDER_CONFIG.companyNameVi}.`,
     },
@@ -536,9 +555,11 @@ export function getDictionary(locale: Locale): WebDictionary {
       zaloLabel: 'Zalo',
       emailLabel: 'Email',
       addressLabel: 'Địa chỉ',
-      addressValue: 'Khu đô thị Hưng Phú (Đang cập nhật địa chỉ chính thức)',
+      addressValue: SITE_PLACEHOLDER_CONFIG.addressVi,
+      viewMapLabel: 'Xem chỉ đường Google Maps',
       hoursLabel: 'Giờ hỗ trợ',
-      hoursValue: '08:00 – 17:30 (Thứ 2 – Thứ 7)',
+      hoursValue: SITE_PLACEHOLDER_CONFIG.workingHoursVi,
+      updatingLabel: 'Đang cập nhật',
       privacyCommitment:
         'Thông tin liên hệ được lưu trữ tối đa 24 tháng và xóa hoàn toàn trong vòng 72 giờ khi bạn yêu cầu.',
       privacyLinkLabel: 'Xem Chính sách bảo mật',

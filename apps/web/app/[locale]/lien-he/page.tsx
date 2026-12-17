@@ -4,6 +4,9 @@ import { SITE_PLACEHOLDER_CONFIG } from '@hungphu/shared';
 import { ContactFormView } from '@/src/components/ContactFormView';
 import { getDictionary } from '@/src/i18n/dictionaries';
 import { getContactPath, isSupportedLocale } from '@/src/i18n/routes';
+import { fetchPublicSettings } from '@/src/lib/api';
+
+export const dynamic = 'force-dynamic';
 
 interface ViContactPageProps {
   params: Promise<{ locale: string }>;
@@ -45,5 +48,6 @@ export default async function ViContactPage({ params }: ViContactPageProps) {
     redirect(getContactPath('en'));
   }
 
-  return <ContactFormView locale="vi" />;
+  const settings = await fetchPublicSettings();
+  return <ContactFormView locale="vi" settings={settings} />;
 }
