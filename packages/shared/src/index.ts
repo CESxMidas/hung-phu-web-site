@@ -575,18 +575,39 @@ export const RestorePostRevisionRequestSchema = z
 
 export type RestorePostRevisionRequest = z.infer<typeof RestorePostRevisionRequestSchema>;
 
-export const ContactRequestSchema = z.object({
-  fullName: z.string().trim().min(2).max(120),
-  phone: z.string().trim().min(8).max(20),
-  email: z.string().trim().email().optional().or(z.literal('')),
-  subject: z.string().trim().min(2).max(160),
-  message: z.string().trim().min(10).max(2000),
-  consentAccepted: z.literal(true),
-  // Trường honeypot ẩn chống spam (AGENTS.md mục 7)
-  website: z.string().max(0).optional(),
-});
+const PHONE_REGEX = /^[0-9+\s().-]{8,20}$/;
+
+export const ContactRequestSchema = z
+  .object({
+    fullName: z.string().trim().min(2, 'Họ tên tối thiểu 2 ký tự').max(120),
+    phone: z
+      .string()
+      .trim()
+      .min(8, 'Số điện thoại tối thiểu 8 ký tự')
+      .max(20, 'Số điện thoại tối đa 20 ký tự')
+      .refine(
+        (val) => PHONE_REGEX.test(val) && val.replace(/\D/g, '').length >= 8,
+        'Số điện thoại không hợp lệ'
+      ),
+    email: z.string().trim().email('Email không hợp lệ').optional().or(z.literal('')),
+    subject: z.string().trim().min(2, 'Chủ đề tối thiểu 2 ký tự').max(160),
+    message: z.string().trim().min(10, 'Nội dung tối thiểu 10 ký tự').max(2000),
+    consentAccepted: z.literal(true),
+    // Trường honeypot ẩn chống spam (AGENTS.md mục 7)
+    website: z.string().max(0).optional(),
+    turnstileToken: z.string().trim().min(1, 'Vui lòng hoàn tất xác thực chống bot'),
+  })
+  .strict();
 
 export type ContactRequest = z.infer<typeof ContactRequestSchema>;
+
+export const UpdateContactStatusRequestSchema = z
+  .object({
+    status: ContactStatusSchema,
+  })
+  .strict();
+
+export type UpdateContactStatusRequest = z.infer<typeof UpdateContactStatusRequestSchema>;
 
 export const ContactSchema = z.object({
   id: z.string().uuid(),
@@ -603,6 +624,28 @@ export const ContactSchema = z.object({
 });
 
 export type Contact = z.infer<typeof ContactSchema>;
+
+export interface ContactRecord {
+  id: string;
+  fullName: string;
+  phone: string;
+  email: string | null;
+  subject: string;
+  message: string;
+  consentAccepted: boolean;
+  status: ContactStatus;
+  ipAddress: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaginatedContactsResponse {
+  items: ContactRecord[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
 
 // Giá trị tạm cho các mục chưa chốt (AGENTS.md mục 9)
 export const SITE_PLACEHOLDER_CONFIG = {

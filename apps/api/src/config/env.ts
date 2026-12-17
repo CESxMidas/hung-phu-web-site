@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { z } from 'zod';
 
 const SAMPLE_JWT_SECRET = 'change_me_local_only_minimum_32_characters_long';
+const CLOUDFLARE_TURNSTILE_TEST_SECRET = '1x0000000000000000000000000000000AA';
 
 const EnvSchema = z
   .object({
@@ -20,6 +21,8 @@ const EnvSchema = z
     JWT_EXPIRES_IN: z.string().min(1).default('1d'),
     RESEND_API_KEY: z.string().optional(),
     MAIL_FROM: z.string().min(1).default('Hung Phu CMS <onboarding@resend.dev>'),
+    CONTACT_NOTIFY_EMAIL: z.string().email().optional().or(z.literal('')),
+    TURNSTILE_SECRET_KEY: z.string().min(1).default(CLOUDFLARE_TURNSTILE_TEST_SECRET),
     ADMIN_APP_URL: z.string().url().default('http://localhost:3001'),
     CLOUDINARY_CLOUD_NAME: z.string().optional(),
     CLOUDINARY_API_KEY: z.string().optional(),
@@ -38,6 +41,16 @@ const EnvSchema = z
         code: z.ZodIssueCode.custom,
         path: ['RESEND_API_KEY'],
         message: 'RESEND_API_KEY is required in production',
+      });
+    }
+    if (
+      data.NODE_ENV === 'production' &&
+      data.TURNSTILE_SECRET_KEY === CLOUDFLARE_TURNSTILE_TEST_SECRET
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['TURNSTILE_SECRET_KEY'],
+        message: 'TURNSTILE_SECRET_KEY must not use the Cloudflare test key in production',
       });
     }
   });

@@ -12,6 +12,17 @@ interface SendInviteEmailInput {
   inviteUrl: string;
 }
 
+interface SendContactNotificationEmailInput {
+  to: string;
+  contactId: string;
+  fullName: string;
+  phone: string;
+  email?: string | null;
+  subject: string;
+  message: string;
+  createdAt: Date;
+}
+
 const HTML_ESCAPE_MAP: Record<string, string> = {
   '&': '&amp;',
   '<': '&lt;',
@@ -57,6 +68,37 @@ export class MailService {
         `<p>Xin chào ${safeFullName},</p>`,
         '<p>Quản trị viên đã tạo tài khoản cho bạn trên hệ thống Hưng Phú CMS.</p>',
         `<p><a href="${safeInviteUrl}">Nhấn vào đây để đặt mật khẩu và kích hoạt tài khoản</a> (liên kết có hiệu lực trong 48 giờ).</p>`,
+      ].join(''),
+    });
+  }
+
+  async sendContactNotificationEmail(input: SendContactNotificationEmailInput): Promise<void> {
+    const safeFullName = escapeHtml(input.fullName);
+    const safePhone = escapeHtml(input.phone);
+    const safeEmail = input.email ? escapeHtml(input.email) : 'Không cung cấp';
+    const safeSubject = escapeHtml(input.subject);
+    const safeMessage = escapeHtml(input.message).replace(/\r?\n/g, '<br />');
+    const safeContactId = escapeHtml(input.contactId);
+    const createdAtVn = new Intl.DateTimeFormat('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      dateStyle: 'short',
+      timeStyle: 'medium',
+    }).format(input.createdAt);
+
+    await this.sendEmail({
+      to: input.to,
+      subject: `[Liên hệ mới] ${input.subject}`,
+      devLogLabel: `Contact #${input.contactId} from ${input.fullName} (${input.phone}) -> ${input.to}`,
+      html: [
+        '<h2>Yêu cầu liên hệ mới từ website Hưng Phú</h2>',
+        `<p><strong>Mã hồ sơ:</strong> ${safeContactId}</p>`,
+        `<p><strong>Thời gian gửi (VN):</strong> ${escapeHtml(createdAtVn)}</p>`,
+        `<p><strong>Họ và tên:</strong> ${safeFullName}</p>`,
+        `<p><strong>Số điện thoại:</strong> ${safePhone}</p>`,
+        `<p><strong>Email:</strong> ${safeEmail}</p>`,
+        `<p><strong>Chủ đề:</strong> ${safeSubject}</p>`,
+        '<p><strong>Nội dung:</strong></p>',
+        `<blockquote>${safeMessage}</blockquote>`,
       ].join(''),
     });
   }
