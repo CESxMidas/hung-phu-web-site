@@ -29,10 +29,8 @@ import {
   UpdatePostRequestSchema,
 } from '@hungphu/shared';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { AuthGuard } from '../auth/guards/auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { ACCESS_TOKEN_COOKIE_NAME } from '../common/cookies';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -73,9 +71,8 @@ export class PublicPostsController {
 
 @ApiTags('Posts (Admin)')
 @ApiCookieAuth(ACCESS_TOKEN_COOKIE_NAME)
-@UseGuards(AuthGuard, RolesGuard, PermissionsGuard)
+@UseGuards(AuthGuard, RolesGuard)
 @Roles('ADMIN', 'EDITOR')
-@RequirePermissions('MANAGE_POSTS')
 @Controller('admin/posts')
 export class AdminPostsController {
   constructor(private readonly postsService: PostsService) {}

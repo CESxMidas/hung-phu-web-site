@@ -124,7 +124,7 @@ export const CreateUserRequestSchema = z.object({
   email: z.string().trim().email('Email không hợp lệ'),
   fullName: z.string().trim().min(2, 'Họ tên tối thiểu 2 ký tự').max(120),
   role: UserRoleSchema.default('EDITOR'),
-  permissions: z.array(PermissionSchema).default([]),
+  permissions: z.array(PermissionSchema).optional().default([]),
 });
 export type CreateUserRequest = z.infer<typeof CreateUserRequestSchema>;
 
@@ -409,6 +409,11 @@ export interface DashboardSummaryResponse {
     publicCount: number;
     scheduledCount: number;
     hiddenCount: number;
+  } | null;
+  contacts: {
+    total: number;
+    newCount: number;
+    failedCount: number;
   } | null;
   pendingReview: {
     total: number;

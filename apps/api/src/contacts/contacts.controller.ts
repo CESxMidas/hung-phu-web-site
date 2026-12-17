@@ -23,10 +23,8 @@ import {
   UpdateContactStatusRequestSchema,
 } from '@hungphu/shared';
 import type { Request } from 'express';
-import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { AuthGuard } from '../auth/guards/auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { ACCESS_TOKEN_COOKIE_NAME } from '../common/cookies';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -54,9 +52,8 @@ export class PublicContactsController {
 
 @ApiTags('Contacts (Admin)')
 @ApiCookieAuth(ACCESS_TOKEN_COOKIE_NAME)
-@UseGuards(AuthGuard, RolesGuard, PermissionsGuard)
+@UseGuards(AuthGuard, RolesGuard)
 @Roles('ADMIN', 'EDITOR')
-@RequirePermissions('MANAGE_CONTACTS')
 @Controller('admin/contacts')
 export class AdminContactsController {
   constructor(private readonly contactsService: ContactsService) {}

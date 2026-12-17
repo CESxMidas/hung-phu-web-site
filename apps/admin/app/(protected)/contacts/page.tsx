@@ -76,7 +76,6 @@ export default function AdminContactsPage() {
   const [deleteTarget, setDeleteTarget] = useState<ContactRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const canManage = user.role === 'ADMIN' || user.permissions.includes('MANAGE_CONTACTS');
   const isAdmin = user.role === 'ADMIN';
 
   const loadContacts = useCallback(
@@ -103,14 +102,6 @@ export default function AdminContactsPage() {
     let active = true;
 
     async function init(): Promise<void> {
-      if (!canManage) {
-        if (active) {
-          setErrorMessage('Bạn không có quyền quản lý Liên hệ.');
-          setLoading(false);
-        }
-        return;
-      }
-
       try {
         const params = new URLSearchParams();
         if (statusFilter !== 'ALL') {
@@ -145,7 +136,7 @@ export default function AdminContactsPage() {
     return () => {
       active = false;
     };
-  }, [activeSearch, canManage, page, statusFilter]);
+  }, [activeSearch, page, statusFilter]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent): void {

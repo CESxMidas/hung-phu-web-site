@@ -4,7 +4,6 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { UserRole } from '@hungphu/shared';
 import { AuthGuard } from '../auth/guards/auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { ACCESS_TOKEN_COOKIE_NAME } from '../common/cookies';
 import { PrismaService } from '../prisma/prisma.service';
@@ -45,7 +44,6 @@ describe('AdminContactsController RBAC & Security', () => {
         { provide: PrismaService, useValue: mockPrisma },
         AuthGuard,
         RolesGuard,
-        PermissionsGuard,
       ],
     }).compile();
 
@@ -90,15 +88,8 @@ describe('AdminContactsController RBAC & Security', () => {
     await request(app.getHttpServer()).get('/admin/contacts').expect(401);
   });
 
-  it('forbids EDITOR without MANAGE_CONTACTS permission', async () => {
-    currentUser.permissions = ['MANAGE_POSTS'];
-    await request(app.getHttpServer())
-      .get('/admin/contacts')
-      .set('Cookie', [`${ACCESS_TOKEN_COOKIE_NAME}=valid`])
-      .expect(403);
-  });
-
-  it('allows EDITOR with MANAGE_CONTACTS to list contacts but forbids DELETE (ADMIN only)', async () => {
+  it('allows EDITOR to list and update contacts regardless of legacy permissions array, but forbids DELETE (ADMIN only)', async () => {
+    currentUser.permissions = [];
     mockContactsService.findAllAdmin.mockResolvedValue({
       items: [],
       total: 0,

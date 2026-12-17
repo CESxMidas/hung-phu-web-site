@@ -22,14 +22,6 @@ export default function EditPostPage() {
   useEffect(() => {
     let active = true;
     async function loadData(): Promise<void> {
-      if (user.role !== 'ADMIN' && !user.permissions.includes('MANAGE_POSTS')) {
-        if (active) {
-          setErrorMessage('Bạn không có quyền chỉnh sửa Bài viết.');
-          setLoading(false);
-        }
-        return;
-      }
-
       try {
         const data = await apiFetch<PostWithRelations>(`/admin/posts/${params.id}`);
         if (active) {
@@ -56,7 +48,7 @@ export default function EditPostPage() {
     return () => {
       active = false;
     };
-  }, [params.id, router, user]);
+  }, [params.id, router]);
 
   return (
     <div className="space-y-6">

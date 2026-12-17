@@ -99,14 +99,6 @@ export default function AdminPostsPage() {
     let active = true;
 
     async function loadData(): Promise<void> {
-      if (user.role !== 'ADMIN' && !user.permissions.includes('MANAGE_POSTS')) {
-        if (active) {
-          setErrorMessage('Bạn không có quyền quản lý Bài viết.');
-          setLoading(false);
-        }
-        return;
-      }
-
       try {
         const list = await apiFetch<PostWithRelations[]>('/admin/posts');
         if (active) {
@@ -134,7 +126,7 @@ export default function AdminPostsPage() {
     return () => {
       active = false;
     };
-  }, [router, user]);
+  }, [router]);
 
   const counts = useMemo(() => {
     return {
