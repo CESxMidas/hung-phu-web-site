@@ -66,16 +66,16 @@ export function BrandDetailView({
         <span>{dict.backToEcosystem}</span>
       </Link>
 
-      <article className="mt-6 grid items-start gap-8 rounded-2xl border border-brand-primary/12 bg-surface p-6 sm:p-8 lg:grid-cols-12 lg:gap-10">
-        <div className="lg:col-span-6">
+      <article className="mt-6 grid items-start gap-6 rounded-2xl border border-brand-primary/12 bg-surface p-4 sm:gap-8 sm:p-8 lg:grid-cols-12 lg:gap-10">
+        <div className="min-w-0 lg:col-span-6">
           <EcosystemGallery images={galleryImages} altPrefix={name} locale={locale} />
         </div>
 
-        <div className="space-y-4 lg:col-span-6">
-          <h1 className="text-2xl font-bold tracking-tight text-brand-primary sm:text-3xl">
+        <div className="min-w-0 space-y-4 lg:col-span-6">
+          <h1 className="break-words text-2xl font-bold tracking-tight text-brand-primary sm:text-3xl">
             {name}
           </h1>
-          <p className="whitespace-pre-line text-sm leading-relaxed text-text-main/85 sm:text-base">
+          <p className="whitespace-pre-line break-words text-sm leading-relaxed text-text-main/85 sm:text-base">
             {description || dict.statusUpdating}
           </p>
 

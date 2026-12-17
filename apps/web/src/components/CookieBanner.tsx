@@ -55,7 +55,7 @@ export function CookieBanner({ locale }: { locale: Locale }) {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 16 }}
           transition={{ duration: 0.2 }}
-          className="fixed bottom-4 left-4 right-4 z-40 mx-auto max-w-xl rounded-2xl border border-brand-primary/20 bg-surface p-4 shadow-xl sm:left-auto sm:right-6 sm:bottom-6 sm:p-5"
+          className="fixed bottom-3 left-3 right-3 z-40 mx-auto max-w-md rounded-2xl border border-brand-primary/20 bg-surface p-3.5 shadow-xl sm:left-auto sm:right-6 sm:bottom-6 sm:p-5"
         >
           <div className="flex items-start gap-3">
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-primary/10 text-brand-primary">
@@ -74,18 +74,18 @@ export function CookieBanner({ locale }: { locale: Locale }) {
                 .
               </p>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                 <button
                   type="button"
                   onClick={() => saveConsent('accepted')}
-                  className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-brand-primary px-4 text-xs font-semibold text-white transition-colors hover:bg-brand-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+                  className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-brand-primary px-4 text-xs font-semibold text-white transition-colors hover:bg-brand-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary sm:w-auto"
                 >
                   {dict.acceptAll}
                 </button>
                 <button
                   type="button"
                   onClick={() => saveConsent('essential')}
-                  className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-brand-primary/20 bg-surface-soft px-4 text-xs font-semibold text-brand-primary transition-colors hover:bg-brand-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+                  className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-brand-primary/20 bg-surface-soft px-4 text-xs font-semibold text-brand-primary transition-colors hover:bg-brand-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary sm:w-auto"
                 >
                   {dict.essentialOnly}
                 </button>

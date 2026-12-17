@@ -65,6 +65,7 @@ export function SiteHeader({ locale }: SiteHeaderProps) {
         slogan={dict.slogan}
         navItems={dict.navItems}
         activeHref={pathname}
+        homeHref={`/${locale}`}
         locale={locale}
         onLocaleChange={handleLocaleChange}
         searchLabel={dict.searchLabel}
@@ -107,7 +108,7 @@ export function SiteHeader({ locale }: SiteHeaderProps) {
               tabIndex={searchOpen ? 0 : -1}
               placeholder={dict.searchPlaceholder}
               aria-label={dict.searchLabel}
-              className="min-h-11 flex-1 rounded-lg border border-brand-primary/30 bg-surface-soft px-3.5 text-sm text-text-main placeholder:text-text-main/60 focus-visible:outline-2 focus-visible:outline-brand-primary"
+              className="min-h-11 min-w-0 flex-1 rounded-lg border border-brand-primary/30 bg-surface-soft px-3.5 text-sm text-text-main placeholder:text-text-main/60 focus-visible:outline-2 focus-visible:outline-brand-primary"
             />
             <Button type="submit" variant="primary" tabIndex={searchOpen ? 0 : -1}>
               {dict.searchSubmitLabel}

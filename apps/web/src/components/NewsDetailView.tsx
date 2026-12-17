@@ -82,17 +82,17 @@ export function NewsDetailView({ locale, post }: NewsDetailViewProps) {
             ) : null}
           </div>
 
-          <h1 className="mt-4 text-2xl font-bold leading-tight tracking-tight text-brand-primary sm:text-3xl">
+          <h1 className="mt-4 break-words text-2xl font-bold leading-tight tracking-tight text-brand-primary sm:text-3xl">
             {title}
           </h1>
 
           {excerpt ? (
-            <p className="mt-4 border-l-4 border-brand-accent pl-4 text-base font-medium leading-relaxed text-text-main/85">
+            <p className="mt-4 break-words border-l-4 border-brand-accent pl-4 text-base font-medium leading-relaxed text-text-main/85">
               {excerpt}
             </p>
           ) : null}
 
-          <div className="mt-6 whitespace-pre-line text-sm leading-relaxed text-text-main/90 sm:text-base">
+          <div className="mt-6 whitespace-pre-line break-words text-sm leading-relaxed text-text-main/90 sm:text-base">
             {content}
           </div>
         </div>

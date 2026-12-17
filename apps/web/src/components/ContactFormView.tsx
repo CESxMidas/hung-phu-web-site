@@ -162,9 +162,9 @@ export function ContactFormView({ locale }: ContactFormViewProps) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+    <main className="mx-auto w-full max-w-7xl px-3 py-10 sm:px-6 sm:py-12 lg:px-8 lg:py-16">
       <div className="max-w-2xl">
-        <h1 className="text-3xl font-bold tracking-tight text-brand-primary sm:text-4xl">
+        <h1 className="break-words text-3xl font-bold tracking-tight text-brand-primary sm:text-4xl">
           {dict.title}
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-text-main/80 sm:text-base">
@@ -172,8 +172,8 @@ export function ContactFormView({ locale }: ContactFormViewProps) {
         </p>
       </div>
 
-      <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-start">
-        <aside className="rounded-2xl bg-brand-primary p-6 text-white shadow-sm sm:p-8 lg:col-span-5">
+      <div className="mt-8 grid gap-6 sm:mt-10 sm:gap-8 lg:grid-cols-12 lg:items-start">
+        <aside className="min-w-0 rounded-2xl bg-brand-primary p-5 text-white shadow-sm sm:p-8 lg:col-span-5">
           <h2 className="text-xl font-bold tracking-tight">{dict.infoTitle}</h2>
           <p className="mt-1.5 text-sm text-white/80">{companyName}</p>
           <p className="mt-3 text-sm leading-relaxed text-white/85">{dict.infoSubtitle}</p>
@@ -252,7 +252,7 @@ export function ContactFormView({ locale }: ContactFormViewProps) {
           </div>
         </aside>
 
-        <section className="rounded-2xl border border-brand-primary/15 bg-surface p-6 shadow-sm sm:p-8 lg:col-span-7">
+        <section className="min-w-0 rounded-2xl border border-brand-primary/15 bg-surface p-4 shadow-sm sm:p-8 lg:col-span-7">
           <h2 className="text-xl font-bold text-brand-primary">{dict.formTitle}</h2>
 
           {successMessage ? (
