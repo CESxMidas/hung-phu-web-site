@@ -4,6 +4,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
+  ExternalLink,
   Loader2,
   Mail,
   MapPin,
@@ -15,8 +16,11 @@ import Link from 'next/link';
 import { type FormEvent, useCallback, useState } from 'react';
 import {
   ContactRequestSchema,
+  extractDigits,
+  isRealContactNumber,
   type Locale,
   SITE_PLACEHOLDER_CONFIG,
+  type SiteSettings,
 } from '@hungphu/shared';
 import { TurnstileWidget } from '@/src/components/TurnstileWidget';
 import { getDictionary } from '@/src/i18n/dictionaries';
@@ -29,14 +33,22 @@ const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000'
 
 interface ContactFormViewProps {
   locale: Locale;
+  settings: SiteSettings;
 }
 
-export function ContactFormView({ locale }: ContactFormViewProps) {
+export function ContactFormView({ locale, settings }: ContactFormViewProps) {
   const dict = getDictionary(locale).contact;
   const companyName =
     locale === 'vi'
       ? SITE_PLACEHOLDER_CONFIG.companyNameVi
       : SITE_PLACEHOLDER_CONFIG.companyNameEn;
+  const addressValue = locale === 'vi' ? settings.addressVi : settings.addressEn;
+  const hoursValue =
+    (locale === 'vi' ? settings.workingHoursVi : settings.workingHoursEn) || dict.hoursValue;
+  const isRealHotline = isRealContactNumber(settings.hotline);
+  const isRealZalo = isRealContactNumber(settings.zalo);
+  const trimmedEmail = settings.email.trim();
+  const trimmedMapUrl = settings.mapUrl?.trim() ?? '';
 
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -186,7 +198,16 @@ export function ContactFormView({ locale }: ContactFormViewProps) {
               <div>
                 <dt className="text-xs text-white/70">{dict.hotlineLabel}</dt>
                 <dd className="mt-0.5 font-semibold text-white">
-                  {SITE_PLACEHOLDER_CONFIG.hotline}
+                  {isRealHotline ? (
+                    <a
+                      href={`tel:${extractDigits(settings.hotline)}`}
+                      className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+                    >
+                      {settings.hotline}
+                    </a>
+                  ) : (
+                    settings.hotline
+                  )}
                 </dd>
               </div>
             </div>
@@ -198,7 +219,18 @@ export function ContactFormView({ locale }: ContactFormViewProps) {
               <div>
                 <dt className="text-xs text-white/70">{dict.zaloLabel}</dt>
                 <dd className="mt-0.5 font-semibold text-white">
-                  {SITE_PLACEHOLDER_CONFIG.zalo}
+                  {isRealZalo ? (
+                    <a
+                      href={`https://zalo.me/${extractDigits(settings.zalo)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+                    >
+                      {settings.zalo}
+                    </a>
+                  ) : (
+                    settings.zalo
+                  )}
                 </dd>
               </div>
             </div>
@@ -210,7 +242,16 @@ export function ContactFormView({ locale }: ContactFormViewProps) {
               <div>
                 <dt className="text-xs text-white/70">{dict.emailLabel}</dt>
                 <dd className="mt-0.5 break-all font-semibold text-white">
-                  {SITE_PLACEHOLDER_CONFIG.email}
+                  {trimmedEmail ? (
+                    <a
+                      href={`mailto:${trimmedEmail}`}
+                      className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+                    >
+                      {trimmedEmail}
+                    </a>
+                  ) : (
+                    <span className="font-normal italic text-white/75">{dict.updatingLabel}</span>
+                  )}
                 </dd>
               </div>
             </div>
@@ -221,7 +262,20 @@ export function ContactFormView({ locale }: ContactFormViewProps) {
               </span>
               <div>
                 <dt className="text-xs text-white/70">{dict.addressLabel}</dt>
-                <dd className="mt-0.5 font-medium text-white/95">{dict.addressValue}</dd>
+                <dd className="mt-0.5 font-medium text-white/95">
+                  <p>{addressValue}</p>
+                  {trimmedMapUrl ? (
+                    <a
+                      href={trimmedMapUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-brand-accent underline underline-offset-4 hover:text-white"
+                    >
+                      {dict.viewMapLabel}
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  ) : null}
+                </dd>
               </div>
             </div>
 
@@ -231,7 +285,7 @@ export function ContactFormView({ locale }: ContactFormViewProps) {
               </span>
               <div>
                 <dt className="text-xs text-white/70">{dict.hoursLabel}</dt>
-                <dd className="mt-0.5 font-medium text-white/95">{dict.hoursValue}</dd>
+                <dd className="mt-0.5 font-medium text-white/95">{hoursValue}</dd>
               </div>
             </div>
           </dl>

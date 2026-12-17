@@ -1,4 +1,10 @@
-import type { Brand, PaginatedPostsResponse, PostWithRelations } from '@hungphu/shared';
+import {
+  type Brand,
+  DEFAULT_SITE_SETTINGS,
+  type PaginatedPostsResponse,
+  type PostWithRelations,
+  type SiteSettings,
+} from '@hungphu/shared';
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000').replace(
   /\/+$/,
@@ -127,5 +133,25 @@ export async function fetchPublicPostBySlug(slug: string): Promise<PostWithRelat
     return (await response.json()) as PostWithRelations;
   } catch {
     return null;
+  }
+}
+
+export async function fetchPublicSettings(): Promise<SiteSettings> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/settings`, {
+      cache: 'no-store',
+    });
+
+    if (!response.ok) {
+      return DEFAULT_SITE_SETTINGS;
+    }
+
+    const data = (await response.json()) as Partial<SiteSettings>;
+    return {
+      ...DEFAULT_SITE_SETTINGS,
+      ...data,
+    };
+  } catch {
+    return DEFAULT_SITE_SETTINGS;
   }
 }

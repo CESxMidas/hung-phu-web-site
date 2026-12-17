@@ -55,7 +55,7 @@ export function CookieBanner({ locale }: { locale: Locale }) {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 16 }}
           transition={{ duration: 0.2 }}
-          className="fixed bottom-3 left-3 right-3 z-40 mx-auto max-w-md rounded-2xl border border-brand-primary/20 bg-surface p-3.5 shadow-xl sm:left-auto sm:right-6 sm:bottom-6 sm:p-5"
+          className="fixed bottom-22 left-3 right-3 z-40 mx-auto max-w-md rounded-2xl border border-brand-primary/20 bg-surface p-3.5 shadow-xl sm:bottom-5 sm:left-auto sm:right-24 sm:p-5"
         >
           <div className="flex items-start gap-3">
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-primary/10 text-brand-primary">

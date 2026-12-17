@@ -1,6 +1,13 @@
+'use client';
+
 import type { ReactNode } from 'react';
-import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
-import type { Locale, NavItem } from '@hungphu/shared';
+import { ArrowUp, Clock, ExternalLink, Mail, MapPin, Phone } from 'lucide-react';
+import {
+  extractDigits,
+  isRealContactNumber,
+  type Locale,
+  type NavItem,
+} from '@hungphu/shared';
 
 export interface FooterProps {
   locale: Locale;
@@ -8,19 +15,42 @@ export interface FooterProps {
   slogan: string;
   description?: string;
   logo: ReactNode;
+  contactCtaLabel: string;
+  contactHref: string;
+  ecosystemTitle: string;
+  ecosystemItems: NavItem[];
+  navigationTitle: string;
+  navItems: NavItem[];
+  contactTitle: string;
   hotlineLabel: string;
   hotlineValue: string;
   zaloLabel: string;
   zaloValue: string;
   emailLabel: string;
   emailValue: string;
+  updatingLabel: string;
   addressLabel: string;
   addressValue: string;
-  navigationTitle: string;
-  contactTitle: string;
-  navItems: NavItem[];
+  mapUrl?: string | null;
+  viewMapLabel: string;
+  workingHoursLabel?: string;
+  workingHoursValue?: string | null;
+  privacyHref: string;
+  privacyLabel: string;
+  backToTopLabel: string;
   copyrightText: string;
   renderLink?: (item: NavItem, className: string) => ReactNode;
+}
+
+function ZaloBadgeIcon() {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#0068FF] text-[8px] font-extrabold tracking-tight text-white shadow-xs"
+    >
+      Zalo
+    </span>
+  );
 }
 
 export function Footer({
@@ -28,27 +58,76 @@ export function Footer({
   slogan,
   description,
   logo,
+  contactCtaLabel,
+  contactHref,
+  ecosystemTitle,
+  ecosystemItems,
+  navigationTitle,
+  navItems,
+  contactTitle,
   hotlineLabel,
   hotlineValue,
   zaloLabel,
   zaloValue,
   emailLabel,
   emailValue,
+  updatingLabel,
   addressLabel,
   addressValue,
-  navigationTitle,
-  contactTitle,
-  navItems,
+  mapUrl,
+  viewMapLabel,
+  workingHoursLabel,
+  workingHoursValue,
+  privacyHref,
+  privacyLabel,
+  backToTopLabel,
   copyrightText,
   renderLink,
 }: FooterProps) {
+  const hasRealHotline = isRealContactNumber(hotlineValue);
+  const hasRealZalo = isRealContactNumber(zaloValue);
+  const trimmedEmail = emailValue.trim();
+  const trimmedMapUrl = mapUrl?.trim() ?? '';
+
+  function handleBackToTop(): void {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({
+      top: 0,
+      behavior: prefersReduced ? 'auto' : 'smooth',
+    });
+  }
+
+  function renderNavNode(item: NavItem, className: string) {
+    if (renderLink) {
+      return renderLink(item, className);
+    }
+    return (
+      <a key={item.key} href={item.href} className={className}>
+        {item.label}
+      </a>
+    );
+  }
+
+  const linkClass =
+    'inline-flex min-h-11 items-center text-sm text-text-main/85 transition-colors hover:text-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary';
+
   return (
-    <footer className="mt-auto border-t border-brand-primary/15 bg-surface text-text-main">
-      <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-12 lg:px-8">
-        {/* Cột 1: Nhận diện thương hiệu */}
-        <div className="min-w-0 space-y-4 md:col-span-5">
+    <footer className="mt-auto border-t border-brand-primary/15 bg-surface-soft text-text-main">
+      {/* Dải nhấn 2 màu Emerald + Champagne Gold tách khối Footer khỏi thân trang */}
+      <div
+        className="h-1 w-full bg-gradient-to-r from-brand-primary via-brand-accent to-brand-primary"
+        aria-hidden="true"
+      />
+
+      <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8">
+        {/* Cột 1: Nhận diện & CTA Liên hệ */}
+        <div className="min-w-0 space-y-4 lg:col-span-4">
           <div className="flex items-center gap-3.5">
-            {logo}
+            <div className="shrink-0 rounded-xl border border-brand-primary/12 bg-surface p-1.5 shadow-xs">
+              {logo}
+            </div>
             <div className="min-w-0">
               <p className="break-words text-base font-bold leading-snug text-brand-primary">
                 {companyName}
@@ -56,73 +135,156 @@ export function Footer({
               <p className="mt-0.5 text-sm font-medium text-brand-secondary">{slogan}</p>
             </div>
           </div>
+
           {description ? (
-            <p className="max-w-sm text-sm leading-relaxed text-text-main/75">{description}</p>
+            <p className="max-w-sm text-sm leading-relaxed text-text-main/80">{description}</p>
           ) : null}
+
+          <div className="pt-1">
+            {renderNavNode(
+              { key: 'footer-cta-contact', href: contactHref, label: contactCtaLabel },
+              'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-brand-primary px-5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary'
+            )}
+          </div>
         </div>
 
-        {/* Cột 2: Liên kết điều hướng */}
-        <div className="min-w-0 space-y-3 md:col-span-3">
-          <h2 className="text-sm font-semibold text-brand-primary">{navigationTitle}</h2>
-          <ul className="space-y-1">
-            {navItems.map((item) => {
-              const linkClass =
-                'inline-flex min-h-11 items-center text-sm text-text-main/80 transition-colors hover:text-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary';
-              return (
-                <li key={item.key}>
-                  {renderLink ? (
-                    renderLink(item, linkClass)
-                  ) : (
-                    <a href={item.href} className={linkClass}>
-                      {item.label}
-                    </a>
-                  )}
-                </li>
-              );
-            })}
+        {/* Cột 2: Hệ sinh thái */}
+        <div className="min-w-0 lg:col-span-3">
+          <h2 className="text-sm font-bold text-brand-primary">{ecosystemTitle}</h2>
+          <div className="mt-2 mb-3 h-0.5 w-8 bg-brand-accent" aria-hidden="true" />
+          <ul className="space-y-0.5">
+            {ecosystemItems.map((item) => (
+              <li key={item.key}>{renderNavNode(item, linkClass)}</li>
+            ))}
           </ul>
         </div>
 
-        {/* Cột 3: Thông tin liên hệ */}
-        <div className="min-w-0 space-y-3 md:col-span-4">
-          <h2 className="text-sm font-semibold text-brand-primary">{contactTitle}</h2>
-          <ul className="space-y-2.5 text-sm text-text-main/85">
+        {/* Cột 3: Điều hướng */}
+        <div className="min-w-0 lg:col-span-2">
+          <h2 className="text-sm font-bold text-brand-primary">{navigationTitle}</h2>
+          <div className="mt-2 mb-3 h-0.5 w-8 bg-brand-accent" aria-hidden="true" />
+          <ul className="space-y-0.5">
+            {navItems.map((item) => (
+              <li key={item.key}>{renderNavNode(item, linkClass)}</li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Cột 4: Thông tin liên hệ */}
+        <div className="min-w-0 lg:col-span-3">
+          <h2 className="text-sm font-bold text-brand-primary">{contactTitle}</h2>
+          <div className="mt-2 mb-3 h-0.5 w-8 bg-brand-accent" aria-hidden="true" />
+          <ul className="space-y-3 text-sm text-text-main/85">
             <li className="flex items-start gap-2.5">
               <Phone className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
-              <span>
-                <strong className="font-medium text-text-main">{hotlineLabel}:</strong>{' '}
-                {hotlineValue}
-              </span>
+              <div className="min-w-0">
+                <span className="font-medium text-text-main">{hotlineLabel}:</span>{' '}
+                {hasRealHotline ? (
+                  <a
+                    href={`tel:${extractDigits(hotlineValue)}`}
+                    className="font-semibold text-brand-primary hover:underline"
+                  >
+                    {hotlineValue}
+                  </a>
+                ) : (
+                  <span>{hotlineValue}</span>
+                )}
+              </div>
             </li>
+
             <li className="flex items-start gap-2.5">
-              <MessageCircle
-                className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary"
-                aria-hidden="true"
-              />
-              <span>
-                <strong className="font-medium text-text-main">{zaloLabel}:</strong> {zaloValue}
-              </span>
+              <ZaloBadgeIcon />
+              <div className="min-w-0">
+                <span className="font-medium text-text-main">{zaloLabel}:</span>{' '}
+                {hasRealZalo ? (
+                  <a
+                    href={`https://zalo.me/${extractDigits(zaloValue)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-brand-secondary hover:underline"
+                  >
+                    {zaloValue}
+                  </a>
+                ) : (
+                  renderNavNode(
+                    { key: 'footer-zalo-fallback', href: contactHref, label: zaloValue },
+                    'text-text-main/85 hover:text-brand-primary hover:underline'
+                  )
+                )}
+              </div>
             </li>
+
             <li className="flex items-start gap-2.5">
               <Mail className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
-              <span className="break-all">
-                <strong className="font-medium text-text-main">{emailLabel}:</strong> {emailValue}
-              </span>
+              <div className="min-w-0 break-all">
+                <span className="font-medium text-text-main">{emailLabel}:</span>{' '}
+                {trimmedEmail ? (
+                  <a
+                    href={`mailto:${trimmedEmail}`}
+                    className="font-medium text-brand-secondary hover:underline"
+                  >
+                    {trimmedEmail}
+                  </a>
+                ) : (
+                  <span className="italic text-text-main/65">{updatingLabel}</span>
+                )}
+              </div>
             </li>
+
             <li className="flex items-start gap-2.5">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
-              <span>
-                <strong className="font-medium text-text-main">{addressLabel}:</strong>{' '}
-                {addressValue}
-              </span>
+              <div className="min-w-0 space-y-1">
+                <p className="break-words leading-relaxed">
+                  <span className="font-medium text-text-main">{addressLabel}:</span> {addressValue}
+                </p>
+                {trimmedMapUrl ? (
+                  <a
+                    href={trimmedMapUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-9 cursor-pointer items-center gap-1 text-xs font-semibold text-brand-secondary hover:text-brand-primary hover:underline"
+                  >
+                    <span>{viewMapLabel}</span>
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                ) : null}
+              </div>
             </li>
+
+            {workingHoursLabel && workingHoursValue ? (
+              <li className="flex items-start gap-2.5">
+                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
+                <span className="break-words">
+                  <span className="font-medium text-text-main">{workingHoursLabel}:</span>{' '}
+                  {workingHoursValue}
+                </span>
+              </li>
+            ) : null}
           </ul>
         </div>
       </div>
 
-      <div className="border-t border-brand-primary/10 bg-surface-soft/70">
-        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-text-main/70 sm:px-6 lg:px-8">
+      {/* Thanh đáy Copyright nền Emerald đậm nổi bật */}
+      <div className="bg-brand-primary text-white/90">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 pr-20 text-xs sm:px-6 lg:px-8 lg:pr-24">
           <p>{copyrightText}</p>
+
+          <div className="flex flex-wrap items-center gap-4">
+            {renderNavNode(
+              { key: 'footer-bottom-privacy', href: privacyHref, label: privacyLabel },
+              'inline-flex min-h-11 items-center text-white/90 underline-offset-4 hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-white'
+            )}
+
+            <button
+              type="button"
+              onClick={handleBackToTop}
+              aria-label={backToTopLabel}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg bg-white/12 px-3 font-semibold text-white transition-colors hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white"
+            >
+              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{backToTopLabel}</span>
+            </button>
+          </div>
         </div>
       </div>
     </footer>
