@@ -1,9 +1,14 @@
 import Link from 'next/link';
 import { ArrowLeft, Calendar, User } from 'lucide-react';
-import type { Locale, PostWithRelations } from '@hungphu/shared';
+import {
+  type Locale,
+  type PostWithRelations,
+  SITE_PLACEHOLDER_CONFIG,
+} from '@hungphu/shared';
 import { SafeBrandImage } from '@/src/components/SafeBrandImage';
 import { getDictionary } from '@/src/i18n/dictionaries';
 import { getEcosystemDetailPath, getNewsListPath } from '@/src/i18n/routes';
+import { getSiteUrl, JsonLd } from '@/src/lib/seo';
 
 interface NewsDetailViewProps {
   locale: Locale;
@@ -33,9 +38,44 @@ export function NewsDetailView({ locale, post }: NewsDetailViewProps) {
   const excerpt = locale === 'vi' ? post.excerptVi : post.excerptEn;
   const content = locale === 'vi' ? post.contentVi : post.contentEn;
   const dateLabel = formatPublishedDate(post.publishedAt ?? post.createdAt, locale);
+  const siteUrl = getSiteUrl();
+  const companyName =
+    locale === 'vi'
+      ? SITE_PLACEHOLDER_CONFIG.companyNameVi
+      : SITE_PLACEHOLDER_CONFIG.companyNameEn;
+  const rawImage = post.thumbnailUrl?.trim() || FALLBACK_COVER;
+  const imageUrl = rawImage.startsWith('http') ? rawImage : `${siteUrl}${rawImage}`;
+
+  const articleJsonLd: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: title,
+    description: (excerpt || content.slice(0, 160)).trim(),
+    image: [imageUrl],
+    datePublished: post.publishedAt ?? post.createdAt,
+    dateModified: post.updatedAt ?? post.publishedAt ?? post.createdAt,
+    author: post.author
+      ? {
+          '@type': 'Person',
+          name: post.author.fullName,
+        }
+      : {
+          '@type': 'Organization',
+          name: companyName,
+        },
+    publisher: {
+      '@type': 'Organization',
+      name: companyName,
+      logo: {
+        '@type': 'ImageObject',
+        url: `${siteUrl}/images/hung-phu-logo.webp`,
+      },
+    },
+  };
 
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+      <JsonLd data={articleJsonLd} />
       <Link
         href={getNewsListPath(locale)}
         className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand-secondary hover:text-brand-primary"
