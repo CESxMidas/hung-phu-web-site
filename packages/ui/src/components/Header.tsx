@@ -250,8 +250,8 @@ export function Header({
       <div
         id="mobile-primary-drawer"
         aria-hidden={!mobileMenuOpen}
-        className={`fixed inset-0 z-50 lg:hidden ${
-          mobileMenuOpen ? 'visible' : 'invisible pointer-events-none'
+        className={`fixed inset-0 z-50 transition-[visibility] duration-300 motion-reduce:transition-none lg:hidden ${
+          mobileMenuOpen ? 'visible delay-0' : 'invisible pointer-events-none delay-300'
         }`}
       >
         <div
