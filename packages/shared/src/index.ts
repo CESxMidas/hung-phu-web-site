@@ -1041,17 +1041,17 @@ export const DEFAULT_ABOUT_PAGE: AboutPage = {
       labelEn: 'Days open weekly',
     },
     {
-      value: '+2',
-      labelVi: 'Mảng Du lịch & Khách sạn sắp mở rộng',
-      labelEn: 'Upcoming Travel & Hotel services',
+      value: 'Lữ hành',
+      labelVi: 'Mảng du lịch sắp mở rộng',
+      labelEn: 'Upcoming travel & tours',
     },
   ],
   visionTitleVi: 'Tầm nhìn',
   visionTitleEn: 'Vision',
   visionBodyVi:
-    'Trở thành tổ hợp dịch vụ đô thị đáng tin cậy tại địa phương, nơi mọi nhu cầu ẩm thực, mua sắm, gặp gỡ và du lịch – lưu trú đều được kết nối gọn trong một hệ sinh thái thống nhất.',
+    'Trở thành tổ hợp dịch vụ đô thị đáng tin cậy tại địa phương, nơi mọi nhu cầu ẩm thực, mua sắm, gặp gỡ và du lịch – lữ hành được kết nối gọn trong một hệ sinh thái thống nhất.',
   visionBodyEn:
-    'To become a trusted neighborhood service hub where dining, daily retail, social gatherings, and upcoming hospitality experiences connect seamlessly in one ecosystem.',
+    'To become a trusted neighborhood service hub where dining, daily retail, social gatherings, and travel experiences connect seamlessly in one ecosystem.',
   missionTitleVi: 'Sứ mệnh',
   missionTitleEn: 'Mission',
   missionBodyVi:
@@ -1094,25 +1094,25 @@ export const DEFAULT_ABOUT_PAGE: AboutPage = {
   ],
   futurePlans: [
     {
-      titleVi: 'Du lịch lữ hành',
+      titleVi: 'Du lịch & Lữ hành',
       titleEn: 'Travel & Tours',
       descriptionVi:
-        'Phát triển dịch vụ tư vấn hành trình, tour tham quan miệt vườn và kết nối trải nghiệm nghỉ dưỡng cho cư dân cùng du khách.',
+        'Mảng dịch vụ sắp mở rộng: tư vấn hành trình, tour tham quan miệt vườn và kết nối trải nghiệm nghỉ dưỡng cho cư dân cùng du khách.',
       descriptionEn:
-        'Curating regional tours, Mekong Delta itineraries, and convenient travel planning for residents and visitors.',
-      statusLabelVi: 'Đang phát triển',
-      statusLabelEn: 'In development',
+        'Upcoming expansion: curating regional tours, Mekong Delta itineraries, and convenient travel planning for residents and visitors.',
+      statusLabelVi: 'Sắp mở rộng',
+      statusLabelEn: 'Upcoming expansion',
       linkType: 'CONTACT',
     },
     {
-      titleVi: 'Khách sạn Hưng Phú',
-      titleEn: 'Hung Phu Hotel',
+      titleVi: 'Khách sạn đối tác liên kết',
+      titleEn: 'Partner Hotel',
       descriptionVi:
-        'Bổ sung không gian lưu trú tiện nghi phục vụ khách công tác, đối tác và gia đình đến tham dự sự kiện tại khu đô thị.',
+        'Khách sạn thuộc đơn vị liên kết đã hoạt động ổn định với website riêng; hệ sinh thái Hưng Phú phối hợp hỗ trợ ẩm thực, cà phê và tiệc cho khách lưu trú.',
       descriptionEn:
-        'Adding comfortable accommodation for business travelers, partners, and families visiting Hung Phu Urban Area.',
-      statusLabelVi: 'Đang phát triển',
-      statusLabelEn: 'In development',
+        'An operating partner hotel managed by a separate company with its own website; Hung Phu venues coordinate coffee, dining, and event support for staying guests.',
+      statusLabelVi: 'Đang hoạt động · Liên kết',
+      statusLabelEn: 'Operating · Partner',
       linkType: 'HOTEL_SETTING',
     },
   ],

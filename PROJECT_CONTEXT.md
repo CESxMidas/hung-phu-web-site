@@ -4,7 +4,7 @@
 > Cập nhật: 18/12/2026.
 
 ## 1. Dự án
-Website giới thiệu hệ sinh thái của Công ty TNHH Đầu tư – Dịch vụ – Du lịch Hưng Phú: Cà phê Lomora, Siêu thị EcoMax Hưng Phú, Gà rán Five Star, Tiệc cưới (dữ liệu chưa có, tạm hiển thị "Đang cập nhật"). Tương lai: Du lịch lữ hành, Khách sạn (khách sạn có website riêng, chỉ đặt liên kết).
+Website giới thiệu hệ sinh thái của Công ty TNHH Đầu tư – Dịch vụ – Du lịch Hưng Phú: Cà phê Lomora, Siêu thị EcoMax Hưng Phú, Gà rán Five Star, Nhà hàng Tiệc cưới Eco Garden (dữ liệu chưa có, tạm hiển thị "Đang cập nhật"). Phối hợp hỗ trợ khách từ hệ thống Khách sạn đối tác (thuộc công ty khác, đang hoạt động và có website riêng, chỉ đặt liên kết). Mảng sắp mở rộng: Du lịch & Lữ hành.
 - Mục tiêu: quảng bá, không bán hàng online. Khách chính: cư dân khu đô thị Hưng Phú, chủ yếu dùng điện thoại.
 - Người làm: **một lập trình viên (solo)**, làm việc bằng tiếng Việt, báo cáo tiến độ hằng ngày cho Tổng giám đốc qua Zalo.
 - Mốc: bắt đầu code 10/12/2026, chạy chính thức dự kiến 06/01/2027. Tổng giám đốc duyệt và nghiệm thu.

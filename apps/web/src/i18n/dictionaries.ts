@@ -416,9 +416,9 @@ export function getDictionary(locale: Locale): WebDictionary {
         ecosystemSubtitle:
           'Explore the service destinations already open daily at Hung Phu Urban Area.',
         ecosystemViewAll: 'View all venues',
-        futureTitle: 'Upcoming Expansion',
+        futureTitle: 'Partner Services & Expansion',
         futureSubtitle:
-          'Additional hospitality and travel services planned to serve residents and visitors.',
+          'Coordinating services for guests of our operating partner hotel alongside our upcoming Travel & Tours arm.',
         hotelDetailCta: 'Visit hotel website',
         contactCoopCta: 'Contact for details',
         locationTitle: 'Visit Hung Phu Urban Area',
@@ -655,9 +655,9 @@ export function getDictionary(locale: Locale): WebDictionary {
       ecosystemSubtitle:
         'Các điểm đến cà phê, siêu thị, ẩm thực và tiệc cưới đang phục vụ cư dân mỗi ngày.',
       ecosystemViewAll: 'Xem tất cả đơn vị',
-      futureTitle: 'Định hướng mở rộng',
+      futureTitle: 'Liên kết dịch vụ & Định hướng mở rộng',
       futureSubtitle:
-        'Các mảng dịch vụ Du lịch lữ hành và Khách sạn đang chuẩn bị hoàn thiện cho giai đoạn tiếp theo.',
+        'Phối hợp phục vụ khách từ hệ thống khách sạn đối tác đang hoạt động và chuẩn bị mở rộng mảng Du lịch – Lữ hành.',
       hotelDetailCta: 'Xem website Khách sạn',
       contactCoopCta: 'Liên hệ tìm hiểu',
       locationTitle: 'Vị trí & Kết nối trực tiếp',

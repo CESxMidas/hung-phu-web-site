@@ -755,10 +755,11 @@ export default function AdminAboutPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-lg font-semibold text-brand-primary">
-                4. Định hướng mở rộng ({futurePlans.length}/4)
+                4. Liên kết dịch vụ &amp; Định hướng mở rộng ({futurePlans.length}/4)
               </h2>
               <p className="mt-0.5 text-xs text-text-main/70">
-                Giới thiệu các mảng dịch vụ tương lai (như Du lịch lữ hành, Khách sạn). Nếu chọn{' '}
+                Giới thiệu mảng sắp mở rộng (như Du lịch &amp; Lữ hành) và đơn vị đối tác liên kết
+                (Khách sạn đang hoạt động thuộc công ty khác, có website riêng). Nếu chọn{' '}
                 <em>Dùng link Khách sạn ở Cài đặt</em>, nút xem website sẽ tự động bật khi đã nhập
                 địa chỉ website khách sạn tại mục Cài đặt thông tin.
               </p>
