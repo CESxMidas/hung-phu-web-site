@@ -142,6 +142,13 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
     autoplayPlugin ? [autoplayPlugin] : []
   );
 
+  const resetAutoplay = useCallback(() => {
+    const autoplay = emblaApi?.plugins()?.autoplay as
+      | { reset?: () => void }
+      | undefined;
+    autoplay?.reset?.();
+  }, [emblaApi]);
+
   useEffect(() => {
     if (!emblaApi) {
       return;
@@ -152,12 +159,14 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
     };
 
     emblaApi.on('select', onSelect);
+    emblaApi.on('pointerUp', resetAutoplay);
     onSelect();
 
     return () => {
       emblaApi.off('select', onSelect);
+      emblaApi.off('pointerUp', resetAutoplay);
     };
-  }, [emblaApi]);
+  }, [emblaApi, resetAutoplay]);
 
   useEffect(() => {
     emblaApi?.reInit();
@@ -165,17 +174,20 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
 
   const scrollPrev = useCallback(() => {
     emblaApi?.scrollPrev();
-  }, [emblaApi]);
+    resetAutoplay();
+  }, [emblaApi, resetAutoplay]);
 
   const scrollNext = useCallback(() => {
     emblaApi?.scrollNext();
-  }, [emblaApi]);
+    resetAutoplay();
+  }, [emblaApi, resetAutoplay]);
 
   const scrollTo = useCallback(
     (index: number) => {
       emblaApi?.scrollTo(index);
+      resetAutoplay();
     },
-    [emblaApi]
+    [emblaApi, resetAutoplay]
   );
 
   // Fallback an toàn khi chưa có banner nào hoặc API đang tạm ngưng
