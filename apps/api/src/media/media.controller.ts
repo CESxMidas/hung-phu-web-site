@@ -1,6 +1,6 @@
 import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiOkResponse, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
-import { UploadSignatureRequestSchema } from '@hungphu/shared';
+import { type MediaFolder, UploadSignatureRequestSchema } from '@hungphu/shared';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { ACCESS_TOKEN_COOKIE_NAME } from '../common/cookies';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -18,7 +18,7 @@ export class MediaController {
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ description: 'Return signed Cloudinary parameters for upload' })
   createUploadSignature(
-    @Body(new ZodValidationPipe(UploadSignatureRequestSchema)) body?: { folder?: 'hungphu/avatars' | 'hungphu/ecosystems' | 'hungphu/posts' }
+    @Body(new ZodValidationPipe(UploadSignatureRequestSchema)) body?: { folder?: MediaFolder }
   ): CloudinaryUploadSignature {
     return this.mediaService.createUploadSignature(body?.folder ?? 'hungphu/avatars');
   }

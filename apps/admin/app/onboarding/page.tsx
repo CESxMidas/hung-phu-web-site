@@ -13,14 +13,7 @@ import {
 } from '@hungphu/shared';
 import { Button } from '@hungphu/ui';
 import { ApiError, apiFetch } from '@/lib/api-client';
-
-interface UploadSignatureResponse {
-  signature: string;
-  timestamp: number;
-  cloudName: string;
-  apiKey: string;
-  folder: string;
-}
+import { uploadSingleImage } from '@/lib/cloudinary-upload';
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -91,42 +84,11 @@ export default function OnboardingPage() {
     if (!file) {
       return;
     }
-    if (!file.type.startsWith('image/')) {
-      toast.error('Vui lòng chọn tệp hình ảnh hợp lệ.');
-      return;
-    }
 
     setUploading(true);
     try {
-      const sig = await apiFetch<UploadSignatureResponse>('/media/upload-signature', {
-        method: 'POST',
-      });
-
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('api_key', sig.apiKey);
-      formData.append('timestamp', String(sig.timestamp));
-      formData.append('signature', sig.signature);
-      formData.append('folder', sig.folder);
-
-      const uploadRes = await fetch(
-        `https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`,
-        {
-          method: 'POST',
-          body: formData,
-        }
-      );
-
-      if (!uploadRes.ok) {
-        throw new Error('Tải ảnh lên Cloudinary thất bại.');
-      }
-
-      const uploaded = (await uploadRes.json()) as { secure_url?: string };
-      if (!uploaded.secure_url) {
-        throw new Error('Cloudinary không trả về URL ảnh.');
-      }
-
-      setValue('avatarUrl', uploaded.secure_url, { shouldValidate: true });
+      const uploadedUrl = await uploadSingleImage(file, { folder: 'hungphu/avatars' });
+      setValue('avatarUrl', uploadedUrl, { shouldValidate: true });
       toast.success('Tải ảnh đại diện thành công.');
     } catch (error) {
       toast.error(

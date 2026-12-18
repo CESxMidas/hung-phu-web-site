@@ -29,18 +29,16 @@ import {
 import { Button } from '@hungphu/ui';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import {
+  type BatchUploadProgress,
+  uploadBatchImages,
+  uploadSingleImage,
+  validateRawImageFile,
+} from '@/lib/cloudinary-upload';
+import {
   fromVnDatetimeLocalToIso,
   isFutureDate,
   toVnDatetimeLocal,
 } from '@/lib/vn-datetime';
-
-interface UploadSignatureResponse {
-  signature: string;
-  timestamp: number;
-  cloudName: string;
-  apiKey: string;
-  folder: string;
-}
 
 type VisibilityMode = 'VISIBLE_NOW' | 'HIDDEN' | 'SCHEDULED';
 
@@ -48,8 +46,6 @@ interface EcosystemFormProps {
   mode: 'create' | 'edit';
   initialData?: Brand;
 }
-
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 function resolveInitialVisibility(data?: Brand): VisibilityMode {
   if (!data) {
@@ -62,34 +58,6 @@ function resolveInitialVisibility(data?: Brand): VisibilityMode {
     return 'SCHEDULED';
   }
   return 'VISIBLE_NOW';
-}
-
-async function uploadEcosystemFile(file: File, sig: UploadSignatureResponse): Promise<string> {
-  const formData = new FormData();
-  formData.append('file', file);
-  formData.append('api_key', sig.apiKey);
-  formData.append('timestamp', String(sig.timestamp));
-  formData.append('signature', sig.signature);
-  formData.append('folder', sig.folder);
-
-  const uploadResponse = await fetch(
-    `https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`,
-    {
-      method: 'POST',
-      body: formData,
-    }
-  );
-
-  if (!uploadResponse.ok) {
-    throw new Error(`Không thể tải ảnh "${file.name}" lên Cloudinary.`);
-  }
-
-  const uploaded = (await uploadResponse.json()) as { secure_url?: string };
-  if (!uploaded.secure_url) {
-    throw new Error('Phản hồi tải ảnh không hợp lệ.');
-  }
-
-  return uploaded.secure_url;
 }
 
 export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
@@ -110,7 +78,7 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
   );
   const [showManualUrl, setShowManualUrl] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
-  const [galleryProgress, setGalleryProgress] = useState<string | null>(null);
+  const [galleryProgress, setGalleryProgress] = useState<BatchUploadProgress | null>(null);
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -127,28 +95,11 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
       return;
     }
 
-    if (!file.type.startsWith('image/')) {
-      toast.error('Vui lòng chọn tệp ảnh hợp lệ (JPG, PNG, WebP).');
-      event.target.value = '';
-      return;
-    }
-
-    if (file.size > MAX_IMAGE_BYTES) {
-      toast.error('Ảnh vượt quá dung lượng tối đa 5MB.');
-      event.target.value = '';
-      return;
-    }
-
     setUploadingCover(true);
     try {
-      const sig = await apiFetch<UploadSignatureResponse>('/media/upload-signature', {
-        method: 'POST',
-        body: JSON.stringify({ folder: 'hungphu/ecosystems' }),
-      });
-
-      const uploadedUrl = await uploadEcosystemFile(file, sig);
+      const uploadedUrl = await uploadSingleImage(file, { folder: 'hungphu/ecosystems' });
       setLogoUrl(uploadedUrl);
-      toast.success('Đã tải ảnh bìa chính.');
+      toast.success('Đã tối ưu và tải ảnh bìa chính.');
     } catch (error) {
       if (error instanceof ApiError && error.status === 503) {
         setShowManualUrl(true);
@@ -185,42 +136,56 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
       return;
     }
 
-    const invalidType = files.find((file) => !file.type.startsWith('image/'));
-    if (invalidType) {
-      toast.error(`Tệp "${invalidType.name}" không phải hình ảnh hợp lệ.`);
-      event.target.value = '';
-      return;
-    }
-
-    const oversized = files.find((file) => file.size > MAX_IMAGE_BYTES);
-    if (oversized) {
-      toast.error(`Ảnh "${oversized.name}" vượt quá dung lượng tối đa 5MB.`);
-      event.target.value = '';
-      return;
-    }
-
-    setGalleryProgress(`Đang tải 0/${files.length} ảnh...`);
     try {
-      const sig = await apiFetch<UploadSignatureResponse>('/media/upload-signature', {
-        method: 'POST',
-        body: JSON.stringify({ folder: 'hungphu/ecosystems' }),
+      for (const file of files) {
+        validateRawImageFile(file);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Tệp ảnh không hợp lệ.');
+      event.target.value = '';
+      return;
+    }
+
+    setGalleryProgress({
+      completed: 0,
+      total: files.length,
+      succeeded: 0,
+      failed: 0,
+      orderedUrls: [],
+    });
+
+    let lastBatchSet = new Set<string>();
+    try {
+      const result = await uploadBatchImages(files, {
+        folder: 'hungphu/ecosystems',
+        concurrency: 4,
+        onProgress: (progress) => {
+          setGalleryProgress(progress);
+          if (progress.orderedUrls.length > 0) {
+            setGalleryUrls((prev) => {
+              const preserved = prev.filter((url) => !lastBatchSet.has(url));
+              lastBatchSet = new Set(progress.orderedUrls);
+              return Array.from(new Set([...preserved, ...progress.orderedUrls])).slice(
+                0,
+                MAX_ECOSYSTEM_GALLERY_IMAGES
+              );
+            });
+          }
+        },
       });
 
-      const uploadedBatch: string[] = [];
-      for (let idx = 0; idx < files.length; idx += 1) {
-        const file = files[idx];
-        if (!file) {
-          continue;
+      if (result.failed.length === 0) {
+        toast.success(`Đã tối ưu và thêm ${result.urls.length} ảnh vào thư viện.`);
+      } else {
+        const failedNames = result.failed.map((item) => item.fileName).join(', ');
+        if (result.urls.length > 0) {
+          toast.warning(
+            `Đã thêm ${result.urls.length}/${files.length} ảnh. Tệp lỗi cần tải lại: ${failedNames}`
+          );
+        } else {
+          toast.error(`Không thể tải ảnh: ${failedNames}`);
         }
-        setGalleryProgress(`Đang tải ${idx + 1}/${files.length} ảnh...`);
-        const secureUrl = await uploadEcosystemFile(file, sig);
-        uploadedBatch.push(secureUrl);
       }
-
-      setGalleryUrls((prev) =>
-        Array.from(new Set([...prev, ...uploadedBatch])).slice(0, MAX_ECOSYSTEM_GALLERY_IMAGES)
-      );
-      toast.success(`Đã thêm ${uploadedBatch.length} ảnh vào thư viện.`);
     } catch (error) {
       if (error instanceof ApiError && error.status === 503) {
         toast.error('Cloudinary chưa được cấu hình trên máy chủ.');
@@ -381,7 +346,7 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
             <div>
               <p className="text-sm font-semibold text-brand-primary">Ảnh bìa chính (4:3)</p>
               <p className="mt-0.5 text-xs text-text-main/70">
-                Hiển thị trên Trang chủ và làm ảnh đầu tiên ở trang Chi tiết (JPG, PNG, WebP, tối đa 5MB).
+                Hiển thị trên Trang chủ và làm ảnh đầu tiên ở trang Chi tiết (tự tối ưu WebP, ảnh gốc tối đa 15MB).
               </p>
             </div>
 
@@ -470,7 +435,11 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
                 ) : (
                   <Images className="h-4 w-4" aria-hidden="true" />
                 )}
-                <span>{galleryProgress ?? 'Chọn nhiều ảnh'}</span>
+                <span>
+                  {galleryProgress
+                    ? `Đang tải ${galleryProgress.completed}/${galleryProgress.total}...`
+                    : 'Chọn nhiều ảnh'}
+                </span>
                 <input
                   type="file"
                   accept="image/*"
@@ -481,6 +450,32 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
                 />
               </label>
             </div>
+
+            {galleryProgress ? (
+              <div className="space-y-1.5 rounded-lg border border-brand-primary/15 bg-surface p-2.5">
+                <div className="flex items-center justify-between text-xs font-medium text-brand-primary">
+                  <span>
+                    Đang tối ưu WebP & tải lên ({galleryProgress.completed}/{galleryProgress.total} ảnh)
+                  </span>
+                  <span>
+                    {Math.round(
+                      (galleryProgress.completed / Math.max(1, galleryProgress.total)) * 100
+                    )}
+                    %
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-surface-soft">
+                  <div
+                    className="h-full rounded-full bg-brand-primary motion-safe:transition-[width] motion-safe:duration-300 motion-reduce:transition-none"
+                    style={{
+                      width: `${Math.round(
+                        (galleryProgress.completed / Math.max(1, galleryProgress.total)) * 100
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            ) : null}
 
             {galleryUrls.length > 0 ? (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

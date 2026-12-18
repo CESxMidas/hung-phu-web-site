@@ -25,15 +25,8 @@ import {
   slugifyVietnamese,
 } from '@hungphu/shared';
 import { ApiError, apiFetch } from '@/lib/api-client';
+import { uploadSingleImage } from '@/lib/cloudinary-upload';
 import { fromVnDatetimeLocalToIso, isFutureDate, toVnDatetimeLocal } from '@/lib/vn-datetime';
-
-interface UploadSignatureResponse {
-  signature: string;
-  timestamp: number;
-  cloudName: string;
-  apiKey: string;
-  folder: string;
-}
 
 interface PostFormProps {
   mode: 'create' | 'edit';
@@ -96,44 +89,12 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
     if (!file) {
       return;
     }
-    if (!file.type.startsWith('image/')) {
-      toast.error('Vui lòng chọn tệp hình ảnh hợp lệ (JPG, PNG, WebP).');
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('Ảnh vượt quá dung lượng tối đa 5MB.');
-      return;
-    }
 
     setUploadingImage(true);
     try {
-      const sig = await apiFetch<UploadSignatureResponse>('/media/upload-signature', {
-        method: 'POST',
-        body: JSON.stringify({ folder: 'hungphu/posts' }),
-      });
-
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('api_key', sig.apiKey);
-      formData.append('timestamp', String(sig.timestamp));
-      formData.append('signature', sig.signature);
-      formData.append('folder', sig.folder);
-
-      const uploadResponse = await fetch(
-        `https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`,
-        { method: 'POST', body: formData }
-      );
-      if (!uploadResponse.ok) {
-        throw new Error('Không thể tải ảnh lên Cloudinary.');
-      }
-
-      const uploaded = (await uploadResponse.json()) as { secure_url?: string };
-      if (!uploaded.secure_url) {
-        throw new Error('Phản hồi tải ảnh không hợp lệ.');
-      }
-
-      setThumbnailUrl(uploaded.secure_url);
-      toast.success('Đã tải ảnh bìa bài viết lên Cloudinary.');
+      const uploadedUrl = await uploadSingleImage(file, { folder: 'hungphu/posts' });
+      setThumbnailUrl(uploadedUrl);
+      toast.success('Đã tối ưu và tải ảnh bìa bài viết lên Cloudinary.');
     } catch (error) {
       if (error instanceof ApiError && error.status === 503) {
         setShowManualUrl(true);
