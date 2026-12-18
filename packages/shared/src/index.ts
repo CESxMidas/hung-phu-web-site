@@ -124,7 +124,7 @@ export const CreateUserRequestSchema = z.object({
   email: z.string().trim().email('Email không hợp lệ'),
   fullName: z.string().trim().min(2, 'Họ tên tối thiểu 2 ký tự').max(120),
   role: UserRoleSchema.default('EDITOR'),
-  permissions: z.array(PermissionSchema).default([]),
+  permissions: z.array(PermissionSchema).optional().default([]),
 });
 export type CreateUserRequest = z.infer<typeof CreateUserRequestSchema>;
 
@@ -282,6 +282,7 @@ export const ALLOWED_MEDIA_FOLDERS = [
   'hungphu/avatars',
   'hungphu/ecosystems',
   'hungphu/posts',
+  'hungphu/banners',
 ] as const;
 
 export const MediaFolderSchema = z.enum(ALLOWED_MEDIA_FOLDERS);
@@ -408,6 +409,18 @@ export interface DashboardSummaryResponse {
     total: number;
     publicCount: number;
     scheduledCount: number;
+    hiddenCount: number;
+  } | null;
+  contacts: {
+    total: number;
+    newCount: number;
+    failedCount: number;
+  } | null;
+  banners: {
+    total: number;
+    publicCount: number;
+    scheduledCount: number;
+    expiredCount: number;
     hiddenCount: number;
   } | null;
   pendingReview: {
@@ -734,3 +747,179 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   updatedById: null,
   updatedAt: null,
 };
+
+export const BannerDisplayModeSchema = z.enum(['IMAGE_WITH_OVERLAY', 'IMAGE_ONLY']);
+export type BannerDisplayMode = z.infer<typeof BannerDisplayModeSchema>;
+
+export const BannerPlacementSchema = z.enum(['HOME_HERO']);
+export type BannerPlacement = z.infer<typeof BannerPlacementSchema>;
+
+export const BannerTextAlignSchema = z.enum(['LEFT', 'CENTER']);
+export type BannerTextAlign = z.infer<typeof BannerTextAlignSchema>;
+
+export function isSafeHref(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return true;
+  }
+  if (trimmed.startsWith('/')) {
+    return !trimmed.startsWith('//');
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+const SafeHrefOptionalSchema = z
+  .string()
+  .trim()
+  .max(500, 'Liên kết tối đa 500 ký tự')
+  .refine(
+    (val) => val === '' || isSafeHref(val),
+    'Liên kết chỉ chấp nhận đường dẫn nội bộ (/...) hoặc http(s)://'
+  )
+  .nullable()
+  .optional();
+
+const OptionalImageUrlSchema = z
+  .string()
+  .trim()
+  .url('URL ảnh không hợp lệ')
+  .or(z.literal(''))
+  .nullable()
+  .optional();
+
+const OptionalBannerTextSchema = z.string().trim().max(500).nullable().optional();
+const OptionalBannerDateSchema = z.coerce.date().nullable().optional();
+
+export const BannerSchema = z.object({
+  id: z.string().uuid(),
+  placement: BannerPlacementSchema,
+  displayMode: BannerDisplayModeSchema,
+  imageUrlVi: z.string().url(),
+  imageUrlEn: z.string().url().nullable().optional(),
+  mobileImageUrlVi: z.string().url().nullable().optional(),
+  mobileImageUrlEn: z.string().url().nullable().optional(),
+  badgeVi: z.string().nullable().optional(),
+  badgeEn: z.string().nullable().optional(),
+  titleVi: z.string().min(1),
+  titleEn: z.string().min(1),
+  subtitleVi: z.string().nullable().optional(),
+  subtitleEn: z.string().nullable().optional(),
+  ctaLabelVi: z.string().nullable().optional(),
+  ctaLabelEn: z.string().nullable().optional(),
+  ctaHref: z.string().nullable().optional(),
+  secondaryCtaLabelVi: z.string().nullable().optional(),
+  secondaryCtaLabelEn: z.string().nullable().optional(),
+  secondaryCtaHref: z.string().nullable().optional(),
+  openInNewTab: z.boolean().default(false),
+  textAlign: BannerTextAlignSchema.default('LEFT'),
+  isActive: z.boolean().default(true),
+  startAt: z.coerce.date().nullable().optional(),
+  endAt: z.coerce.date().nullable().optional(),
+  sortOrder: z.number().int().default(1),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+});
+
+export type Banner = z.infer<typeof BannerSchema>;
+
+export const CreateBannerRequestSchema = z
+  .object({
+    placement: BannerPlacementSchema.default('HOME_HERO'),
+    displayMode: BannerDisplayModeSchema.default('IMAGE_WITH_OVERLAY'),
+    imageUrlVi: z.string().trim().url('Vui lòng tải lên URL ảnh tiếng Việt hợp lệ'),
+    imageUrlEn: OptionalImageUrlSchema,
+    mobileImageUrlVi: OptionalImageUrlSchema,
+    mobileImageUrlEn: OptionalImageUrlSchema,
+    badgeVi: z.string().trim().max(120).nullable().optional(),
+    badgeEn: z.string().trim().max(120).nullable().optional(),
+    titleVi: z.string().trim().min(1, 'Vui lòng nhập tiêu đề / tên banner tiếng Việt').max(200),
+    titleEn: z.string().trim().min(1, 'Vui lòng nhập tiêu đề / tên banner tiếng Anh').max(200),
+    subtitleVi: OptionalBannerTextSchema,
+    subtitleEn: OptionalBannerTextSchema,
+    ctaLabelVi: z.string().trim().max(80).nullable().optional(),
+    ctaLabelEn: z.string().trim().max(80).nullable().optional(),
+    ctaHref: SafeHrefOptionalSchema,
+    secondaryCtaLabelVi: z.string().trim().max(80).nullable().optional(),
+    secondaryCtaLabelEn: z.string().trim().max(80).nullable().optional(),
+    secondaryCtaHref: SafeHrefOptionalSchema,
+    openInNewTab: z.boolean().default(false),
+    textAlign: BannerTextAlignSchema.default('LEFT'),
+    isActive: z.boolean().default(true),
+    startAt: OptionalBannerDateSchema,
+    endAt: OptionalBannerDateSchema,
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.startAt && data.endAt && data.endAt.getTime() <= data.startAt.getTime()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['endAt'],
+        message: 'Thời gian kết thúc phải sau thời gian bắt đầu',
+      });
+    }
+  });
+
+export type CreateBannerRequest = z.infer<typeof CreateBannerRequestSchema>;
+
+export const UpdateBannerRequestSchema = z
+  .object({
+    placement: BannerPlacementSchema.optional(),
+    displayMode: BannerDisplayModeSchema.optional(),
+    imageUrlVi: z.string().trim().url('URL ảnh tiếng Việt không hợp lệ').optional(),
+    imageUrlEn: OptionalImageUrlSchema,
+    mobileImageUrlVi: OptionalImageUrlSchema,
+    mobileImageUrlEn: OptionalImageUrlSchema,
+    badgeVi: z.string().trim().max(120).nullable().optional(),
+    badgeEn: z.string().trim().max(120).nullable().optional(),
+    titleVi: z.string().trim().min(1, 'Tiêu đề tiếng Việt không được trống').max(200).optional(),
+    titleEn: z.string().trim().min(1, 'Tiêu đề tiếng Anh không được trống').max(200).optional(),
+    subtitleVi: OptionalBannerTextSchema,
+    subtitleEn: OptionalBannerTextSchema,
+    ctaLabelVi: z.string().trim().max(80).nullable().optional(),
+    ctaLabelEn: z.string().trim().max(80).nullable().optional(),
+    ctaHref: SafeHrefOptionalSchema,
+    secondaryCtaLabelVi: z.string().trim().max(80).nullable().optional(),
+    secondaryCtaLabelEn: z.string().trim().max(80).nullable().optional(),
+    secondaryCtaHref: SafeHrefOptionalSchema,
+    openInNewTab: z.boolean().optional(),
+    textAlign: BannerTextAlignSchema.optional(),
+    isActive: z.boolean().optional(),
+    startAt: OptionalBannerDateSchema,
+    endAt: OptionalBannerDateSchema,
+    sortOrder: z.number().int().min(0).optional(),
+  })
+  .strict()
+  .refine((data) => Object.values(data).some((value) => value !== undefined), {
+    message: 'Cần cung cấp ít nhất 1 trường để cập nhật banner',
+  })
+  .superRefine((data, ctx) => {
+    if (data.startAt && data.endAt && data.endAt.getTime() <= data.startAt.getTime()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['endAt'],
+        message: 'Thời gian kết thúc phải sau thời gian bắt đầu',
+      });
+    }
+  });
+
+export type UpdateBannerRequest = z.infer<typeof UpdateBannerRequestSchema>;
+
+export const ReorderBannersRequestSchema = z
+  .object({
+    items: z
+      .array(
+        z.object({
+          id: z.string().uuid(),
+          sortOrder: z.number().int().min(0),
+        })
+      )
+      .min(1),
+  })
+  .strict();
+
+export type ReorderBannersRequest = z.infer<typeof ReorderBannersRequestSchema>;

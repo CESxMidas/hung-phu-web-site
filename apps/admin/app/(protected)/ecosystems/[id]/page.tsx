@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { Brand } from '@hungphu/shared';
-import { useAdminSession } from '@/components/AdminSessionProvider';
 import { EcosystemForm } from '@/components/ecosystems/EcosystemForm';
 import { FormSkeleton } from '@/components/ui/Skeletons';
 import { ApiError, apiFetch } from '@/lib/api-client';
@@ -14,7 +13,6 @@ export default function EditEcosystemPage() {
   usePageTitle('Chỉnh sửa Hệ sinh thái');
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { user } = useAdminSession();
   const [item, setItem] = useState<Brand | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -23,14 +21,6 @@ export default function EditEcosystemPage() {
     let active = true;
 
     async function loadData(): Promise<void> {
-      if (user.role !== 'ADMIN' && !user.permissions.includes('MANAGE_BRANDS')) {
-        if (active) {
-          setErrorMessage('Bạn không có quyền chỉnh sửa Hệ sinh thái.');
-          setLoading(false);
-        }
-        return;
-      }
-
       try {
         const brands = await apiFetch<Brand[]>('/admin/brands');
         if (!active) {
@@ -64,7 +54,7 @@ export default function EditEcosystemPage() {
     return () => {
       active = false;
     };
-  }, [params.id, router, user]);
+  }, [params.id, router]);
 
   return (
     <div className="space-y-6">

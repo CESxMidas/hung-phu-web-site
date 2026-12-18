@@ -14,11 +14,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ChangeEvent, type FormEvent, useState } from 'react';
 import { toast } from 'sonner';
-import {
-  type AuthUser,
-  PERMISSION_LABELS,
-  UpdateProfileRequestSchema,
-} from '@hungphu/shared';
+import { type AuthUser, UpdateProfileRequestSchema } from '@hungphu/shared';
 import { Button } from '@hungphu/ui';
 import { useAdminSession } from '@/components/AdminSessionProvider';
 import { ApiError, apiFetch } from '@/lib/api-client';
@@ -198,23 +194,16 @@ export default function AdminProfilePage() {
                   aria-hidden="true"
                 />
                 <div className="min-w-0">
-                  <dt className="text-xs text-text-main/60">Quyền được cấp</dt>
+                  <dt className="text-xs text-text-main/60">Phạm vi vai trò</dt>
                   <dd className="mt-1.5 flex flex-wrap gap-1.5">
                     {user.role === 'ADMIN' ? (
                       <span className="rounded-md bg-brand-primary/10 px-2.5 py-0.5 text-xs font-medium text-brand-primary">
-                        Toàn quyền hệ thống
+                        Quản lý (Toàn quyền hệ thống)
                       </span>
-                    ) : user.permissions.length > 0 ? (
-                      user.permissions.map((perm) => (
-                        <span
-                          key={perm}
-                          className="rounded-md bg-surface-soft px-2 py-0.5 text-xs font-medium text-text-main"
-                        >
-                          {PERMISSION_LABELS[perm]}
-                        </span>
-                      ))
                     ) : (
-                      <span className="text-xs text-text-main/60">Chưa gán quyền cụ thể</span>
+                      <span className="rounded-md bg-surface-soft px-2.5 py-0.5 text-xs font-medium text-text-main">
+                        Nhân viên (Quản lý nội dung CMS)
+                      </span>
                     )}
                   </dd>
                 </div>

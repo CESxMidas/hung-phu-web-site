@@ -3,7 +3,6 @@ import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AuthGuard } from '../auth/guards/auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { ACCESS_TOKEN_COOKIE_NAME } from '../common/cookies';
 import { PrismaService } from '../prisma/prisma.service';
@@ -33,7 +32,6 @@ describe('AdminPostsController (RBAC, review & strict DTO)', () => {
       providers: [
         AuthGuard,
         RolesGuard,
-        PermissionsGuard,
         { provide: PostsService, useValue: mockPostsService },
         { provide: JwtService, useValue: mockJwtService },
         { provide: PrismaService, useValue: mockPrisma },

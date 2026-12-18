@@ -14,26 +14,26 @@ describe('DashboardService', () => {
     profileCompleted: true,
   };
 
-  const editorWithBoth: AuthUser = {
+  const editorUser: AuthUser = {
     id: '00000000-0000-4000-8000-000000000002',
-    slug: 'editor-both',
+    slug: 'editor',
     email: 'editor@hungphu.vn',
-    fullName: 'Editor Both',
+    fullName: 'Editor Hung Phu',
     role: 'EDITOR',
-    permissions: ['MANAGE_BRANDS', 'MANAGE_POSTS'],
+    permissions: [],
     isActive: true,
     profileCompleted: true,
-  };
-
-  const editorPostsOnly: AuthUser = {
-    ...editorWithBoth,
-    id: '00000000-0000-4000-8000-000000000003',
-    permissions: ['MANAGE_POSTS'],
   };
 
   function createMockPrisma() {
     return {
       brand: {
+        count: jest.fn(),
+      },
+      contact: {
+        count: jest.fn(),
+      },
+      banner: {
         count: jest.fn(),
       },
       post: {
@@ -56,6 +56,16 @@ describe('DashboardService', () => {
       .mockResolvedValueOnce(6)
       .mockResolvedValueOnce(4)
       .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(1);
+    prisma.contact.count
+      .mockResolvedValueOnce(10)
+      .mockResolvedValueOnce(3)
+      .mockResolvedValueOnce(1);
+    prisma.banner.count
+      .mockResolvedValueOnce(4)
+      .mockResolvedValueOnce(2)
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(0)
       .mockResolvedValueOnce(1);
     prisma.post.count
       .mockResolvedValueOnce(3) // pendingPosts
@@ -100,6 +110,18 @@ describe('DashboardService', () => {
       scheduledCount: 1,
       hiddenCount: 1,
     });
+    expect(summary.contacts).toEqual({
+      total: 10,
+      newCount: 3,
+      failedCount: 1,
+    });
+    expect(summary.banners).toEqual({
+      total: 4,
+      publicCount: 2,
+      scheduledCount: 1,
+      expiredCount: 0,
+      hiddenCount: 1,
+    });
     expect(summary.pendingReview).toEqual({
       total: 5,
       pendingPosts: 3,
@@ -128,8 +150,23 @@ describe('DashboardService', () => {
     });
   });
 
-  it('scopes summary to own posts and omits pendingItems & staff for EDITOR', async () => {
+  it('returns ecosystems, contacts and own posts while omitting pendingItems & staff for EDITOR', async () => {
     const prisma = createMockPrisma();
+    prisma.brand.count
+      .mockResolvedValueOnce(4)
+      .mockResolvedValueOnce(3)
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(0);
+    prisma.contact.count
+      .mockResolvedValueOnce(7)
+      .mockResolvedValueOnce(2)
+      .mockResolvedValueOnce(0);
+    prisma.banner.count
+      .mockResolvedValueOnce(3)
+      .mockResolvedValueOnce(2)
+      .mockResolvedValueOnce(0)
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(0);
     prisma.post.count
       .mockResolvedValueOnce(5) // total
       .mockResolvedValueOnce(1) // draft
@@ -142,10 +179,27 @@ describe('DashboardService', () => {
       .mockResolvedValueOnce(1); // rejectedEdits
 
     const service = new DashboardService(prisma as unknown as PrismaService);
-    const summary = await service.getSummary(editorPostsOnly);
+    const summary = await service.getSummary(editorUser);
 
     expect(summary.scope).toBe('EDITOR');
-    expect(summary.ecosystems).toBeNull();
+    expect(summary.ecosystems).toEqual({
+      total: 4,
+      publicCount: 3,
+      scheduledCount: 1,
+      hiddenCount: 0,
+    });
+    expect(summary.contacts).toEqual({
+      total: 7,
+      newCount: 2,
+      failedCount: 0,
+    });
+    expect(summary.banners).toEqual({
+      total: 3,
+      publicCount: 2,
+      scheduledCount: 0,
+      expiredCount: 1,
+      hiddenCount: 0,
+    });
     expect(summary.pendingReview).toBeNull();
     expect(summary.posts).toBeNull();
     expect(summary.staff).toBeNull();
@@ -158,27 +212,5 @@ describe('DashboardService', () => {
       publishedCount: 2,
     });
     expect(prisma.user.count).not.toHaveBeenCalled();
-  });
-
-  it('includes ecosystem counts for EDITOR with MANAGE_BRANDS permission', async () => {
-    const prisma = createMockPrisma();
-    prisma.brand.count
-      .mockResolvedValueOnce(4)
-      .mockResolvedValueOnce(3)
-      .mockResolvedValueOnce(1)
-      .mockResolvedValueOnce(0);
-    prisma.post.count.mockResolvedValue(0);
-    prisma.postDraft.count.mockResolvedValue(0);
-
-    const service = new DashboardService(prisma as unknown as PrismaService);
-    const summary = await service.getSummary(editorWithBoth);
-
-    expect(summary.ecosystems).toEqual({
-      total: 4,
-      publicCount: 3,
-      scheduledCount: 1,
-      hiddenCount: 0,
-    });
-    expect(summary.pendingItems).toEqual([]);
   });
 });

@@ -18,9 +18,6 @@ import { toast } from 'sonner';
 import {
   type AuthUser,
   CreateUserRequestSchema,
-  PERMISSION_LABELS,
-  PERMISSIONS,
-  type Permission,
   UpdateUserRequestSchema,
   type UserRole,
   UserRoleSchema,
@@ -61,7 +58,6 @@ function UsersPageContent() {
   const [createFullName, setCreateFullName] = useState('');
   const [createEmail, setCreateEmail] = useState('');
   const [createRole, setCreateRole] = useState<UserRole>('EDITOR');
-  const [createPermissions, setCreatePermissions] = useState<Permission[]>(['MANAGE_POSTS']);
   const [creating, setCreating] = useState(false);
 
   // Hộp thoại link mời dev
@@ -72,7 +68,6 @@ function UsersPageContent() {
   const [editTarget, setEditTarget] = useState<StaffRow | null>(null);
   const [editFullName, setEditFullName] = useState('');
   const [editRole, setEditRole] = useState<UserRole>('EDITOR');
-  const [editPermissions, setEditPermissions] = useState<Permission[]>([]);
   const [savingEdit, setSavingEdit] = useState(false);
 
   const buildApiPath = useCallback(
@@ -160,25 +155,12 @@ function UsersPageContent() {
     updateQueryParams(searchInput, activeRole, activeStatus);
   }
 
-  function togglePermission(
-    perm: Permission,
-    list: Permission[],
-    setter: (next: Permission[]) => void
-  ): void {
-    if (list.includes(perm)) {
-      setter(list.filter((item) => item !== perm));
-    } else {
-      setter([...list, perm]);
-    }
-  }
-
   async function handleCreateSubmit(event: FormEvent): Promise<void> {
     event.preventDefault();
     const parsed = CreateUserRequestSchema.safeParse({
       fullName: createFullName,
       email: createEmail,
       role: createRole,
-      permissions: createRole === 'ADMIN' ? [] : createPermissions,
     });
     if (!parsed.success) {
       toast.error(parsed.error.issues[0]?.message ?? 'Thông tin chưa hợp lệ.');
@@ -205,7 +187,6 @@ function UsersPageContent() {
       setCreateFullName('');
       setCreateEmail('');
       setCreateRole('EDITOR');
-      setCreatePermissions(['MANAGE_POSTS']);
       if (res.devInviteUrl) {
         setInviteModalUrl(res.devInviteUrl);
         setCopiedInvite(false);
@@ -222,7 +203,6 @@ function UsersPageContent() {
     setEditTarget(row);
     setEditFullName(row.fullName);
     setEditRole(row.role);
-    setEditPermissions(row.permissions);
   }
 
   async function handleEditSubmit(event: FormEvent): Promise<void> {
@@ -233,7 +213,6 @@ function UsersPageContent() {
     const parsed = UpdateUserRequestSchema.safeParse({
       fullName: editFullName,
       role: editRole,
-      permissions: editRole === 'ADMIN' ? [] : editPermissions,
     });
     if (!parsed.success) {
       toast.error(parsed.error.issues[0]?.message ?? 'Thông tin cập nhật chưa hợp lệ.');
@@ -470,23 +449,11 @@ function UsersPageContent() {
                   <p className="text-sm text-text-main/80">
                     {row.email} · <code className="font-mono text-xs">{row.slug}</code>
                   </p>
-
-                  {row.role === 'EDITOR' ? (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {row.permissions.length > 0 ? (
-                        row.permissions.map((perm) => (
-                          <span
-                            key={perm}
-                            className="rounded-md bg-surface-soft px-2 py-0.5 text-xs font-medium text-text-main"
-                          >
-                            {PERMISSION_LABELS[perm]}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-xs text-text-main/60">Chưa gán quyền cụ thể</span>
-                      )}
-                    </div>
-                  ) : null}
+                  <p className="text-xs text-text-main/65">
+                    {row.role === 'ADMIN'
+                      ? 'Quản lý (Toàn quyền hệ thống)'
+                      : 'Nhân viên (Quản lý nội dung CMS)'}
+                  </p>
                 </div>
               </div>
 
@@ -601,34 +568,10 @@ function UsersPageContent() {
                   onChange={(event) => setCreateRole(event.target.value as UserRole)}
                   className="mt-1.5 min-h-11 w-full rounded-lg border border-text-main/25 bg-surface px-3.5 py-2 text-sm"
                 >
-                  <option value="EDITOR">EDITOR (Biên tập viên)</option>
-                  <option value="ADMIN">ADMIN (Toàn quyền)</option>
+                  <option value="EDITOR">Nhân viên (Quản lý nội dung CMS)</option>
+                  <option value="ADMIN">Quản lý (Toàn quyền hệ thống)</option>
                 </select>
               </div>
-
-              {createRole === 'EDITOR' ? (
-                <fieldset className="space-y-2">
-                  <legend className="text-sm font-medium text-text-main">Phân quyền chi tiết</legend>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {PERMISSIONS.map((perm) => (
-                      <label
-                        key={perm}
-                        className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-text-main/15 px-3 text-sm"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={createPermissions.includes(perm)}
-                          onChange={() =>
-                            togglePermission(perm, createPermissions, setCreatePermissions)
-                          }
-                          className="h-4 w-4 accent-brand-primary"
-                        />
-                        <span>{PERMISSION_LABELS[perm]}</span>
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              ) : null}
 
               <div className="flex justify-end gap-2 pt-2">
                 <Button variant="outline" onClick={() => setCreateOpen(false)}>
@@ -726,34 +669,10 @@ function UsersPageContent() {
                   onChange={(event) => setEditRole(event.target.value as UserRole)}
                   className="mt-1.5 min-h-11 w-full rounded-lg border border-text-main/25 bg-surface px-3.5 py-2 text-sm"
                 >
-                  <option value="EDITOR">EDITOR (Biên tập viên)</option>
-                  <option value="ADMIN">ADMIN (Toàn quyền)</option>
+                  <option value="EDITOR">Nhân viên (Quản lý nội dung CMS)</option>
+                  <option value="ADMIN">Quản lý (Toàn quyền hệ thống)</option>
                 </select>
               </div>
-
-              {editRole === 'EDITOR' ? (
-                <fieldset className="space-y-2">
-                  <legend className="text-sm font-medium text-text-main">Phân quyền chi tiết</legend>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {PERMISSIONS.map((perm) => (
-                      <label
-                        key={perm}
-                        className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-text-main/15 px-3 text-sm"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={editPermissions.includes(perm)}
-                          onChange={() =>
-                            togglePermission(perm, editPermissions, setEditPermissions)
-                          }
-                          className="h-4 w-4 accent-brand-primary"
-                        />
-                        <span>{PERMISSION_LABELS[perm]}</span>
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              ) : null}
 
               <div className="flex justify-end gap-2 pt-2">
                 <Button variant="outline" onClick={() => setEditTarget(null)}>

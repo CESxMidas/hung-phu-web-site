@@ -1,27 +1,10 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
-import { useAdminSession } from '@/components/AdminSessionProvider';
 import { EcosystemForm } from '@/components/ecosystems/EcosystemForm';
 import { usePageTitle } from '@/lib/use-page-title';
 
 export default function NewEcosystemPage() {
   usePageTitle('Thêm Hệ sinh thái');
-  const router = useRouter();
-  const { user } = useAdminSession();
-
-  const canManage = user.role === 'ADMIN' || user.permissions.includes('MANAGE_BRANDS');
-
-  useEffect(() => {
-    if (!canManage) {
-      router.replace('/dashboard');
-    }
-  }, [canManage, router]);
-
-  if (!canManage) {
-    return null;
-  }
 
   return (
     <div className="space-y-6">

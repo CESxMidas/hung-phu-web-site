@@ -1,4 +1,6 @@
 import {
+  type Banner,
+  type BannerPlacement,
   type Brand,
   DEFAULT_SITE_SETTINGS,
   type PaginatedPostsResponse,
@@ -133,6 +135,28 @@ export async function fetchPublicPostBySlug(slug: string): Promise<PostWithRelat
     return (await response.json()) as PostWithRelations;
   } catch {
     return null;
+  }
+}
+
+export async function fetchPublicBanners(
+  placement: BannerPlacement = 'HOME_HERO'
+): Promise<Banner[]> {
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/banners?placement=${encodeURIComponent(placement)}`,
+      {
+        cache: 'no-store',
+      }
+    );
+
+    if (!response.ok) {
+      return [];
+    }
+
+    const data = (await response.json()) as Banner[];
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
   }
 }
 

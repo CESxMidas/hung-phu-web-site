@@ -19,7 +19,6 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { Brand } from '@hungphu/shared';
-import { useAdminSession } from '@/components/AdminSessionProvider';
 import { TableSkeleton } from '@/components/ui/Skeletons';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { usePageTitle } from '@/lib/use-page-title';
@@ -47,7 +46,6 @@ function getEcosystemStatus(item: Brand): 'VISIBLE' | 'SCHEDULED' | 'HIDDEN' {
 export default function EcosystemsPage() {
   usePageTitle('Hệ sinh thái');
   const router = useRouter();
-  const { user } = useAdminSession();
   const [items, setItems] = useState<Brand[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -62,14 +60,6 @@ export default function EcosystemsPage() {
     let active = true;
 
     async function loadData(): Promise<void> {
-      if (user.role !== 'ADMIN' && !user.permissions.includes('MANAGE_BRANDS')) {
-        if (active) {
-          setErrorMessage('Bạn không có quyền quản lý Hệ sinh thái.');
-          setLoading(false);
-        }
-        return;
-      }
-
       try {
         const data = await apiFetch<Brand[]>('/admin/brands');
         if (active) {
@@ -98,7 +88,7 @@ export default function EcosystemsPage() {
     return () => {
       active = false;
     };
-  }, [router, user]);
+  }, [router]);
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

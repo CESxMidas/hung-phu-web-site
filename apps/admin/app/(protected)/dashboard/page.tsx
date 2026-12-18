@@ -8,7 +8,9 @@ import {
   Eye,
   FileCheck2,
   FileText,
+  GalleryHorizontal,
   Loader2,
+  Mail,
   UserCog,
   Users,
 } from 'lucide-react';
@@ -91,29 +93,41 @@ export default function AdminDashboardPage() {
     void refreshSummary();
   }
 
-  const canManageBrands = user.role === 'ADMIN' || user.permissions.includes('MANAGE_BRANDS');
-  const canManagePosts = user.role === 'ADMIN' || user.permissions.includes('MANAGE_POSTS');
   const isAdmin = user.role === 'ADMIN';
 
   const quickActions = [
+    {
+      href: '/banners',
+      title: 'Quản lý Banner',
+      description: 'Cập nhật slider Trang chủ, chọn chế độ có chữ đè hoặc ảnh thiết kế sẵn và hẹn lịch.',
+      icon: GalleryHorizontal,
+      visible: true,
+    },
     {
       href: '/ecosystems',
       title: 'Quản lý Hệ sinh thái',
       description: 'Cập nhật mô tả song ngữ Việt / Anh, ảnh đại diện 4:3, thứ tự và trạng thái hiển thị.',
       icon: Building2,
-      visible: canManageBrands,
+      visible: true,
     },
     {
       href: '/posts',
       title: 'Quản lý Bài viết',
       description: 'Soạn thảo tin tức song ngữ, gửi chờ duyệt và lên lịch xuất bản lên trang công khai.',
       icon: FileText,
-      visible: canManagePosts,
+      visible: true,
+    },
+    {
+      href: '/contacts',
+      title: 'Quản lý Liên hệ',
+      description: 'Theo dõi yêu cầu tư vấn từ khách hàng, đánh dấu đã xử lý hoặc gửi lại email thông báo.',
+      icon: Mail,
+      visible: true,
     },
     {
       href: '/users',
       title: 'Quản lý nhân viên',
-      description: 'Mời nhân viên mới, gán phân quyền chi tiết và quản lý trạng thái tài khoản.',
+      description: 'Mời nhân viên mới, gán vai trò Quản lý / Nhân viên và quản lý trạng thái tài khoản.',
       icon: Users,
       visible: isAdmin,
     },
@@ -137,18 +151,16 @@ export default function AdminDashboardPage() {
             <p className="mt-1 text-sm text-text-main/75">
               {isAdmin
                 ? 'Theo dõi toàn bộ trạng thái nội dung, hàng đợi chờ duyệt và nhân sự CMS.'
-                : 'Theo dõi nhanh các đầu việc và bài viết thuộc phạm vi quyền hạn của bạn.'}
+                : 'Theo dõi nhanh các đầu việc nội dung và bài viết của bạn trong CMS.'}
             </p>
           </div>
-          {canManagePosts ? (
-            <Link
-              href="/posts/new"
-              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white shadow-sm hover:bg-brand-primary/90"
-            >
-              <span>Viết bài mới</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          ) : null}
+          <Link
+            href="/posts/new"
+            className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white shadow-sm hover:bg-brand-primary/90"
+          >
+            <span>Viết bài mới</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
         </header>
 
         {loading ? (
@@ -276,6 +288,21 @@ export default function AdminDashboardPage() {
                   </>
                 ) : null}
 
+                {summary.banners ? (
+                  <div className="rounded-2xl border border-brand-primary/12 bg-surface p-5 shadow-sm">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-text-main/60">
+                      Banner Trang chủ
+                    </span>
+                    <p className="mt-3 text-3xl font-bold text-brand-primary">
+                      {summary.banners.total}
+                    </p>
+                    <p className="mt-1.5 text-xs text-text-main/75">
+                      {summary.banners.publicCount} hiển thị · {summary.banners.scheduledCount} hẹn
+                      lịch · {summary.banners.hiddenCount} ẩn
+                    </p>
+                  </div>
+                ) : null}
+
                 {summary.ecosystems ? (
                   <div className="rounded-2xl border border-brand-primary/12 bg-surface p-5 shadow-sm">
                     <span className="text-xs font-semibold uppercase tracking-wide text-text-main/60">
@@ -288,6 +315,20 @@ export default function AdminDashboardPage() {
                       {summary.ecosystems.publicCount} hiển thị ·{' '}
                       {summary.ecosystems.scheduledCount} hẹn giờ ·{' '}
                       {summary.ecosystems.hiddenCount} ẩn
+                    </p>
+                  </div>
+                ) : null}
+
+                {summary.contacts ? (
+                  <div className="rounded-2xl border border-brand-primary/12 bg-surface p-5 shadow-sm">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-text-main/60">
+                      Liên hệ mới
+                    </span>
+                    <p className="mt-3 text-3xl font-bold text-brand-secondary">
+                      {summary.contacts.newCount + summary.contacts.failedCount}
+                    </p>
+                    <p className="mt-1.5 text-xs text-text-main/75">
+                      {summary.contacts.newCount} chờ xử lý · {summary.contacts.total} tổng
                     </p>
                   </div>
                 ) : null}

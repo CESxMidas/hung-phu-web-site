@@ -5,12 +5,12 @@ import { notFound } from 'next/navigation';
 import { ArrowRight, CheckCircle2, X } from 'lucide-react';
 import { SITE_PLACEHOLDER_CONFIG } from '@hungphu/shared';
 import { FadeInSection } from '@/src/components/FadeInSection';
+import { HomeHeroSlider } from '@/src/components/HomeHeroSlider';
 import { SafeBrandImage } from '@/src/components/SafeBrandImage';
 import { WebBrandCard } from '@/src/components/WebBrandCard';
 import { getDictionary } from '@/src/i18n/dictionaries';
 import {
   getContactPath,
-  getEcosystemAnchorPath,
   getEcosystemDetailPath,
   getEcosystemListPath,
   getHomePath,
@@ -18,7 +18,7 @@ import {
   getNewsListPath,
   isSupportedLocale,
 } from '@/src/i18n/routes';
-import { fetchPublicBrands, fetchPublicPosts } from '@/src/lib/api';
+import { fetchPublicBanners, fetchPublicBrands, fetchPublicPosts } from '@/src/lib/api';
 import { isEcosystemUpdating } from '@/src/lib/ecosystem-status';
 
 export const dynamic = 'force-dynamic';
@@ -68,7 +68,8 @@ export default async function LocalizedHomePage({ params, searchParams }: HomePa
   const normalizedQuery = query.toLowerCase();
 
   const dict = getDictionary(locale);
-  const [{ brands, unavailable }, { posts: latestPosts }] = await Promise.all([
+  const [banners, { brands, unavailable }, { posts: latestPosts }] = await Promise.all([
+    fetchPublicBanners('HOME_HERO'),
     fetchPublicBrands(),
     fetchPublicPosts({ limit: 3 }),
   ]);
@@ -83,53 +84,8 @@ export default async function LocalizedHomePage({ params, searchParams }: HomePa
 
   return (
     <main>
-      {/* Hero Section: Toàn cảnh Khu đô thị Hưng Phú */}
-      <section className="relative overflow-hidden bg-brand-primary">
-        <div className="relative min-h-[460px] w-full sm:min-h-[540px] lg:min-h-[600px]">
-          <Image
-            src="/images/hung-phu-urban.webp"
-            alt={dict.hero.imageAlt}
-            fill
-            priority
-            sizes="100vw"
-            className="object-cover"
-          />
-          <div
-            className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/45 to-black/25"
-            aria-hidden="true"
-          />
-
-          <div className="relative z-10 mx-auto flex min-h-[460px] w-full max-w-7xl flex-col justify-end px-4 py-12 sm:min-h-[540px] sm:px-6 sm:py-16 lg:min-h-[600px] lg:px-8 lg:py-20">
-            <div className="max-w-2xl">
-              <span className="inline-flex items-center rounded-full bg-brand-accent px-3.5 py-1 text-xs font-semibold text-brand-primary">
-                {dict.hero.badge}
-              </span>
-              <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl">
-                {dict.hero.title}
-              </h1>
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/90 sm:text-base">
-                {dict.hero.subtitle}
-              </p>
-
-              <div className="mt-7 flex flex-wrap items-center gap-3">
-                <Link
-                  href={getEcosystemAnchorPath(locale)}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-accent px-6 py-2.5 text-sm font-semibold text-brand-primary transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                >
-                  <span>{dict.hero.primaryCta}</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-                <Link
-                  href={getContactPath(locale)}
-                  className="inline-flex min-h-11 items-center rounded-lg border border-white/40 bg-white/15 px-6 py-2.5 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                >
-                  {dict.hero.secondaryCta}
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* Hero Banner Slider (tự fallback về Hero mặc định nếu chưa có banner) */}
+      <HomeHeroSlider locale={locale} banners={banners} />
 
       {/* Hệ sinh thái Hưng Phú: 1 hàng 4 cột trên desktop */}
       <section

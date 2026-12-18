@@ -154,7 +154,7 @@ export class UsersService {
           passwordHash: null,
           fullName: input.fullName,
           role: input.role,
-          permissions: input.role === 'ADMIN' ? [] : input.permissions,
+          permissions: [],
           profileCompleted: input.role === 'ADMIN',
           isActive: true,
         },
