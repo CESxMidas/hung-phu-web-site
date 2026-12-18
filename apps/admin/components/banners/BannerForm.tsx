@@ -333,6 +333,11 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
     return imageUrlVi.trim();
   })();
 
+  const hasMobilePreviewImage =
+    previewLocale === 'en'
+      ? Boolean(mobileImageUrlEn.trim() || mobileImageUrlVi.trim())
+      : Boolean(mobileImageUrlVi.trim());
+
   const previewBadge = previewLocale === 'vi' ? badgeVi.trim() : badgeEn.trim();
   const previewTitle =
     (previewLocale === 'vi' ? titleVi.trim() : titleEn.trim()) ||
@@ -353,23 +358,23 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
     {
       slot: 'imageUrlVi',
       label: 'Ảnh Desktop Tiếng Việt (Chính)',
-      hint: 'Khuyên dùng 1920×1080 hoặc 16:9 (< 5MB). Dùng làm fallback nếu chưa tải ảnh khác.',
+      hint: 'Khuyên dùng poster desktop 1920×1080 (tỉ lệ 16:9, < 5MB). Dùng làm fallback nếu chưa tải ảnh khác.',
       required: true,
     },
     {
       slot: 'imageUrlEn',
       label: 'Ảnh Desktop Tiếng Anh (Tùy chọn)',
-      hint: 'Chỉ cần tải nếu banner bản /en dùng ảnh riêng (hoặc poster có chữ tiếng Anh).',
+      hint: 'Poster desktop 1920×1080 (16:9). Chỉ cần tải nếu bản /en dùng ảnh riêng.',
     },
     {
       slot: 'mobileImageUrlVi',
       label: 'Ảnh Mobile Tiếng Việt (Tùy chọn)',
-      hint: 'Tỉ lệ dọc 4:5 hoặc vuông 1:1 để không bị cắt mất chữ khi xem trên điện thoại.',
+      hint: 'Khuyên dùng ảnh mobile 1200×900 (tỉ lệ 4:3); chữ quan trọng đặt trong vùng giữa 80%.',
     },
     {
       slot: 'mobileImageUrlEn',
       label: 'Ảnh Mobile Tiếng Anh (Tùy chọn)',
-      hint: 'Tỉ lệ dọc 4:5 cho bản tiếng Anh trên điện thoại.',
+      hint: 'Khuyên dùng ảnh mobile 1200×900 (tỉ lệ 4:3) cho bản /en; chữ quan trọng đặt trong vùng giữa 80%.',
     },
   ];
 
@@ -417,12 +422,10 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
                 <Layers className="h-5 w-5" aria-hidden="true" />
               </span>
               <div>
-                <p className="text-sm font-bold text-brand-primary">
-                  Ảnh nền sạch — nhập chữ song ngữ
-                </p>
+                <p className="text-sm font-bold text-brand-primary">Ảnh + Chữ CMS</p>
                 <p className="mt-1 text-xs leading-relaxed text-text-main/75">
-                  Hiển thị lớp phủ mượt kèm tiêu đề, mô tả, 1 nút trên Mobile và tối đa 2 nút trên
-                  PC.
+                  Hiển thị lớp phủ Emerald kèm tiêu đề, mô tả, 1 nút trên Mobile và tối đa 2 nút
+                  trên PC.
                 </p>
               </div>
             </button>
@@ -440,9 +443,7 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
                 <ImageIcon className="h-5 w-5" aria-hidden="true" />
               </span>
               <div>
-                <p className="text-sm font-bold text-brand-primary">
-                  Ảnh thiết kế đã có sẵn chữ
-                </p>
+                <p className="text-sm font-bold text-brand-primary">Poster có sẵn chữ</p>
                 <p className="mt-1 text-xs leading-relaxed text-text-main/75">
                   Giữ ảnh sạch 100%, không phủ tối, không chèn chữ đè; bấm thẳng vào ảnh để mở
                   liên kết.
@@ -472,6 +473,17 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
               <span>{showManualUrls ? 'Ẩn ô nhập URL' : 'Nhập URL thủ công'}</span>
             </button>
           </div>
+
+          {displayMode === 'IMAGE_ONLY' && !mobileImageUrlVi.trim() && !mobileImageUrlEn.trim() ? (
+            <div
+              role="note"
+              className="mt-4 rounded-xl border border-amber-300/70 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-950"
+            >
+              Chế độ poster có sẵn chữ chưa có ảnh Mobile riêng: khuyến khích tải thêm ảnh Mobile{' '}
+              <strong>1200×900 (4:3)</strong> để ảnh hiển thị đầy khung trên điện thoại (vẫn có
+              thể lưu bình thường nếu chỉ dùng ảnh Desktop).
+            </div>
+          ) : null}
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             {imageSlots.map(({ slot, label, hint, required }) => {
@@ -558,7 +570,7 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
             </h2>
             <p className="mt-0.5 text-xs text-text-main/70">
               {displayMode === 'IMAGE_ONLY'
-                ? 'Chế độ ảnh thiết kế sẵn: Tên bên dưới chỉ dùng quản lý trong Admin và mô tả SEO/alt ảnh, không in đè lên hình.'
+                ? 'Chế độ Poster có sẵn chữ: Tên bên dưới chỉ dùng quản lý trong Admin và mô tả SEO/alt ảnh, không in đè lên hình.'
                 : 'Nhập đầy đủ tiếng Việt & tiếng Anh; có thể để trống nút bấm nếu chỉ muốn giới thiệu hình ảnh.'}
             </p>
           </div>
@@ -735,6 +747,9 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
                     aria-label="Đường dẫn nút chính"
                     className="min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm"
                   />
+                  <p className="mt-1.5 text-[11px] text-text-main/65">
+                    Đường dẫn nội bộ tự đổi theo ngôn ngữ khách đang xem.
+                  </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {QUICK_HREFS.map((preset) => (
                       <button
@@ -781,6 +796,9 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
                   aria-label="Đường dẫn nút phụ"
                   className="min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm"
                 />
+                <p className="text-[11px] text-text-main/65">
+                  Đường dẫn nội bộ tự đổi theo ngôn ngữ khách đang xem.
+                </p>
               </div>
             </>
           ) : (
@@ -796,6 +814,9 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
                 placeholder="/vi/tin-tuc hoặc https://..."
                 className="mt-1.5 min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm"
               />
+              <p className="mt-1.5 text-[11px] text-text-main/65">
+                Đường dẫn nội bộ tự đổi theo ngôn ngữ khách đang xem.
+              </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {QUICK_HREFS.map((preset) => (
                   <button
@@ -989,8 +1010,12 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
 
         <div className="mt-4 rounded-xl bg-surface-soft/75 p-3">
           <div
-            className={`relative overflow-hidden rounded-xl border border-brand-primary/15 bg-brand-primary/10 ${
-              previewDevice === 'MOBILE' ? 'mx-auto aspect-[4/5] max-w-[300px]' : 'aspect-video w-full'
+            className={`relative overflow-hidden rounded-xl border border-brand-primary/15 bg-surface-soft ${
+              previewDevice === 'MOBILE'
+                ? displayMode === 'IMAGE_ONLY'
+                  ? 'mx-auto aspect-[4/3] max-w-[300px]'
+                  : 'mx-auto aspect-[4/5] max-w-[300px]'
+                : 'aspect-video w-full'
             }`}
           >
             {previewImageSrc ? (
@@ -998,7 +1023,13 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
               <img
                 src={previewImageSrc}
                 alt={previewTitle}
-                className="h-full w-full object-cover"
+                className={`h-full w-full ${
+                  displayMode === 'IMAGE_ONLY' &&
+                  previewDevice === 'MOBILE' &&
+                  !hasMobilePreviewImage
+                    ? 'object-contain'
+                    : 'object-cover'
+                }`}
               />
             ) : (
               <div className="flex h-full w-full flex-col items-center justify-center p-4 text-center text-xs text-text-main/60">
@@ -1057,7 +1088,7 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
             ? previewDevice === 'MOBILE'
               ? 'Trên điện thoại, Banner tự ẩn nút phụ để giữ bố cục thoáng và chỉ hiển thị 1 nút CTA chính.'
               : 'Trên PC/Laptop, Banner hiển thị đầy đủ cả nút chính và nút phụ (nếu có).'
-            : 'Chế độ Ảnh đã có sẵn chữ giữ nguyên màu sắc thiết kế gốc, không phủ tối.'}
+            : 'Chế độ Poster có sẵn chữ giữ nguyên màu sắc thiết kế gốc, không phủ tối.'}
         </p>
       </aside>
     </form>

@@ -9,6 +9,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useState, useSyncExter
 import { type Banner, isSafeHref, type Locale } from '@hungphu/shared';
 import { SafeBrandImage } from '@/src/components/SafeBrandImage';
 import { getDictionary } from '@/src/i18n/dictionaries';
+import { localizeInternalHref } from '@/src/i18n/localize-href';
 import { getContactPath, getEcosystemAnchorPath } from '@/src/i18n/routes';
 
 interface HomeHeroSliderProps {
@@ -30,6 +31,7 @@ function getReducedMotionSnapshot(): boolean {
 
 function renderBannerLink(
   href: string,
+  locale: Locale,
   openInNewTab: boolean,
   className: string,
   children: ReactNode,
@@ -38,13 +40,13 @@ function renderBannerLink(
   if (!isSafeHref(href)) {
     return null;
   }
-  const trimmed = href.trim();
-  const isExternal = /^https?:\/\//i.test(trimmed);
+  const resolvedHref = localizeInternalHref(href, locale);
+  const isExternal = /^https?:\/\//i.test(resolvedHref);
 
   if (openInNewTab || isExternal) {
     return (
       <a
-        href={trimmed}
+        href={resolvedHref}
         target={openInNewTab ? '_blank' : undefined}
         rel={openInNewTab ? 'noopener noreferrer' : undefined}
         aria-label={ariaLabel}
@@ -56,7 +58,7 @@ function renderBannerLink(
   }
 
   return (
-    <Link href={trimmed} aria-label={ariaLabel} className={className}>
+    <Link href={resolvedHref} aria-label={ariaLabel} className={className}>
       {children}
     </Link>
   );
@@ -67,11 +69,13 @@ function ResponsiveBannerImage({
   mobileSrc,
   alt,
   priority,
+  containDesktopFallbackOnMobile = false,
 }: {
   desktopSrc: string;
   mobileSrc: string;
   alt: string;
   priority: boolean;
+  containDesktopFallbackOnMobile?: boolean;
 }) {
   if (mobileSrc) {
     return (
@@ -107,7 +111,7 @@ function ResponsiveBannerImage({
       alt={alt}
       priority={priority}
       sizes="100vw"
-      className="object-cover"
+      className={containDesktopFallbackOnMobile ? 'object-contain md:object-cover' : 'object-cover'}
     />
   );
 }
@@ -140,6 +144,13 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
     autoplayPlugin ? [autoplayPlugin] : []
   );
 
+  const resetAutoplay = useCallback(() => {
+    const autoplay = emblaApi?.plugins()?.autoplay as
+      | { reset?: () => void }
+      | undefined;
+    autoplay?.reset?.();
+  }, [emblaApi]);
+
   useEffect(() => {
     if (!emblaApi) {
       return;
@@ -150,12 +161,14 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
     };
 
     emblaApi.on('select', onSelect);
+    emblaApi.on('pointerUp', resetAutoplay);
     onSelect();
 
     return () => {
       emblaApi.off('select', onSelect);
+      emblaApi.off('pointerUp', resetAutoplay);
     };
-  }, [emblaApi]);
+  }, [emblaApi, resetAutoplay]);
 
   useEffect(() => {
     emblaApi?.reInit();
@@ -163,17 +176,20 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
 
   const scrollPrev = useCallback(() => {
     emblaApi?.scrollPrev();
-  }, [emblaApi]);
+    resetAutoplay();
+  }, [emblaApi, resetAutoplay]);
 
   const scrollNext = useCallback(() => {
     emblaApi?.scrollNext();
-  }, [emblaApi]);
+    resetAutoplay();
+  }, [emblaApi, resetAutoplay]);
 
   const scrollTo = useCallback(
     (index: number) => {
       emblaApi?.scrollTo(index);
+      resetAutoplay();
     },
-    [emblaApi]
+    [emblaApi, resetAutoplay]
   );
 
   // Fallback an toàn khi chưa có banner nào hoặc API đang tạm ngưng
@@ -190,7 +206,7 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
             className="object-cover"
           />
           <div
-            className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/45 to-black/25"
+            className="absolute inset-0 bg-gradient-to-t from-brand-primary/90 via-brand-primary/65 to-brand-primary/35"
             aria-hidden="true"
           />
 
@@ -216,7 +232,7 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
                 </Link>
                 <Link
                   href={getContactPath(locale)}
-                  className="inline-flex min-h-11 items-center rounded-lg border border-white/40 bg-white/15 px-6 py-2.5 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="hidden min-h-11 items-center rounded-lg border border-white/40 bg-white/15 px-6 py-2.5 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:inline-flex"
                 >
                   {dict.secondaryCta}
                 </Link>
@@ -241,7 +257,7 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
     <section
       aria-roledescription="carousel"
       aria-label={sliderAriaLabel}
-      className="relative overflow-hidden bg-brand-primary"
+      className="relative overflow-hidden bg-surface-soft"
     >
       {/* Bảo đảm luôn có đúng 1 thẻ h1 duy nhất khi slide đầu tiên dùng chế độ IMAGE_ONLY */}
       {firstIsImageOnly && firstBannerTitle ? (
@@ -249,7 +265,7 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
       ) : null}
 
       <div ref={emblaRef} className="overflow-hidden">
-        <div className="flex">
+        <div className="flex items-stretch">
           {banners.map((banner, index) => {
             const title = locale === 'vi' ? banner.titleVi : banner.titleEn;
             const desktopSrc =
@@ -263,23 +279,27 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
 
             if (banner.displayMode === 'IMAGE_ONLY') {
               const imageContent = (
-                <div className="relative min-h-[460px] w-full sm:min-h-[540px] lg:min-h-[600px]">
-                  <ResponsiveBannerImage
-                    desktopSrc={desktopSrc}
-                    mobileSrc={mobileSrc}
-                    alt={title}
-                    priority={index === 0}
-                  />
+                <div className="flex h-full w-full items-center justify-center bg-surface-soft">
+                  <div className="relative aspect-[4/3] w-full md:aspect-video">
+                    <ResponsiveBannerImage
+                      desktopSrc={desktopSrc}
+                      mobileSrc={mobileSrc}
+                      alt={title}
+                      priority={index === 0}
+                      containDesktopFallbackOnMobile={!mobileSrc}
+                    />
+                  </div>
                 </div>
               );
 
               return (
-                <div key={banner.id} className="min-w-0 flex-[0_0_100%]">
+                <div key={banner.id} className="min-w-0 flex-[0_0_100%] bg-surface-soft">
                   {banner.ctaHref?.trim() && isSafeHref(banner.ctaHref) ? (
                     renderBannerLink(
                       banner.ctaHref,
+                      locale,
                       banner.openInNewTab,
-                      'block w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent',
+                      'block h-full w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent',
                       imageContent,
                       title
                     )
@@ -303,8 +323,8 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
             const isPrimaryHeading = index === 0 && !firstIsImageOnly;
 
             return (
-              <div key={banner.id} className="min-w-0 flex-[0_0_100%]">
-                <div className="relative min-h-[460px] w-full sm:min-h-[540px] lg:min-h-[600px]">
+              <div key={banner.id} className="min-w-0 flex-[0_0_100%] bg-surface-soft">
+                <div className="relative h-full min-h-[460px] w-full sm:min-h-[540px] lg:min-h-[600px]">
                   <ResponsiveBannerImage
                     desktopSrc={desktopSrc}
                     mobileSrc={mobileSrc}
@@ -312,12 +332,16 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
                     priority={index === 0}
                   />
                   <div
-                    className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/50 to-black/25"
+                    className="absolute inset-0 bg-gradient-to-t from-brand-primary/90 via-brand-primary/65 to-brand-primary/35"
                     aria-hidden="true"
                   />
 
                   <div
-                    className={`relative z-10 mx-auto flex min-h-[460px] w-full max-w-7xl flex-col justify-end px-4 py-14 sm:min-h-[540px] sm:px-6 sm:py-16 lg:min-h-[600px] lg:px-8 lg:py-20 ${
+                    className={`relative z-10 mx-auto flex h-full min-h-[460px] w-full max-w-7xl flex-col justify-end py-14 sm:min-h-[540px] sm:py-16 lg:min-h-[600px] lg:py-20 ${
+                      hasMultiple
+                        ? 'px-4 sm:px-18 lg:px-20 2xl:px-8'
+                        : 'px-4 sm:px-6 lg:px-8'
+                    } ${
                       isCenter ? 'items-center text-center' : 'items-start text-left'
                     }`}
                   >
@@ -357,6 +381,7 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
                           {primaryLabel && primaryHref && isSafeHref(primaryHref)
                             ? renderBannerLink(
                                 primaryHref,
+                                locale,
                                 banner.openInNewTab,
                                 'inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-accent px-6 py-2.5 text-sm font-semibold text-brand-primary transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white',
                                 <>
@@ -369,6 +394,7 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
                           {secondaryLabel && secondaryHref && isSafeHref(secondaryHref)
                             ? renderBannerLink(
                                 secondaryHref,
+                                locale,
                                 banner.openInNewTab,
                                 'hidden min-h-11 items-center rounded-lg border border-white/40 bg-white/15 px-6 py-2.5 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:inline-flex',
                                 secondaryLabel
@@ -391,7 +417,7 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
             type="button"
             onClick={scrollPrev}
             aria-label={prevLabel}
-            className="absolute top-1/2 left-2 z-20 inline-flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-xs transition-colors hover:bg-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:left-4"
+            className="absolute top-1/2 left-2 z-20 hidden h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-xs transition-colors hover:bg-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:left-4 sm:inline-flex"
           >
             <ChevronLeft className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -400,7 +426,7 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
             type="button"
             onClick={scrollNext}
             aria-label={nextLabel}
-            className="absolute top-1/2 right-2 z-20 inline-flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-xs transition-colors hover:bg-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:right-4"
+            className="absolute top-1/2 right-2 z-20 hidden h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-xs transition-colors hover:bg-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:right-4 sm:inline-flex"
           >
             <ChevronRight className="h-5 w-5" aria-hidden="true" />
           </button>

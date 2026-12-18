@@ -87,13 +87,13 @@ function ModeBadge({ displayMode }: { displayMode: Banner['displayMode'] }) {
   if (displayMode === 'IMAGE_ONLY') {
     return (
       <span className="inline-flex items-center gap-1 rounded-md border border-brand-accent/50 bg-brand-accent/15 px-2 py-0.5 text-[11px] font-semibold text-brand-primary">
-        Ảnh đã có chữ
+        Poster có sẵn chữ
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1 rounded-md border border-brand-secondary/25 bg-brand-secondary/10 px-2 py-0.5 text-[11px] font-semibold text-brand-secondary">
-      Có chữ đè
+      Ảnh + Chữ CMS
     </span>
   );
 }
