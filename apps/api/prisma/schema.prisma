@@ -224,6 +224,35 @@ model SiteSetting {
   @@map("site_settings")
 }
 
+model AboutPage {
+  id             String   @id @default("default")
+  heroImageUrl   String   @map("hero_image_url")
+  heroTitleVi    String   @map("hero_title_vi")
+  heroTitleEn    String   @map("hero_title_en")
+  heroSubtitleVi String   @map("hero_subtitle_vi")
+  heroSubtitleEn String   @map("hero_subtitle_en")
+  storyTitleVi   String   @map("story_title_vi")
+  storyTitleEn   String   @map("story_title_en")
+  storyContentVi String   @map("story_content_vi") @db.Text
+  storyContentEn String   @map("story_content_en") @db.Text
+  storyImageUrl  String   @map("story_image_url")
+  stats          Json
+  visionTitleVi  String   @map("vision_title_vi")
+  visionTitleEn  String   @map("vision_title_en")
+  visionBodyVi   String   @map("vision_body_vi") @db.Text
+  visionBodyEn   String   @map("vision_body_en") @db.Text
+  missionTitleVi String   @map("mission_title_vi")
+  missionTitleEn String   @map("mission_title_en")
+  missionBodyVi  String   @map("mission_body_vi") @db.Text
+  missionBodyEn  String   @map("mission_body_en") @db.Text
+  coreValues     Json     @map("core_values")
+  futurePlans    Json     @map("future_plans")
+  updatedById    String?  @map("updated_by_id") @db.Uuid
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("about_page")
+}
+
 model Banner {
   id                  String            @id @default(uuid()) @db.Uuid
   placement           BannerPlacement   @default(HOME_HERO)
