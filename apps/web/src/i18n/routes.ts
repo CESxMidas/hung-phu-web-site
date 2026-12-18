@@ -10,6 +10,10 @@ export function getHomePath(locale: Locale): string {
   return `/${locale}`;
 }
 
+export function getAboutPath(locale: Locale): string {
+  return locale === 'vi' ? '/vi/gioi-thieu' : '/en/about';
+}
+
 export function getEcosystemListPath(locale: Locale): string {
   return locale === 'vi' ? '/vi/he-sinh-thai' : '/en/ecosystems';
 }
@@ -67,6 +71,10 @@ export function switchLocalePath(pathname: string, targetLocale: Locale): string
   const enEcoMatch = /^\/en\/(?:ecosystems|brands)\/([^/]+)$/.exec(clean);
   if (enEcoMatch?.[1]) {
     return getEcosystemDetailPath(targetLocale, enEcoMatch[1]);
+  }
+
+  if (clean === '/vi/gioi-thieu' || clean === '/en/about') {
+    return getAboutPath(targetLocale);
   }
 
   if (clean === '/vi/tin-tuc' || clean === '/en/news') {

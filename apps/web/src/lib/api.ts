@@ -1,7 +1,9 @@
 import {
+  type AboutPage,
   type Banner,
   type BannerPlacement,
   type Brand,
+  DEFAULT_ABOUT_PAGE,
   DEFAULT_SITE_SETTINGS,
   type PaginatedPostsResponse,
   type PostWithRelations,
@@ -177,5 +179,33 @@ export async function fetchPublicSettings(): Promise<SiteSettings> {
     };
   } catch {
     return DEFAULT_SITE_SETTINGS;
+  }
+}
+
+export async function fetchPublicAbout(): Promise<AboutPage> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/about`, {
+      cache: 'no-store',
+    });
+
+    if (!response.ok) {
+      return DEFAULT_ABOUT_PAGE;
+    }
+
+    const data = (await response.json()) as Partial<AboutPage>;
+    return {
+      ...DEFAULT_ABOUT_PAGE,
+      ...data,
+      stats: Array.isArray(data.stats) && data.stats.length > 0 ? data.stats : DEFAULT_ABOUT_PAGE.stats,
+      coreValues:
+        Array.isArray(data.coreValues) && data.coreValues.length > 0
+          ? data.coreValues
+          : DEFAULT_ABOUT_PAGE.coreValues,
+      futurePlans: Array.isArray(data.futurePlans)
+        ? data.futurePlans
+        : DEFAULT_ABOUT_PAGE.futurePlans,
+    };
+  } catch {
+    return DEFAULT_ABOUT_PAGE;
   }
 }
