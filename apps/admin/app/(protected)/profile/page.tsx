@@ -18,15 +18,8 @@ import { type AuthUser, UpdateProfileRequestSchema } from '@hungphu/shared';
 import { Button } from '@hungphu/ui';
 import { useAdminSession } from '@/components/AdminSessionProvider';
 import { ApiError, apiFetch } from '@/lib/api-client';
+import { uploadSingleImage } from '@/lib/cloudinary-upload';
 import { usePageTitle } from '@/lib/use-page-title';
-
-interface UploadSignatureResponse {
-  signature: string;
-  timestamp: number;
-  cloudName: string;
-  apiKey: string;
-  folder: string;
-}
 
 export default function AdminProfilePage() {
   usePageTitle('Hồ sơ cá nhân');
@@ -46,43 +39,12 @@ export default function AdminProfilePage() {
     if (!file) {
       return;
     }
-    if (!file.type.startsWith('image/')) {
-      toast.error('Vui lòng chọn tệp hình ảnh hợp lệ.');
-      return;
-    }
 
     setUploading(true);
     try {
-      const sig = await apiFetch<UploadSignatureResponse>('/media/upload-signature', {
-        method: 'POST',
-      });
-
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('api_key', sig.apiKey);
-      formData.append('timestamp', String(sig.timestamp));
-      formData.append('signature', sig.signature);
-      formData.append('folder', sig.folder);
-
-      const uploadRes = await fetch(
-        `https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`,
-        {
-          method: 'POST',
-          body: formData,
-        }
-      );
-
-      if (!uploadRes.ok) {
-        throw new Error('Tải ảnh lên Cloudinary thất bại.');
-      }
-
-      const uploaded = (await uploadRes.json()) as { secure_url?: string };
-      if (!uploaded.secure_url) {
-        throw new Error('Cloudinary không trả về URL ảnh.');
-      }
-
-      setAvatarUrl(uploaded.secure_url);
-      toast.success('Đã tải ảnh đại diện lên Cloudinary. Bấm Lưu thay đổi để áp dụng.');
+      const uploadedUrl = await uploadSingleImage(file, { folder: 'hungphu/avatars' });
+      setAvatarUrl(uploadedUrl);
+      toast.success('Đã tối ưu và tải ảnh đại diện lên Cloudinary. Bấm Lưu thay đổi để áp dụng.');
     } catch (error) {
       setShowManualUrl(true);
       toast.error(

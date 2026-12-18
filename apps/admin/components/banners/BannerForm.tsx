@@ -30,19 +30,12 @@ import {
 } from '@hungphu/shared';
 import { Button } from '@hungphu/ui';
 import { ApiError, apiFetch } from '@/lib/api-client';
+import { uploadSingleImage } from '@/lib/cloudinary-upload';
 import {
   fromVnDatetimeLocalToIso,
   isFutureDate,
   toVnDatetimeLocal,
 } from '@/lib/vn-datetime';
-
-interface UploadSignatureResponse {
-  signature: string;
-  timestamp: number;
-  cloudName: string;
-  apiKey: string;
-  folder: string;
-}
 
 type VisibilityMode = 'VISIBLE_NOW' | 'HIDDEN' | 'SCHEDULED';
 type PreviewDevice = 'PC' | 'MOBILE';
@@ -53,8 +46,6 @@ interface BannerFormProps {
   mode: 'create' | 'edit';
   initialData?: Banner;
 }
-
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 function resolveInitialVisibility(data?: Banner): VisibilityMode {
   if (!data) {
@@ -67,34 +58,6 @@ function resolveInitialVisibility(data?: Banner): VisibilityMode {
     return 'SCHEDULED';
   }
   return 'VISIBLE_NOW';
-}
-
-async function uploadBannerFile(file: File, sig: UploadSignatureResponse): Promise<string> {
-  const formData = new FormData();
-  formData.append('file', file);
-  formData.append('api_key', sig.apiKey);
-  formData.append('timestamp', String(sig.timestamp));
-  formData.append('signature', sig.signature);
-  formData.append('folder', sig.folder);
-
-  const uploadResponse = await fetch(
-    `https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`,
-    {
-      method: 'POST',
-      body: formData,
-    }
-  );
-
-  if (!uploadResponse.ok) {
-    throw new Error(`Không thể tải ảnh "${file.name}" lên Cloudinary.`);
-  }
-
-  const uploaded = (await uploadResponse.json()) as { secure_url?: string };
-  if (!uploaded.secure_url) {
-    throw new Error('Phản hồi tải ảnh không hợp lệ.');
-  }
-
-  return uploaded.secure_url;
 }
 
 const QUICK_HREFS = [
@@ -173,29 +136,18 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
       return;
     }
 
-    if (!file.type.startsWith('image/')) {
-      toast.error('Vui lòng chọn tệp ảnh hợp lệ (JPG, PNG, WebP).');
-      event.target.value = '';
-      return;
-    }
-
-    if (file.size > MAX_IMAGE_BYTES) {
-      toast.error('Ảnh vượt quá dung lượng tối đa 5MB.');
-      event.target.value = '';
-      return;
-    }
-
     setUploadingSlot(slot);
     try {
-      const sig = await apiFetch<UploadSignatureResponse>('/media/upload-signature', {
-        method: 'POST',
-        body: JSON.stringify({ folder: 'hungphu/banners' }),
-      });
-      const url = await uploadBannerFile(file, sig);
+      const url = await uploadSingleImage(file, { folder: 'hungphu/banners' });
       setImageValue(slot, url);
-      toast.success('Đã tải ảnh banner lên Cloudinary.');
+      toast.success('Đã tối ưu và tải ảnh banner lên Cloudinary.');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Tải ảnh thất bại.');
+      if (error instanceof ApiError && error.status === 503) {
+        setShowManualUrls(true);
+        toast.error('Cloudinary chưa được cấu hình. Có thể dán URL ảnh thủ công bên dưới.');
+      } else {
+        toast.error(error instanceof Error ? error.message : 'Tải ảnh thất bại.');
+      }
     } finally {
       setUploadingSlot(null);
       event.target.value = '';
