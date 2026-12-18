@@ -337,7 +337,11 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
                   />
 
                   <div
-                    className={`relative z-10 mx-auto flex h-full min-h-[460px] w-full max-w-7xl flex-col justify-end px-4 py-14 sm:min-h-[540px] sm:px-6 sm:py-16 lg:min-h-[600px] lg:px-8 lg:py-20 ${
+                    className={`relative z-10 mx-auto flex h-full min-h-[460px] w-full max-w-7xl flex-col justify-end py-14 sm:min-h-[540px] sm:py-16 lg:min-h-[600px] lg:py-20 ${
+                      hasMultiple
+                        ? 'px-4 sm:px-18 lg:px-20 2xl:px-8'
+                        : 'px-4 sm:px-6 lg:px-8'
+                    } ${
                       isCenter ? 'items-center text-center' : 'items-start text-left'
                     }`}
                   >
@@ -413,7 +417,7 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
             type="button"
             onClick={scrollPrev}
             aria-label={prevLabel}
-            className="absolute top-1/2 left-2 z-20 inline-flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-xs transition-colors hover:bg-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:left-4"
+            className="absolute top-1/2 left-2 z-20 hidden h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-xs transition-colors hover:bg-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:left-4 sm:inline-flex"
           >
             <ChevronLeft className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -422,7 +426,7 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
             type="button"
             onClick={scrollNext}
             aria-label={nextLabel}
-            className="absolute top-1/2 right-2 z-20 inline-flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-xs transition-colors hover:bg-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:right-4"
+            className="absolute top-1/2 right-2 z-20 hidden h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-xs transition-colors hover:bg-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:right-4 sm:inline-flex"
           >
             <ChevronRight className="h-5 w-5" aria-hidden="true" />
           </button>
