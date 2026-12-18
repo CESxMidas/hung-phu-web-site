@@ -201,7 +201,7 @@ export function getDictionary(locale: Locale): WebDictionary {
         badge: 'Hung Phu Urban Area',
         title: 'Hung Phu Commercial & Service Ecosystem',
         subtitle:
-          'Coffee, supermarket, dining, and community event venues serving residents across Hung Phu Urban Area.',
+          'Coffee, fresh groceries, quick-service dining, and Eco Garden banquet spaces serving daily life at Hung Phu Urban Area.',
         primaryCta: 'Explore Ecosystem',
         secondaryCta: 'Contact Us',
         imageAlt: 'Aerial view of Hung Phu Urban Area',
@@ -209,10 +209,10 @@ export function getDictionary(locale: Locale): WebDictionary {
       ecosystem: {
         metaTitle: 'Hung Phu Ecosystem | Service Directory',
         metaDescription:
-          'All commercial and service units currently operating at Hung Phu Urban Area.',
+          'Commercial, dining, retail, and event venues operating at Hung Phu Urban Area.',
         title: 'Hung Phu Ecosystem',
         subtitle:
-          'Key services operating daily for residents and visitors at Hung Phu Urban Area.',
+          'Retail, dining, and community service venues operating daily at Hung Phu Urban Area.',
         viewAll: 'View all',
         searchPlaceholder: 'Search by name or description...',
         searchButton: 'Search',
@@ -228,7 +228,7 @@ export function getDictionary(locale: Locale): WebDictionary {
       building: {
         title: 'Hung Phu Commercial Building',
         description:
-          'A shared service complex in Hung Phu Urban Area with coffee, fresh groceries, quick-service dining, and event space.',
+          'A central service complex at Hung Phu Urban Area bringing together coffee, fresh groceries, quick-service dining, and event hosting.',
         highlights: [
           'Lomora Coffee — coffee & neighborhood meetup spot',
           'EcoMax Hung Phu Supermarket — daily fresh groceries & essentials',
@@ -412,7 +412,7 @@ export function getDictionary(locale: Locale): WebDictionary {
       badge: 'Khu đô thị Hưng Phú',
       title: 'Hệ sinh thái Dịch vụ & Thương mại Hưng Phú',
       subtitle:
-        'Không gian cà phê, siêu thị, ẩm thực và tiệc cưới phục vụ đời sống hằng ngày tại Khu đô thị Hưng Phú.',
+        'Cà phê, siêu thị, ẩm thực và tiệc cưới đồng bộ phục vụ đời sống hằng ngày tại Khu đô thị Hưng Phú.',
       primaryCta: 'Khám phá hệ sinh thái',
       secondaryCta: 'Liên hệ tư vấn',
       imageAlt: 'Toàn cảnh Khu đô thị Hưng Phú',
@@ -420,10 +420,10 @@ export function getDictionary(locale: Locale): WebDictionary {
     ecosystem: {
       metaTitle: 'Hệ sinh thái Hưng Phú | Danh sách đơn vị',
       metaDescription:
-        'Các đơn vị thương mại, ẩm thực, bán lẻ và dịch vụ đang hoạt động tại Khu đô thị Hưng Phú.',
+        'Các đơn vị thương mại, ẩm thực, bán lẻ và tiệc cưới đang hoạt động tại Khu đô thị Hưng Phú.',
       title: 'Hệ sinh thái Hưng Phú',
       subtitle:
-        'Các đơn vị dịch vụ đang hoạt động phục vụ cư dân và khách ghé thăm Khu đô thị Hưng Phú.',
+        'Các điểm đến mua sắm, ẩm thực và dịch vụ phục vụ cư dân Khu đô thị Hưng Phú mỗi ngày.',
       viewAll: 'Xem tất cả',
       searchPlaceholder: 'Tìm theo tên hoặc mô tả...',
       searchButton: 'Tìm kiếm',
@@ -439,12 +439,12 @@ export function getDictionary(locale: Locale): WebDictionary {
     building: {
       title: 'Tòa nhà Thương mại Hưng Phú',
       description:
-        'Khu dịch vụ tập trung tại trung tâm Khu đô thị Hưng Phú, gồm quán cà phê, siêu thị thực phẩm, cửa hàng thức ăn nhanh và sảnh tổ chức tiệc.',
+        'Tổ hợp dịch vụ tại trung tâm Khu đô thị Hưng Phú, quy tụ quán cà phê, siêu thị thực phẩm tươi, ẩm thực nhanh và sảnh tổ chức tiệc.',
       highlights: [
         'Cà phê Lomora — không gian cà phê và gặp gỡ thư giãn',
         'Siêu thị EcoMax Hưng Phú — thực phẩm tươi và nhu yếu phẩm hằng ngày',
         'Gà rán Five Star — ẩm thực nhanh quen thuộc cho gia đình',
-        'Tiệc cưới Hưng Phú — không gian tổ chức tiệc cưới và sự kiện',
+        'Nhà hàng Tiệc cưới Eco Garden — không gian tổ chức tiệc cưới và sự kiện',
       ],
       cta: 'Liên hệ tư vấn & hợp tác',
       imageAlt: 'Tòa nhà Thương mại Hưng Phú',

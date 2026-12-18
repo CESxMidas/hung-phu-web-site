@@ -95,6 +95,7 @@ export default async function LocalizedHomePage({ params, searchParams }: HomePa
         <FadeInSection>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="max-w-2xl">
+              <div className="mb-3 h-1 w-10 rounded-full bg-brand-accent" aria-hidden="true" />
               <h2 className="text-2xl font-bold tracking-tight text-brand-primary sm:text-3xl">
                 {dict.ecosystem.title}
               </h2>
@@ -179,9 +180,12 @@ export default async function LocalizedHomePage({ params, searchParams }: HomePa
           </div>
 
           <div className="space-y-5 lg:col-span-6">
-            <h2 className="text-2xl font-bold tracking-tight text-brand-primary sm:text-3xl">
-              {dict.building.title}
-            </h2>
+            <div>
+              <div className="mb-3 h-1 w-10 rounded-full bg-brand-accent" aria-hidden="true" />
+              <h2 className="text-2xl font-bold tracking-tight text-brand-primary sm:text-3xl">
+                {dict.building.title}
+              </h2>
+            </div>
             <p className="text-sm leading-relaxed text-text-main/85 sm:text-base">
               {dict.building.description}
             </p>
@@ -217,6 +221,7 @@ export default async function LocalizedHomePage({ params, searchParams }: HomePa
           <FadeInSection>
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="max-w-2xl">
+                <div className="mb-3 h-1 w-10 rounded-full bg-brand-accent" aria-hidden="true" />
                 <h2 className="text-2xl font-bold tracking-tight text-brand-primary sm:text-3xl">
                   {dict.news.homeSectionTitle}
                 </h2>

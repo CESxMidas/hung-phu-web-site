@@ -206,7 +206,7 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
             className="object-cover"
           />
           <div
-            className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/45 to-black/25"
+            className="absolute inset-0 bg-gradient-to-t from-brand-primary/90 via-brand-primary/65 to-brand-primary/35"
             aria-hidden="true"
           />
 
@@ -332,7 +332,7 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
                     priority={index === 0}
                   />
                   <div
-                    className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/50 to-black/25"
+                    className="absolute inset-0 bg-gradient-to-t from-brand-primary/90 via-brand-primary/65 to-brand-primary/35"
                     aria-hidden="true"
                   />
 

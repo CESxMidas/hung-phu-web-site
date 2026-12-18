@@ -422,12 +422,10 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
                 <Layers className="h-5 w-5" aria-hidden="true" />
               </span>
               <div>
-                <p className="text-sm font-bold text-brand-primary">
-                  Ảnh nền sạch — nhập chữ song ngữ
-                </p>
+                <p className="text-sm font-bold text-brand-primary">Ảnh + Chữ CMS</p>
                 <p className="mt-1 text-xs leading-relaxed text-text-main/75">
-                  Hiển thị lớp phủ mượt kèm tiêu đề, mô tả, 1 nút trên Mobile và tối đa 2 nút trên
-                  PC.
+                  Hiển thị lớp phủ Emerald kèm tiêu đề, mô tả, 1 nút trên Mobile và tối đa 2 nút
+                  trên PC.
                 </p>
               </div>
             </button>
@@ -445,9 +443,7 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
                 <ImageIcon className="h-5 w-5" aria-hidden="true" />
               </span>
               <div>
-                <p className="text-sm font-bold text-brand-primary">
-                  Ảnh thiết kế đã có sẵn chữ
-                </p>
+                <p className="text-sm font-bold text-brand-primary">Poster có sẵn chữ</p>
                 <p className="mt-1 text-xs leading-relaxed text-text-main/75">
                   Giữ ảnh sạch 100%, không phủ tối, không chèn chữ đè; bấm thẳng vào ảnh để mở
                   liên kết.
@@ -574,7 +570,7 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
             </h2>
             <p className="mt-0.5 text-xs text-text-main/70">
               {displayMode === 'IMAGE_ONLY'
-                ? 'Chế độ ảnh thiết kế sẵn: Tên bên dưới chỉ dùng quản lý trong Admin và mô tả SEO/alt ảnh, không in đè lên hình.'
+                ? 'Chế độ Poster có sẵn chữ: Tên bên dưới chỉ dùng quản lý trong Admin và mô tả SEO/alt ảnh, không in đè lên hình.'
                 : 'Nhập đầy đủ tiếng Việt & tiếng Anh; có thể để trống nút bấm nếu chỉ muốn giới thiệu hình ảnh.'}
             </p>
           </div>
@@ -1092,7 +1088,7 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
             ? previewDevice === 'MOBILE'
               ? 'Trên điện thoại, Banner tự ẩn nút phụ để giữ bố cục thoáng và chỉ hiển thị 1 nút CTA chính.'
               : 'Trên PC/Laptop, Banner hiển thị đầy đủ cả nút chính và nút phụ (nếu có).'
-            : 'Chế độ Ảnh đã có sẵn chữ giữ nguyên màu sắc thiết kế gốc, không phủ tối.'}
+            : 'Chế độ Poster có sẵn chữ giữ nguyên màu sắc thiết kế gốc, không phủ tối.'}
         </p>
       </aside>
     </form>
