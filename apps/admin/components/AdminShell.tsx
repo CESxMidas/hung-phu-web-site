@@ -8,6 +8,7 @@ import {
   FileText,
   GalleryHorizontal,
   KeyRound,
+  Landmark,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -117,6 +118,12 @@ export function AdminShell({ user, children }: AdminShellProps) {
     {
       title: 'Nội dung',
       items: [
+        {
+          href: '/about',
+          label: 'Trang Giới thiệu',
+          icon: Landmark,
+          visible: true,
+        },
         {
           href: '/banners',
           label: 'Banner',
