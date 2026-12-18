@@ -9,6 +9,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useState, useSyncExter
 import { type Banner, isSafeHref, type Locale } from '@hungphu/shared';
 import { SafeBrandImage } from '@/src/components/SafeBrandImage';
 import { getDictionary } from '@/src/i18n/dictionaries';
+import { localizeInternalHref } from '@/src/i18n/localize-href';
 import { getContactPath, getEcosystemAnchorPath } from '@/src/i18n/routes';
 
 interface HomeHeroSliderProps {
@@ -30,6 +31,7 @@ function getReducedMotionSnapshot(): boolean {
 
 function renderBannerLink(
   href: string,
+  locale: Locale,
   openInNewTab: boolean,
   className: string,
   children: ReactNode,
@@ -38,13 +40,13 @@ function renderBannerLink(
   if (!isSafeHref(href)) {
     return null;
   }
-  const trimmed = href.trim();
-  const isExternal = /^https?:\/\//i.test(trimmed);
+  const resolvedHref = localizeInternalHref(href, locale);
+  const isExternal = /^https?:\/\//i.test(resolvedHref);
 
   if (openInNewTab || isExternal) {
     return (
       <a
-        href={trimmed}
+        href={resolvedHref}
         target={openInNewTab ? '_blank' : undefined}
         rel={openInNewTab ? 'noopener noreferrer' : undefined}
         aria-label={ariaLabel}
@@ -56,7 +58,7 @@ function renderBannerLink(
   }
 
   return (
-    <Link href={trimmed} aria-label={ariaLabel} className={className}>
+    <Link href={resolvedHref} aria-label={ariaLabel} className={className}>
       {children}
     </Link>
   );
@@ -278,6 +280,7 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
                   {banner.ctaHref?.trim() && isSafeHref(banner.ctaHref) ? (
                     renderBannerLink(
                       banner.ctaHref,
+                      locale,
                       banner.openInNewTab,
                       'block w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent',
                       imageContent,
@@ -357,6 +360,7 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
                           {primaryLabel && primaryHref && isSafeHref(primaryHref)
                             ? renderBannerLink(
                                 primaryHref,
+                                locale,
                                 banner.openInNewTab,
                                 'inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-accent px-6 py-2.5 text-sm font-semibold text-brand-primary transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white',
                                 <>
@@ -369,6 +373,7 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
                           {secondaryLabel && secondaryHref && isSafeHref(secondaryHref)
                             ? renderBannerLink(
                                 secondaryHref,
+                                locale,
                                 banner.openInNewTab,
                                 'hidden min-h-11 items-center rounded-lg border border-white/40 bg-white/15 px-6 py-2.5 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:inline-flex',
                                 secondaryLabel

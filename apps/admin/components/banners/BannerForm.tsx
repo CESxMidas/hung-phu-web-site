@@ -735,6 +735,9 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
                     aria-label="Đường dẫn nút chính"
                     className="min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm"
                   />
+                  <p className="mt-1.5 text-[11px] text-text-main/65">
+                    Đường dẫn nội bộ tự đổi theo ngôn ngữ khách đang xem.
+                  </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {QUICK_HREFS.map((preset) => (
                       <button
@@ -781,6 +784,9 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
                   aria-label="Đường dẫn nút phụ"
                   className="min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm"
                 />
+                <p className="text-[11px] text-text-main/65">
+                  Đường dẫn nội bộ tự đổi theo ngôn ngữ khách đang xem.
+                </p>
               </div>
             </>
           ) : (
@@ -796,6 +802,9 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
                 placeholder="/vi/tin-tuc hoặc https://..."
                 className="mt-1.5 min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm"
               />
+              <p className="mt-1.5 text-[11px] text-text-main/65">
+                Đường dẫn nội bộ tự đổi theo ngôn ngữ khách đang xem.
+              </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {QUICK_HREFS.map((preset) => (
                   <button
