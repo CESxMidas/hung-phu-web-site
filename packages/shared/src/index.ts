@@ -283,6 +283,7 @@ export const ALLOWED_MEDIA_FOLDERS = [
   'hungphu/ecosystems',
   'hungphu/posts',
   'hungphu/banners',
+  'hungphu/about',
 ] as const;
 
 export const MediaFolderSchema = z.enum(ALLOWED_MEDIA_FOLDERS);
@@ -923,3 +924,198 @@ export const ReorderBannersRequestSchema = z
   .strict();
 
 export type ReorderBannersRequest = z.infer<typeof ReorderBannersRequestSchema>;
+
+const AboutImageSourceSchema = z
+  .string()
+  .trim()
+  .min(1, 'Vui lòng cung cấp đường dẫn ảnh')
+  .max(500, 'Đường dẫn ảnh tối đa 500 ký tự')
+  .refine(
+    (val) => val.startsWith('/images/') || isSafeHref(val),
+    'Đường dẫn ảnh chỉ chấp nhận /images/... hoặc http(s)://'
+  );
+
+export const AboutStatItemSchema = z.object({
+  value: z.string().trim().min(1, 'Giá trị không được trống').max(30, 'Tối đa 30 ký tự'),
+  labelVi: z.string().trim().min(1, 'Nhãn tiếng Việt không được trống').max(80),
+  labelEn: z.string().trim().min(1, 'Nhãn tiếng Anh không được trống').max(80),
+});
+
+export type AboutStatItem = z.infer<typeof AboutStatItemSchema>;
+
+export const AboutCoreValueItemSchema = z.object({
+  titleVi: z.string().trim().min(1, 'Tên giá trị (VI) không được trống').max(80),
+  titleEn: z.string().trim().min(1, 'Tên giá trị (EN) không được trống').max(80),
+  descriptionVi: z.string().trim().min(1, 'Mô tả giá trị (VI) không được trống').max(260),
+  descriptionEn: z.string().trim().min(1, 'Mô tả giá trị (EN) không được trống').max(260),
+});
+
+export type AboutCoreValueItem = z.infer<typeof AboutCoreValueItemSchema>;
+
+export const AboutFutureLinkTypeSchema = z.enum(['NONE', 'HOTEL_SETTING', 'CONTACT']);
+export type AboutFutureLinkType = z.infer<typeof AboutFutureLinkTypeSchema>;
+
+export const AboutFutureItemSchema = z.object({
+  titleVi: z.string().trim().min(1, 'Tiêu đề định hướng (VI) không được trống').max(80),
+  titleEn: z.string().trim().min(1, 'Tiêu đề định hướng (EN) không được trống').max(80),
+  descriptionVi: z.string().trim().min(1, 'Mô tả định hướng (VI) không được trống').max(260),
+  descriptionEn: z.string().trim().min(1, 'Mô tả định hướng (EN) không được trống').max(260),
+  statusLabelVi: z.string().trim().min(1, 'Nhãn trạng thái (VI) không được trống').max(40),
+  statusLabelEn: z.string().trim().min(1, 'Nhãn trạng thái (EN) không được trống').max(40),
+  linkType: AboutFutureLinkTypeSchema.default('NONE'),
+});
+
+export type AboutFutureItem = z.infer<typeof AboutFutureItemSchema>;
+
+const AboutPageContentShape = {
+  heroImageUrl: AboutImageSourceSchema.default('/images/hung-phu-urban.webp'),
+  heroTitleVi: z.string().trim().min(1, 'Tiêu đề mở đầu (VI) không được trống').max(160),
+  heroTitleEn: z.string().trim().min(1, 'Tiêu đề mở đầu (EN) không được trống').max(160),
+  heroSubtitleVi: z.string().trim().min(1, 'Dẫn nhập (VI) không được trống').max(360),
+  heroSubtitleEn: z.string().trim().min(1, 'Dẫn nhập (EN) không được trống').max(360),
+  storyTitleVi: z.string().trim().min(1, 'Tiêu đề câu chuyện (VI) không được trống').max(160),
+  storyTitleEn: z.string().trim().min(1, 'Tiêu đề câu chuyện (EN) không được trống').max(160),
+  storyContentVi: z.string().trim().min(1, 'Nội dung câu chuyện (VI) không được trống').max(4000),
+  storyContentEn: z.string().trim().min(1, 'Nội dung câu chuyện (EN) không được trống').max(4000),
+  storyImageUrl: AboutImageSourceSchema.default('/images/hung-phu-building.jpg'),
+  stats: z.array(AboutStatItemSchema).min(1, 'Cần ít nhất 1 chỉ số').max(4, 'Tối đa 4 chỉ số'),
+  visionTitleVi: z.string().trim().min(1, 'Tiêu đề Tầm nhìn (VI) không được trống').max(120),
+  visionTitleEn: z.string().trim().min(1, 'Tiêu đề Tầm nhìn (EN) không được trống').max(120),
+  visionBodyVi: z.string().trim().min(1, 'Nội dung Tầm nhìn (VI) không được trống').max(1000),
+  visionBodyEn: z.string().trim().min(1, 'Nội dung Tầm nhìn (EN) không được trống').max(1000),
+  missionTitleVi: z.string().trim().min(1, 'Tiêu đề Sứ mệnh (VI) không được trống').max(120),
+  missionTitleEn: z.string().trim().min(1, 'Tiêu đề Sứ mệnh (EN) không được trống').max(120),
+  missionBodyVi: z.string().trim().min(1, 'Nội dung Sứ mệnh (VI) không được trống').max(1000),
+  missionBodyEn: z.string().trim().min(1, 'Nội dung Sứ mệnh (EN) không được trống').max(1000),
+  coreValues: z
+    .array(AboutCoreValueItemSchema)
+    .min(1, 'Cần ít nhất 1 giá trị cốt lõi')
+    .max(6, 'Tối đa 6 giá trị cốt lõi'),
+  futurePlans: z
+    .array(AboutFutureItemSchema)
+    .max(4, 'Tối đa 4 định hướng mở rộng'),
+};
+
+export const AboutPageSchema = z.object({
+  id: z.string().default('default'),
+  ...AboutPageContentShape,
+  updatedById: z.string().nullable().optional(),
+  updatedAt: z.string().nullable().optional(),
+});
+
+export type AboutPage = z.infer<typeof AboutPageSchema>;
+
+export const UpdateAboutPageRequestSchema = z.object(AboutPageContentShape).strict();
+export type UpdateAboutPageRequest = z.infer<typeof UpdateAboutPageRequestSchema>;
+
+export const DEFAULT_ABOUT_PAGE: AboutPage = {
+  id: 'default',
+  heroImageUrl: '/images/hung-phu-urban.webp',
+  heroTitleVi: 'Về Công ty Hưng Phú',
+  heroTitleEn: 'About Hung Phu',
+  heroSubtitleVi:
+    'Hệ sinh thái dịch vụ đồng bộ tại Khu đô thị Hưng Phú — phục vụ tiện nghi thiết yếu, ẩm thực và gắn kết đời sống cộng đồng mỗi ngày.',
+  heroSubtitleEn:
+    'An integrated commercial and hospitality ecosystem at Hung Phu Urban Area — bringing everyday dining, fresh groceries, and community spaces together.',
+  storyTitleVi: 'Kiến tạo tiện ích gắn với nhịp sống cư dân',
+  storyTitleEn: 'Everyday conveniences built around resident life',
+  storyContentVi:
+    'Công ty TNHH Đầu tư – Dịch vụ – Du lịch Hưng Phú hình thành và phát triển trực tiếp trong lòng Khu đô thị Hưng Phú (quy mô 11,25 ha, mặt tiền đường Nguyễn Thị Định, phường Phú Tân). Chúng tôi tập trung xây dựng tổ hợp dịch vụ phục vụ ngay ngưỡng cửa cho cư dân và khách ghé thăm.\n\nTừ ly cà phê sáng tại Lomora, thực phẩm tươi mới mỗi ngày ở Siêu thị EcoMax Hưng Phú, bữa ăn gia đình tại Gà rán Five Star đến không gian sự kiện tại Nhà hàng Tiệc cưới Eco Garden, mỗi điểm đến được chăm chút để mang lại trải nghiệm gần gũi, tiện lợi và ổn định suốt cả tuần.',
+  storyContentEn:
+    'Hung Phu Investment – Service – Tourism Co., Ltd. operates right inside Hung Phu Urban Area (11.25 hectares along Nguyen Thi Dinh Street, Phu Tan Ward). Our focus is building practical neighborhood services just steps away from daily resident routines.\n\nFrom morning coffee at Lomora Coffee and fresh groceries at EcoMax Supermarket to quick-service family meals at Five Star Chicken and celebration spaces at Eco Garden Wedding Banquet, every venue is run for comfort, consistency, and community warmth seven days a week.',
+  storyImageUrl: '/images/hung-phu-building.jpg',
+  stats: [
+    {
+      value: '11,25 ha',
+      labelVi: 'Quy mô Khu đô thị Hưng Phú',
+      labelEn: 'Hung Phu Urban Area scale',
+    },
+    {
+      value: '4',
+      labelVi: 'Đơn vị đang vận hành',
+      labelEn: 'Operating service venues',
+    },
+    {
+      value: '7 ngày',
+      labelVi: 'Phục vụ mỗi tuần',
+      labelEn: 'Days open weekly',
+    },
+    {
+      value: '+2',
+      labelVi: 'Mảng Du lịch & Khách sạn sắp mở rộng',
+      labelEn: 'Upcoming Travel & Hotel services',
+    },
+  ],
+  visionTitleVi: 'Tầm nhìn',
+  visionTitleEn: 'Vision',
+  visionBodyVi:
+    'Trở thành tổ hợp dịch vụ đô thị đáng tin cậy tại địa phương, nơi mọi nhu cầu ẩm thực, mua sắm, gặp gỡ và du lịch – lưu trú đều được kết nối gọn trong một hệ sinh thái thống nhất.',
+  visionBodyEn:
+    'To become a trusted neighborhood service hub where dining, daily retail, social gatherings, and upcoming hospitality experiences connect seamlessly in one ecosystem.',
+  missionTitleVi: 'Sứ mệnh',
+  missionTitleEn: 'Mission',
+  missionBodyVi:
+    'Vận hành các điểm đến dịch vụ sạch sẽ, thân thiện và đồng nhất chất lượng; đồng hành cùng đời sống văn minh, tiện nghi của cư dân Khu đô thị Hưng Phú với tinh thần Cuộc sống thăng hoa.',
+  missionBodyEn:
+    'To run welcoming, reliable service venues with steady quality every day, enriching the convenience and community spirit of Hung Phu Urban Area.',
+  coreValues: [
+    {
+      titleVi: 'Gần gũi cư dân',
+      titleEn: 'Resident-first convenience',
+      descriptionVi:
+        'Thiết kế không gian và khung giờ phục vụ xoay quanh thói quen sinh hoạt hằng ngày của từng gia đình trong khu đô thị.',
+      descriptionEn:
+        'Spaces and opening hours shaped around everyday household routines across the neighborhood.',
+    },
+    {
+      titleVi: 'Dịch vụ đồng bộ',
+      titleEn: 'Connected ecosystem',
+      descriptionVi:
+        'Liên kết bổ trợ giữa cà phê, siêu thị, ẩm thực và tiệc cưới giúp cư dân dễ dàng sử dụng trọn gói tại một điểm đến.',
+      descriptionEn:
+        'Coffee, groceries, dining, and celebration venues complement each other under one roof.',
+    },
+    {
+      titleVi: 'Vận hành chỉn chu',
+      titleEn: 'Consistent execution',
+      descriptionVi:
+        'Chú trọng nguồn hàng minh bạch, vệ sinh không gian và quy trình phục vụ ổn định suốt 7 ngày mỗi tuần.',
+      descriptionEn:
+        'Dependable sourcing, clean environments, and attentive service sustained seven days a week.',
+    },
+    {
+      titleVi: 'Gắn kết cộng đồng',
+      titleEn: 'Community warmth',
+      descriptionVi:
+        'Tạo lập những khoảng gặp gỡ thân thiện để hàng xóm, bạn bè và gia đình lưu giữ nhiều khoảnh khắc đáng nhớ.',
+      descriptionEn:
+        'Welcoming spaces where neighbors, friends, and families gather and share milestones.',
+    },
+  ],
+  futurePlans: [
+    {
+      titleVi: 'Du lịch lữ hành',
+      titleEn: 'Travel & Tours',
+      descriptionVi:
+        'Phát triển dịch vụ tư vấn hành trình, tour tham quan miệt vườn và kết nối trải nghiệm nghỉ dưỡng cho cư dân cùng du khách.',
+      descriptionEn:
+        'Curating regional tours, Mekong Delta itineraries, and convenient travel planning for residents and visitors.',
+      statusLabelVi: 'Đang phát triển',
+      statusLabelEn: 'In development',
+      linkType: 'CONTACT',
+    },
+    {
+      titleVi: 'Khách sạn Hưng Phú',
+      titleEn: 'Hung Phu Hotel',
+      descriptionVi:
+        'Bổ sung không gian lưu trú tiện nghi phục vụ khách công tác, đối tác và gia đình đến tham dự sự kiện tại khu đô thị.',
+      descriptionEn:
+        'Adding comfortable accommodation for business travelers, partners, and families visiting Hung Phu Urban Area.',
+      statusLabelVi: 'Đang phát triển',
+      statusLabelEn: 'In development',
+      linkType: 'HOTEL_SETTING',
+    },
+  ],
+  updatedById: null,
+  updatedAt: null,
+};

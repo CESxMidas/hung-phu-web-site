@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
+import { AboutModule } from './about/about.module';
 import { AuthModule } from './auth/auth.module';
 import { BannersModule } from './banners/banners.module';
 import { BrandsModule } from './brands/brands.module';
@@ -20,6 +21,7 @@ import { UsersModule } from './users/users.module';
     ContentEventsModule,
     AuthModule,
     UsersModule,
+    AboutModule,
     BannersModule,
     BrandsModule,
     PostsModule,

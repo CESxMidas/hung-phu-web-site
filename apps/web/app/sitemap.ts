@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import {
+  getAboutPath,
   getContactPath,
   getEcosystemDetailPath,
   getEcosystemListPath,
@@ -60,6 +61,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       enPath: getHomePath('en'),
       changeFrequency: 'daily',
       priority: 1.0,
+    },
+    {
+      viPath: getAboutPath('vi'),
+      enPath: getAboutPath('en'),
+      changeFrequency: 'monthly',
+      priority: 0.85,
     },
     {
       viPath: getEcosystemListPath('vi'),

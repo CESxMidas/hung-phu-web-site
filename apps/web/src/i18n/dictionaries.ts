@@ -1,5 +1,6 @@
 import { type Locale, type NavItem, SITE_PLACEHOLDER_CONFIG } from '@hungphu/shared';
 import {
+  getAboutPath,
   getContactPath,
   getEcosystemListPath,
   getHomePath,
@@ -170,6 +171,28 @@ export interface WebDictionary {
     acceptAll: string;
     essentialOnly: string;
   };
+  about: {
+    metaTitle: string;
+    metaDescription: string;
+    heroSlogan: string;
+    ecosystemTitle: string;
+    ecosystemSubtitle: string;
+    ecosystemViewAll: string;
+    futureTitle: string;
+    futureSubtitle: string;
+    hotelDetailCta: string;
+    contactCoopCta: string;
+    locationTitle: string;
+    locationSubtitle: string;
+    addressLabel: string;
+    hoursLabel: string;
+    hotlineLabel: string;
+    zaloLabel: string;
+    updatingLabel: string;
+    contactButton: string;
+    directionsCta: string;
+    mapIframeTitle: string;
+  };
 }
 
 export function getDictionary(locale: Locale): WebDictionary {
@@ -192,6 +215,7 @@ export function getDictionary(locale: Locale): WebDictionary {
         navigationAriaLabel: 'Primary navigation',
         navItems: [
           { key: 'home', href: getHomePath('en'), label: 'Home' },
+          { key: 'about', href: getAboutPath('en'), label: 'About' },
           { key: 'ecosystem', href: getEcosystemListPath('en'), label: 'Ecosystem' },
           { key: 'news', href: getNewsListPath('en'), label: 'News' },
           { key: 'contact', href: getContactPath('en'), label: 'Contact' },
@@ -269,6 +293,7 @@ export function getDictionary(locale: Locale): WebDictionary {
         backToTopLabel: 'Back to top',
         navItems: [
           { key: 'home', href: getHomePath('en'), label: 'Home' },
+          { key: 'about', href: getAboutPath('en'), label: 'About' },
           { key: 'ecosystem', href: getEcosystemListPath('en'), label: 'Ecosystem' },
           { key: 'news', href: getNewsListPath('en'), label: 'News' },
           { key: 'contact', href: getContactPath('en'), label: 'Contact' },
@@ -382,6 +407,32 @@ export function getDictionary(locale: Locale): WebDictionary {
         acceptAll: 'Accept all',
         essentialOnly: 'Essential only',
       },
+      about: {
+        metaTitle: 'About Us | Hung Phu Ecosystem',
+        metaDescription:
+          'Learn about Hung Phu Investment – Service – Tourism Co., Ltd., our commercial ecosystem at Hung Phu Urban Area, operating values, and expansion roadmap.',
+        heroSlogan: 'Elevated Living',
+        ecosystemTitle: 'Current Operating Venues',
+        ecosystemSubtitle:
+          'Explore the service destinations already open daily at Hung Phu Urban Area.',
+        ecosystemViewAll: 'View all venues',
+        futureTitle: 'Upcoming Expansion',
+        futureSubtitle:
+          'Additional hospitality and travel services planned to serve residents and visitors.',
+        hotelDetailCta: 'Visit hotel website',
+        contactCoopCta: 'Contact for details',
+        locationTitle: 'Visit Hung Phu Urban Area',
+        locationSubtitle:
+          'Located along Nguyen Thi Dinh Street in Phu Tan Ward — reach our team directly or open turn-by-turn directions.',
+        addressLabel: 'Address',
+        hoursLabel: 'Service hours',
+        hotlineLabel: 'Hotline',
+        zaloLabel: 'Zalo',
+        updatingLabel: 'Updating',
+        contactButton: 'Contact & Partnership',
+        directionsCta: 'Open Google Maps',
+        mapIframeTitle: 'Map of Hung Phu Urban Area on Google Maps',
+      },
     };
   }
 
@@ -403,6 +454,7 @@ export function getDictionary(locale: Locale): WebDictionary {
       navigationAriaLabel: 'Điều hướng chính',
       navItems: [
         { key: 'home', href: getHomePath('vi'), label: 'Trang chủ' },
+        { key: 'about', href: getAboutPath('vi'), label: 'Giới thiệu' },
         { key: 'ecosystem', href: getEcosystemListPath('vi'), label: 'Hệ sinh thái' },
         { key: 'news', href: getNewsListPath('vi'), label: 'Tin tức' },
         { key: 'contact', href: getContactPath('vi'), label: 'Liên hệ' },
@@ -480,6 +532,7 @@ export function getDictionary(locale: Locale): WebDictionary {
       backToTopLabel: 'Lên đầu trang',
       navItems: [
         { key: 'home', href: getHomePath('vi'), label: 'Trang chủ' },
+        { key: 'about', href: getAboutPath('vi'), label: 'Giới thiệu' },
         { key: 'ecosystem', href: getEcosystemListPath('vi'), label: 'Hệ sinh thái' },
         { key: 'news', href: getNewsListPath('vi'), label: 'Tin tức' },
         { key: 'contact', href: getContactPath('vi'), label: 'Liên hệ' },
@@ -592,6 +645,32 @@ export function getDictionary(locale: Locale): WebDictionary {
       policyLinkLabel: 'Chính sách bảo mật',
       acceptAll: 'Đồng ý',
       essentialOnly: 'Chỉ thiết yếu',
+    },
+    about: {
+      metaTitle: 'Giới thiệu | Hệ sinh thái Hưng Phú',
+      metaDescription:
+        'Tìm hiểu về Công ty TNHH Đầu tư – Dịch vụ – Du lịch Hưng Phú, quy mô Khu đô thị Hưng Phú 11,25 ha, tầm nhìn, giá trị vận hành và định hướng mở rộng.',
+      heroSlogan: 'Cuộc sống thăng hoa',
+      ecosystemTitle: 'Hệ sinh thái đang vận hành',
+      ecosystemSubtitle:
+        'Các điểm đến cà phê, siêu thị, ẩm thực và tiệc cưới đang phục vụ cư dân mỗi ngày.',
+      ecosystemViewAll: 'Xem tất cả đơn vị',
+      futureTitle: 'Định hướng mở rộng',
+      futureSubtitle:
+        'Các mảng dịch vụ Du lịch lữ hành và Khách sạn đang chuẩn bị hoàn thiện cho giai đoạn tiếp theo.',
+      hotelDetailCta: 'Xem website Khách sạn',
+      contactCoopCta: 'Liên hệ tìm hiểu',
+      locationTitle: 'Vị trí & Kết nối trực tiếp',
+      locationSubtitle:
+        'Tọa lạc tại Khu đô thị Hưng Phú, đường Nguyễn Thị Định — liên hệ ngay hoặc xem chỉ đường trực tiếp trên bản đồ.',
+      addressLabel: 'Địa chỉ',
+      hoursLabel: 'Giờ phục vụ',
+      hotlineLabel: 'Hotline',
+      zaloLabel: 'Zalo',
+      updatingLabel: 'Đang cập nhật',
+      contactButton: 'Liên hệ & Hợp tác',
+      directionsCta: 'Mở Google Maps',
+      mapIframeTitle: 'Bản đồ Khu đô thị Hưng Phú trên Google Maps',
     },
   };
 }
