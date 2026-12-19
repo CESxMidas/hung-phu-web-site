@@ -1,6 +1,6 @@
 'use client';
 
-import { ExternalLink, Globe, Loader2, MapPin, Save } from 'lucide-react';
+import { ExternalLink, FileCheck2, Globe, Loader2, MapPin, Save } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -36,6 +36,19 @@ export default function AdminSettingsPage() {
   const [workingHoursEn, setWorkingHoursEn] = useState<string>(
     DEFAULT_SITE_SETTINGS.workingHoursEn ?? ''
   );
+  const [taxCode, setTaxCode] = useState<string>(DEFAULT_SITE_SETTINGS.taxCode ?? '1301037083');
+  const [businessLicenseVi, setBusinessLicenseVi] = useState<string>(
+    DEFAULT_SITE_SETTINGS.businessLicenseVi ?? ''
+  );
+  const [businessLicenseEn, setBusinessLicenseEn] = useState<string>(
+    DEFAULT_SITE_SETTINGS.businessLicenseEn ?? ''
+  );
+  const [registeredAddressVi, setRegisteredAddressVi] = useState<string>(
+    DEFAULT_SITE_SETTINGS.registeredAddressVi ?? ''
+  );
+  const [registeredAddressEn, setRegisteredAddressEn] = useState<string>(
+    DEFAULT_SITE_SETTINGS.registeredAddressEn ?? ''
+  );
   const [facebookUrl, setFacebookUrl] = useState<string>(DEFAULT_SITE_SETTINGS.facebookUrl ?? '');
   const [hotelWebsiteUrl, setHotelWebsiteUrl] = useState<string>(
     DEFAULT_SITE_SETTINGS.hotelWebsiteUrl ?? ''
@@ -63,6 +76,11 @@ export default function AdminSettingsPage() {
         setMapUrl(data.mapUrl ?? '');
         setWorkingHoursVi(data.workingHoursVi ?? '');
         setWorkingHoursEn(data.workingHoursEn ?? '');
+        setTaxCode(data.taxCode ?? DEFAULT_SITE_SETTINGS.taxCode ?? '1301037083');
+        setBusinessLicenseVi(data.businessLicenseVi ?? '');
+        setBusinessLicenseEn(data.businessLicenseEn ?? '');
+        setRegisteredAddressVi(data.registeredAddressVi ?? '');
+        setRegisteredAddressEn(data.registeredAddressEn ?? '');
         setFacebookUrl(data.facebookUrl ?? '');
         setHotelWebsiteUrl(data.hotelWebsiteUrl ?? '');
       } catch (error) {
@@ -95,6 +113,11 @@ export default function AdminSettingsPage() {
       mapUrl: mapUrl.trim() || '',
       workingHoursVi: workingHoursVi.trim() || null,
       workingHoursEn: workingHoursEn.trim() || null,
+      taxCode: taxCode.trim() || null,
+      businessLicenseVi: businessLicenseVi.trim() || null,
+      businessLicenseEn: businessLicenseEn.trim() || null,
+      registeredAddressVi: registeredAddressVi.trim() || null,
+      registeredAddressEn: registeredAddressEn.trim() || null,
       facebookUrl: facebookUrl.trim() || '',
       hotelWebsiteUrl: hotelWebsiteUrl.trim() || '',
     });
@@ -118,6 +141,11 @@ export default function AdminSettingsPage() {
       setMapUrl(updated.mapUrl ?? '');
       setWorkingHoursVi(updated.workingHoursVi ?? '');
       setWorkingHoursEn(updated.workingHoursEn ?? '');
+      setTaxCode(updated.taxCode ?? DEFAULT_SITE_SETTINGS.taxCode ?? '1301037083');
+      setBusinessLicenseVi(updated.businessLicenseVi ?? '');
+      setBusinessLicenseEn(updated.businessLicenseEn ?? '');
+      setRegisteredAddressVi(updated.registeredAddressVi ?? '');
+      setRegisteredAddressEn(updated.registeredAddressEn ?? '');
       setFacebookUrl(updated.facebookUrl ?? '');
       setHotelWebsiteUrl(updated.hotelWebsiteUrl ?? '');
       toast.success('Đã lưu cài đặt thông tin và đồng bộ lên website.');
@@ -279,41 +307,150 @@ export default function AdminSettingsPage() {
               />
             </div>
 
+            <div className="space-y-2">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="settings-hoursVi"
+                    className="block text-sm font-medium text-text-main"
+                  >
+                    Giờ làm việc văn phòng (Tiếng Việt)
+                  </label>
+                  <input
+                    id="settings-hoursVi"
+                    type="text"
+                    value={workingHoursVi}
+                    onChange={(event) => setWorkingHoursVi(event.target.value)}
+                    placeholder="08:00 – 17:00 (Thứ 2 – Thứ 7)"
+                    className="mt-1.5 min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="settings-hoursEn"
+                    className="block text-sm font-medium text-text-main"
+                  >
+                    Giờ làm việc văn phòng (Tiếng Anh)
+                  </label>
+                  <input
+                    id="settings-hoursEn"
+                    type="text"
+                    value={workingHoursEn}
+                    onChange={(event) => setWorkingHoursEn(event.target.value)}
+                    placeholder="08:00 – 17:00 (Mon – Sat)"
+                    className="mt-1.5 min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-text-main/60">
+                Đây là giờ làm việc văn phòng công ty (08:00 – 17:00). Giờ mở cửa riêng của từng
+                đơn vị Hệ sinh thái (08:00 – 22:00) được quản lý trong mục Hệ sinh thái.
+              </p>
+            </div>
+          </section>
+
+          <section className="space-y-5 rounded-2xl border border-brand-primary/12 bg-surface p-6 shadow-sm">
+            <div className="flex items-center gap-2.5 border-b border-brand-primary/10 pb-4">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-brand-primary/10 text-brand-primary">
+                <FileCheck2 className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="text-base font-bold text-brand-primary">Thông tin pháp lý ĐKDN</h2>
+                <p className="text-xs text-text-main/65">
+                  Hiển thị ở chân trang website và khối thông tin doanh nghiệp trên trang Giới thiệu.
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="settings-taxCode" className="block text-sm font-medium text-text-main">
+                Mã số doanh nghiệp / MST
+              </label>
+              <input
+                id="settings-taxCode"
+                type="text"
+                value={taxCode}
+                onChange={(event) => setTaxCode(event.target.value)}
+                placeholder="1301037083"
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm font-mono text-text-main focus:border-brand-primary focus:outline-none sm:max-w-xs"
+              />
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label
-                  htmlFor="settings-hoursVi"
+                  htmlFor="settings-licenseVi"
                   className="block text-sm font-medium text-text-main"
                 >
-                  Giờ phục vụ (Tiếng Việt)
+                  Giấy CNĐKDN — Số, ngày &amp; nơi cấp (Tiếng Việt)
                 </label>
                 <input
-                  id="settings-hoursVi"
+                  id="settings-licenseVi"
                   type="text"
-                  value={workingHoursVi}
-                  onChange={(event) => setWorkingHoursVi(event.target.value)}
-                  placeholder="08:00 – 17:30 (Thứ 2 – Thứ 7)"
+                  value={businessLicenseVi}
+                  onChange={(event) => setBusinessLicenseVi(event.target.value)}
+                  placeholder="Giấy CNĐKDN số 1301037083, cấp ngày 05/09/2017"
                   className="mt-1.5 min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
-                  htmlFor="settings-hoursEn"
+                  htmlFor="settings-licenseEn"
                   className="block text-sm font-medium text-text-main"
                 >
-                  Giờ phục vụ (Tiếng Anh)
+                  Giấy CNĐKDN — Số, ngày &amp; nơi cấp (Tiếng Anh)
                 </label>
                 <input
-                  id="settings-hoursEn"
+                  id="settings-licenseEn"
                   type="text"
-                  value={workingHoursEn}
-                  onChange={(event) => setWorkingHoursEn(event.target.value)}
-                  placeholder="08:00 – 17:30 (Mon – Sat)"
+                  value={businessLicenseEn}
+                  onChange={(event) => setBusinessLicenseEn(event.target.value)}
+                  placeholder="Business Registration No. 1301037083, issued 05/09/2017"
                   className="mt-1.5 min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
                 />
               </div>
             </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="settings-regAddressVi"
+                  className="block text-sm font-medium text-text-main"
+                >
+                  Địa chỉ ĐKKD / Trụ sở chính (Tiếng Việt)
+                </label>
+                <textarea
+                  id="settings-regAddressVi"
+                  rows={2}
+                  value={registeredAddressVi}
+                  onChange={(event) => setRegisteredAddressVi(event.target.value)}
+                  placeholder="Để trống sẽ dùng chung địa chỉ trụ sở phía trên"
+                  className="mt-1.5 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 py-2.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="settings-regAddressEn"
+                  className="block text-sm font-medium text-text-main"
+                >
+                  Địa chỉ ĐKKD / Trụ sở chính (Tiếng Anh)
+                </label>
+                <textarea
+                  id="settings-regAddressEn"
+                  rows={2}
+                  value={registeredAddressEn}
+                  onChange={(event) => setRegisteredAddressEn(event.target.value)}
+                  placeholder="Leave blank to reuse the main address above"
+                  className="mt-1.5 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 py-2.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+            </div>
+            <p className="text-xs text-text-main/60">
+              Để trống ô địa chỉ ĐKKD nếu trùng với địa chỉ giao dịch phía trên.
+            </p>
           </section>
 
           <section className="space-y-5 rounded-2xl border border-brand-primary/12 bg-surface p-6 shadow-sm">

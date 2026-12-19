@@ -69,6 +69,11 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
   const [descriptionEn, setDescriptionEn] = useState(initialData?.descriptionEn ?? '');
   const [logoUrl, setLogoUrl] = useState(initialData?.logoUrl ?? '');
   const [galleryUrls, setGalleryUrls] = useState<string[]>(initialData?.galleryUrls ?? []);
+  const [phone, setPhone] = useState(initialData?.phone ?? '');
+  const [openingHoursVi, setOpeningHoursVi] = useState(initialData?.openingHoursVi ?? '');
+  const [openingHoursEn, setOpeningHoursEn] = useState(initialData?.openingHoursEn ?? '');
+  const [addressVi, setAddressVi] = useState(initialData?.addressVi ?? '');
+  const [addressEn, setAddressEn] = useState(initialData?.addressEn ?? '');
   const [externalUrl, setExternalUrl] = useState(initialData?.externalUrl ?? '');
   const [visibilityMode, setVisibilityMode] = useState<VisibilityMode>(() =>
     resolveInitialVisibility(initialData)
@@ -254,6 +259,11 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
       descriptionEn: descriptionEn.trim(),
       logoUrl: trimmedLogo ? trimmedLogo : null,
       galleryUrls,
+      phone: phone.trim() || null,
+      openingHoursVi: openingHoursVi.trim() || null,
+      openingHoursEn: openingHoursEn.trim() || null,
+      addressVi: addressVi.trim() || null,
+      addressEn: addressEn.trim() || null,
       externalUrl: trimmedExternal ? trimmedExternal : null,
       isActive,
       scheduledAt: scheduledIso,
@@ -301,6 +311,11 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
       descriptionEn: descriptionEn.trim(),
       logoUrl: trimmedLogo ? trimmedLogo : null,
       galleryUrls,
+      phone: phone.trim() || null,
+      openingHoursVi: openingHoursVi.trim() || null,
+      openingHoursEn: openingHoursEn.trim() || null,
+      addressVi: addressVi.trim() || null,
+      addressEn: addressEn.trim() || null,
       externalUrl: trimmedExternal ? trimmedExternal : null,
       isActive,
       scheduledAt: scheduledIso,
@@ -756,6 +771,108 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
               className="w-full rounded-xl border border-brand-primary/20 bg-surface p-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
             />
           </div>
+
+          <fieldset className="space-y-4 rounded-xl border border-brand-primary/15 bg-surface-soft/50 p-4">
+            <legend className="px-1 text-sm font-semibold text-brand-primary">
+              Liên hệ, Giờ hoạt động &amp; Địa chỉ cơ sở
+            </legend>
+
+            <div>
+              <label
+                htmlFor="ecosystem-phone"
+                className="mb-1 block text-sm font-medium text-text-main"
+              >
+                SĐT liên hệ riêng
+              </label>
+              <input
+                id="ecosystem-phone"
+                type="text"
+                value={phone}
+                onChange={(event) => setPhone(event.target.value)}
+                placeholder="VD: 0823 689 369 hoặc 0275 3818 080 / 0332 242 484"
+                className="min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
+              />
+              <p className="mt-1 text-xs text-text-main/65">
+                Để trống sẽ hiển thị &ldquo;Đang cập nhật&rdquo; trên website; có thể nhập nhiều số
+                cách nhau bằng dấu /.
+              </p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="ecosystem-hours-vi"
+                  className="mb-1 block text-sm font-medium text-text-main"
+                >
+                  Giờ hoạt động (Tiếng Việt)
+                </label>
+                <input
+                  id="ecosystem-hours-vi"
+                  type="text"
+                  value={openingHoursVi}
+                  onChange={(event) => setOpeningHoursVi(event.target.value)}
+                  placeholder="08:00 – 22:00 hằng ngày"
+                  className="min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="ecosystem-hours-en"
+                  className="mb-1 block text-sm font-medium text-text-main"
+                >
+                  Giờ hoạt động (Tiếng Anh)
+                </label>
+                <input
+                  id="ecosystem-hours-en"
+                  type="text"
+                  value={openingHoursEn}
+                  onChange={(event) => setOpeningHoursEn(event.target.value)}
+                  placeholder="08:00 – 22:00 daily"
+                  className="min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="ecosystem-address-vi"
+                  className="mb-1 block text-sm font-medium text-text-main"
+                >
+                  Địa chỉ cơ sở / chi nhánh (VI)
+                </label>
+                <textarea
+                  id="ecosystem-address-vi"
+                  rows={2}
+                  value={addressVi}
+                  onChange={(event) => setAddressVi(event.target.value)}
+                  placeholder="Tầng trệt Hưng Phú Mall, Khu đô thị Hưng Phú..."
+                  className="w-full rounded-xl border border-brand-primary/20 bg-surface p-3 text-sm text-text-main focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="ecosystem-address-en"
+                  className="mb-1 block text-sm font-medium text-text-main"
+                >
+                  Địa chỉ cơ sở / chi nhánh (EN)
+                </label>
+                <textarea
+                  id="ecosystem-address-en"
+                  rows={2}
+                  value={addressEn}
+                  onChange={(event) => setAddressEn(event.target.value)}
+                  placeholder="Ground Floor, Hung Phu Mall, Hung Phu Urban Area..."
+                  className="w-full rounded-xl border border-brand-primary/20 bg-surface p-3 text-sm text-text-main focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+            </div>
+            <p className="text-xs text-text-main/65">
+              Lưu địa chỉ riêng cho từng đơn vị để phục vụ mở rộng thêm cơ sở / chi nhánh sau này.
+            </p>
+          </fieldset>
         </div>
       </div>
 

@@ -596,6 +596,36 @@ export default function EcosystemsPage() {
                 </div>
               </div>
 
+              <div className="rounded-xl border border-brand-primary/12 bg-surface-soft/50 p-4 text-xs space-y-2">
+                <p className="font-semibold text-brand-primary">
+                  Liên hệ, Giờ hoạt động &amp; Địa chỉ cơ sở
+                </p>
+                <p className="text-text-main/85">
+                  <span className="font-medium text-text-main">SĐT liên hệ:</span>{' '}
+                  {previewTarget.phone?.trim() ? (
+                    <span className="font-semibold text-brand-primary">{previewTarget.phone}</span>
+                  ) : (
+                    <span className="italic text-text-main/60">Đang cập nhật</span>
+                  )}
+                </p>
+                <p className="text-text-main/85">
+                  <span className="font-medium text-text-main">Giờ hoạt động:</span>{' '}
+                  {previewTarget.openingHoursVi?.trim() ? (
+                    previewTarget.openingHoursVi
+                  ) : (
+                    <span className="italic text-text-main/60">Đang cập nhật</span>
+                  )}
+                </p>
+                <p className="text-text-main/85">
+                  <span className="font-medium text-text-main">Địa chỉ cơ sở:</span>{' '}
+                  {previewTarget.addressVi?.trim() ? (
+                    previewTarget.addressVi
+                  ) : (
+                    <span className="italic text-text-main/60">Đang cập nhật</span>
+                  )}
+                </p>
+              </div>
+
               <div className="rounded-xl border border-brand-primary/12 bg-surface-soft/60 p-4 text-xs">
                 <p className="mb-1.5 flex items-center gap-1.5 font-semibold text-brand-primary">
                   <Globe className="h-3.5 w-3.5" aria-hidden="true" />
