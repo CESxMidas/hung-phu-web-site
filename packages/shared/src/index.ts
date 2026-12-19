@@ -211,6 +211,11 @@ export const BrandSchema = z.object({
   externalUrl: z.string().url().nullable().optional(),
   logoUrl: z.string().url().nullable().optional(),
   galleryUrls: GalleryUrlsSchema.default([]),
+  phone: z.string().nullable().optional(),
+  openingHoursVi: z.string().nullable().optional(),
+  openingHoursEn: z.string().nullable().optional(),
+  addressVi: z.string().nullable().optional(),
+  addressEn: z.string().nullable().optional(),
   isActive: z.boolean().default(true),
   scheduledAt: z.coerce.date().nullable().optional(),
   sortOrder: z.number().int().default(0),
@@ -229,19 +234,38 @@ export const BrandOptionSchema = z.object({
 
 export type BrandOption = z.infer<typeof BrandOptionSchema>;
 
-export const CreateBrandRequestSchema = z.object({
-  slug: SlugSchema,
-  nameVi: z.string().trim().min(1, 'Vui lòng nhập tên tiếng Việt'),
-  nameEn: z.string().trim().min(1, 'Vui lòng nhập tên tiếng Anh'),
-  descriptionVi: z.string().trim().min(1, 'Vui lòng nhập mô tả tiếng Việt'),
-  descriptionEn: z.string().trim().min(1, 'Vui lòng nhập mô tả tiếng Anh'),
-  externalUrl: z.string().url('Liên kết ngoài không hợp lệ').nullable().optional(),
-  logoUrl: z.string().url('URL ảnh không hợp lệ').nullable().optional(),
-  galleryUrls: GalleryUrlsSchema.default([]),
-  isActive: z.boolean().default(true),
-  scheduledAt: z.coerce.date().nullable().optional(),
-  sortOrder: z.number().int().min(0).optional(),
-});
+const OptionalShortText = (max: number, label: string) =>
+  z
+    .string()
+    .trim()
+    .max(max, `${label} tối đa ${max} ký tự`)
+    .nullable()
+    .optional()
+    .transform((val) => {
+      if (val === undefined) return undefined;
+      return val === null || val === '' ? null : val;
+    });
+
+export const CreateBrandRequestSchema = z
+  .object({
+    slug: SlugSchema,
+    nameVi: z.string().trim().min(1, 'Vui lòng nhập tên tiếng Việt'),
+    nameEn: z.string().trim().min(1, 'Vui lòng nhập tên tiếng Anh'),
+    descriptionVi: z.string().trim().min(1, 'Vui lòng nhập mô tả tiếng Việt'),
+    descriptionEn: z.string().trim().min(1, 'Vui lòng nhập mô tả tiếng Anh'),
+    externalUrl: z.string().url('Liên kết ngoài không hợp lệ').nullable().optional(),
+    logoUrl: z.string().url('URL ảnh không hợp lệ').nullable().optional(),
+    galleryUrls: GalleryUrlsSchema.default([]),
+    phone: OptionalShortText(60, 'Số điện thoại'),
+    openingHoursVi: OptionalShortText(120, 'Giờ hoạt động (VI)'),
+    openingHoursEn: OptionalShortText(120, 'Giờ hoạt động (EN)'),
+    addressVi: OptionalShortText(300, 'Địa chỉ cơ sở (VI)'),
+    addressEn: OptionalShortText(300, 'Địa chỉ cơ sở (EN)'),
+    isActive: z.boolean().default(true),
+    scheduledAt: z.coerce.date().nullable().optional(),
+    sortOrder: z.number().int().min(0).optional(),
+  })
+  .strict();
 
 export type CreateBrandRequest = z.infer<typeof CreateBrandRequestSchema>;
 
@@ -254,6 +278,11 @@ export const UpdateBrandRequestSchema = z
     externalUrl: z.string().url().nullable().optional(),
     logoUrl: z.string().url().nullable().optional(),
     galleryUrls: GalleryUrlsSchema.optional(),
+    phone: OptionalShortText(60, 'Số điện thoại'),
+    openingHoursVi: OptionalShortText(120, 'Giờ hoạt động (VI)'),
+    openingHoursEn: OptionalShortText(120, 'Giờ hoạt động (EN)'),
+    addressVi: OptionalShortText(300, 'Địa chỉ cơ sở (VI)'),
+    addressEn: OptionalShortText(300, 'Địa chỉ cơ sở (EN)'),
     isActive: z.boolean().optional(),
     scheduledAt: z.coerce.date().nullable().optional(),
     sortOrder: z.number().int().min(0).optional(),
@@ -676,8 +705,13 @@ export const SITE_PLACEHOLDER_CONFIG = {
     'Hung Phu Urban Area, Nguyen Thi Dinh Street, Phu Tan Ward, Ben Tre City, Ben Tre Province',
   mapUrl:
     'https://www.google.com/maps?cid=11799216466722268098&g_mp=CiVnb29nbGUubWFwcy5wbGFjZXMudjEuUGxhY2VzLkdldFBsYWNlEAMYASAF',
-  workingHoursVi: '08:00 – 17:30 (Thứ 2 – Thứ 7)',
-  workingHoursEn: '08:00 – 17:30 (Mon – Sat)',
+  workingHoursVi: '08:00 – 17:00 (Thứ 2 – Thứ 7)',
+  workingHoursEn: '08:00 – 17:00 (Mon – Sat)',
+  taxCode: '1301037083',
+  businessLicenseVi: 'Giấy CNĐKDN số 1301037083, cấp ngày 05/09/2017',
+  businessLicenseEn: 'Business Registration No. 1301037083, issued 05/09/2017',
+  registeredAddressVi: null as string | null,
+  registeredAddressEn: null as string | null,
   facebookUrl: '',
   hotelWebsiteUrl: '',
 } as const;
@@ -688,6 +722,16 @@ export function extractDigits(val: string): string {
 
 export function isRealContactNumber(val: string): boolean {
   return !/[xX]/.test(val) && extractDigits(val).length >= 8;
+}
+
+export function splitContactPhones(raw: string | null | undefined): string[] {
+  if (!raw) {
+    return [];
+  }
+  return raw
+    .split('/')
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0 && isRealContactNumber(part));
 }
 
 const OptionalUrlOrEmptySchema = z
@@ -708,6 +752,11 @@ export const UpdateSiteSettingsRequestSchema = z
     mapUrl: OptionalUrlOrEmptySchema,
     workingHoursVi: z.string().trim().max(160).nullable().optional(),
     workingHoursEn: z.string().trim().max(160).nullable().optional(),
+    taxCode: OptionalShortText(40, 'Mã số doanh nghiệp / MST'),
+    businessLicenseVi: OptionalShortText(200, 'Giấy CNĐKDN (VI)'),
+    businessLicenseEn: OptionalShortText(200, 'Giấy CNĐKDN (EN)'),
+    registeredAddressVi: OptionalShortText(300, 'Địa chỉ ĐKKD (VI)'),
+    registeredAddressEn: OptionalShortText(300, 'Địa chỉ ĐKKD (EN)'),
     facebookUrl: OptionalUrlOrEmptySchema,
     hotelWebsiteUrl: OptionalUrlOrEmptySchema,
   })
@@ -725,6 +774,11 @@ export const SiteSettingsSchema = z.object({
   mapUrl: z.string().nullable(),
   workingHoursVi: z.string().nullable(),
   workingHoursEn: z.string().nullable(),
+  taxCode: z.string().nullable().optional(),
+  businessLicenseVi: z.string().nullable().optional(),
+  businessLicenseEn: z.string().nullable().optional(),
+  registeredAddressVi: z.string().nullable().optional(),
+  registeredAddressEn: z.string().nullable().optional(),
   facebookUrl: z.string().nullable(),
   hotelWebsiteUrl: z.string().nullable(),
   updatedById: z.string().nullable().optional(),
@@ -743,6 +797,11 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   mapUrl: SITE_PLACEHOLDER_CONFIG.mapUrl,
   workingHoursVi: SITE_PLACEHOLDER_CONFIG.workingHoursVi,
   workingHoursEn: SITE_PLACEHOLDER_CONFIG.workingHoursEn,
+  taxCode: SITE_PLACEHOLDER_CONFIG.taxCode,
+  businessLicenseVi: SITE_PLACEHOLDER_CONFIG.businessLicenseVi,
+  businessLicenseEn: SITE_PLACEHOLDER_CONFIG.businessLicenseEn,
+  registeredAddressVi: SITE_PLACEHOLDER_CONFIG.registeredAddressVi,
+  registeredAddressEn: SITE_PLACEHOLDER_CONFIG.registeredAddressEn,
   facebookUrl: SITE_PLACEHOLDER_CONFIG.facebookUrl || null,
   hotelWebsiteUrl: SITE_PLACEHOLDER_CONFIG.hotelWebsiteUrl || null,
   updatedById: null,

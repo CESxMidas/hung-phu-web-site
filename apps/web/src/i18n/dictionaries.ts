@@ -65,6 +65,9 @@ export interface WebDictionary {
     otherBrandsSubtitle: string;
     cardCta: string;
     statusUpdating: string;
+    openingHoursLabel: string;
+    phoneLabel: string;
+    addressLabel: string;
   };
   footer: {
     companyName: string;
@@ -81,6 +84,8 @@ export interface WebDictionary {
     addressLabel: string;
     viewMapLabel: string;
     hoursLabel: string;
+    taxCodeLabel: string;
+    registeredAddressLabel: string;
     privacyLabel: string;
     backToTopLabel: string;
     navItems: NavItem[];
@@ -186,12 +191,18 @@ export interface WebDictionary {
     locationSubtitle: string;
     addressLabel: string;
     hoursLabel: string;
+    officeHoursLabel: string;
     hotlineLabel: string;
     zaloLabel: string;
     updatingLabel: string;
     contactButton: string;
     directionsCta: string;
     mapIframeTitle: string;
+    legalTitle: string;
+    companyNameLabel: string;
+    taxCodeLabel: string;
+    licenseLabel: string;
+    registeredAddressLabel: string;
   };
 }
 
@@ -272,6 +283,9 @@ export function getDictionary(locale: Locale): WebDictionary {
         otherBrandsSubtitle: 'Other services operating in Hung Phu Urban Area.',
         cardCta: 'View details',
         statusUpdating: 'Information is being updated.',
+        openingHoursLabel: 'Opening hours',
+        phoneLabel: 'Contact phone',
+        addressLabel: 'Venue address',
       },
       footer: {
         companyName: SITE_PLACEHOLDER_CONFIG.companyNameEn,
@@ -288,7 +302,9 @@ export function getDictionary(locale: Locale): WebDictionary {
         updatingLabel: 'Updating',
         addressLabel: 'Address',
         viewMapLabel: 'View on Google Maps',
-        hoursLabel: 'Hours',
+        hoursLabel: 'Office hours',
+        taxCodeLabel: 'Tax ID / Reg. No.',
+        registeredAddressLabel: 'Registered Office',
         privacyLabel: 'Privacy Policy',
         backToTopLabel: 'Back to top',
         navItems: [
@@ -426,12 +442,18 @@ export function getDictionary(locale: Locale): WebDictionary {
           'Located along Nguyen Thi Dinh Street in Phu Tan Ward — reach our team directly or open turn-by-turn directions.',
         addressLabel: 'Address',
         hoursLabel: 'Service hours',
+        officeHoursLabel: 'Office hours',
         hotlineLabel: 'Hotline',
         zaloLabel: 'Zalo',
         updatingLabel: 'Updating',
         contactButton: 'Contact & Partnership',
         directionsCta: 'Open Google Maps',
         mapIframeTitle: 'Map of Hung Phu Urban Area on Google Maps',
+        legalTitle: 'Corporate Registration',
+        companyNameLabel: 'Company Name',
+        taxCodeLabel: 'Enterprise / Tax Code',
+        licenseLabel: 'Registration Certificate',
+        registeredAddressLabel: 'Registered Office',
       },
     };
   }
@@ -511,6 +533,9 @@ export function getDictionary(locale: Locale): WebDictionary {
       otherBrandsSubtitle: 'Xem thêm các dịch vụ khác đang hoạt động trong khu đô thị.',
       cardCta: 'Xem chi tiết',
       statusUpdating: 'Thông tin đang được cập nhật.',
+      openingHoursLabel: 'Giờ hoạt động',
+      phoneLabel: 'Điện thoại liên hệ',
+      addressLabel: 'Địa chỉ cơ sở',
     },
     footer: {
       companyName: SITE_PLACEHOLDER_CONFIG.companyNameVi,
@@ -527,7 +552,9 @@ export function getDictionary(locale: Locale): WebDictionary {
       updatingLabel: 'Đang cập nhật',
       addressLabel: 'Địa chỉ',
       viewMapLabel: 'Xem bản đồ',
-      hoursLabel: 'Giờ phục vụ',
+      hoursLabel: 'Giờ làm việc văn phòng',
+      taxCodeLabel: 'MSDN / MST',
+      registeredAddressLabel: 'Trụ sở ĐKKD',
       privacyLabel: 'Chính sách bảo mật',
       backToTopLabel: 'Lên đầu trang',
       navItems: [
@@ -665,12 +692,18 @@ export function getDictionary(locale: Locale): WebDictionary {
         'Tọa lạc tại Khu đô thị Hưng Phú, đường Nguyễn Thị Định — liên hệ ngay hoặc xem chỉ đường trực tiếp trên bản đồ.',
       addressLabel: 'Địa chỉ',
       hoursLabel: 'Giờ phục vụ',
+      officeHoursLabel: 'Giờ làm việc văn phòng',
       hotlineLabel: 'Hotline',
       zaloLabel: 'Zalo',
       updatingLabel: 'Đang cập nhật',
       contactButton: 'Liên hệ & Hợp tác',
       directionsCta: 'Mở Google Maps',
       mapIframeTitle: 'Bản đồ Khu đô thị Hưng Phú trên Google Maps',
+      legalTitle: 'Thông tin pháp lý doanh nghiệp',
+      companyNameLabel: 'Tên doanh nghiệp',
+      taxCodeLabel: 'Mã số doanh nghiệp / MST',
+      licenseLabel: 'Giấy CNĐKDN',
+      registeredAddressLabel: 'Địa chỉ trụ sở ĐKKD',
     },
   };
 }

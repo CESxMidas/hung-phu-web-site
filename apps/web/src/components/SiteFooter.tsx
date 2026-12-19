@@ -44,6 +44,10 @@ export function SiteFooter({ locale, settings, brands }: SiteFooterProps) {
   const addressValue = locale === 'vi' ? settings.addressVi : settings.addressEn;
   const workingHoursValue =
     locale === 'vi' ? settings.workingHoursVi : settings.workingHoursEn;
+  const businessLicenseText =
+    locale === 'vi' ? settings.businessLicenseVi : settings.businessLicenseEn;
+  const regAddressValue =
+    (locale === 'vi' ? settings.registeredAddressVi : settings.registeredAddressEn)?.trim() ?? '';
 
   return (
     <div id="lien-he">
@@ -81,6 +85,13 @@ export function SiteFooter({ locale, settings, brands }: SiteFooterProps) {
         viewMapLabel={dict.viewMapLabel}
         workingHoursLabel={dict.hoursLabel}
         workingHoursValue={workingHoursValue}
+        taxCodeLabel={dict.taxCodeLabel}
+        taxCodeValue={settings.taxCode}
+        businessLicenseText={businessLicenseText}
+        registeredAddressLabel={dict.registeredAddressLabel}
+        registeredAddressValue={
+          regAddressValue && regAddressValue !== addressValue ? regAddressValue : null
+        }
         privacyHref={getPrivacyPath(locale)}
         privacyLabel={dict.privacyLabel}
         backToTopLabel={dict.backToTopLabel}

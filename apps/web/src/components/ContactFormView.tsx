@@ -206,7 +206,7 @@ export function ContactFormView({ locale, settings }: ContactFormViewProps) {
                       {settings.hotline}
                     </a>
                   ) : (
-                    settings.hotline
+                    <span className="font-normal italic text-white/75">{dict.updatingLabel}</span>
                   )}
                 </dd>
               </div>
@@ -229,7 +229,7 @@ export function ContactFormView({ locale, settings }: ContactFormViewProps) {
                       {settings.zalo}
                     </a>
                   ) : (
-                    settings.zalo
+                    <span className="font-normal italic text-white/75">{dict.updatingLabel}</span>
                   )}
                 </dd>
               </div>
