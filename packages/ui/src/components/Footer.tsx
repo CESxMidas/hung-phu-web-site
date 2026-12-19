@@ -35,6 +35,11 @@ export interface FooterProps {
   viewMapLabel: string;
   workingHoursLabel?: string;
   workingHoursValue?: string | null;
+  taxCodeLabel?: string;
+  taxCodeValue?: string | null;
+  businessLicenseText?: string | null;
+  registeredAddressLabel?: string;
+  registeredAddressValue?: string | null;
   privacyHref: string;
   privacyLabel: string;
   backToTopLabel: string;
@@ -78,6 +83,11 @@ export function Footer({
   viewMapLabel,
   workingHoursLabel,
   workingHoursValue,
+  taxCodeLabel,
+  taxCodeValue,
+  businessLicenseText,
+  registeredAddressLabel,
+  registeredAddressValue,
   privacyHref,
   privacyLabel,
   backToTopLabel,
@@ -88,6 +98,10 @@ export function Footer({
   const hasRealZalo = isRealContactNumber(zaloValue);
   const trimmedEmail = emailValue.trim();
   const trimmedMapUrl = mapUrl?.trim() ?? '';
+  const trimmedTaxCode = taxCodeValue?.trim() ?? '';
+  const trimmedLicense = businessLicenseText?.trim() ?? '';
+  const trimmedRegAddress = registeredAddressValue?.trim() ?? '';
+  const hasLegalBlock = Boolean(trimmedTaxCode || trimmedLicense || trimmedRegAddress);
 
   function handleBackToTop(): void {
     const prefersReduced =
@@ -140,6 +154,30 @@ export function Footer({
             <p className="max-w-sm text-sm leading-relaxed text-text-main/80">{description}</p>
           ) : null}
 
+          {hasLegalBlock ? (
+            <div className="max-w-sm space-y-1 border-t border-brand-primary/10 pt-3 text-xs leading-relaxed text-text-main/75">
+              {trimmedTaxCode ? (
+                <p>
+                  <span className="font-semibold text-text-main">
+                    {taxCodeLabel ?? 'MST'}:
+                  </span>{' '}
+                  {trimmedTaxCode}
+                </p>
+              ) : null}
+              {trimmedLicense ? <p>{trimmedLicense}</p> : null}
+              {trimmedRegAddress ? (
+                <p>
+                  {registeredAddressLabel ? (
+                    <span className="font-medium text-text-main">
+                      {registeredAddressLabel}:{' '}
+                    </span>
+                  ) : null}
+                  {trimmedRegAddress}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="pt-1">
             {renderNavNode(
               { key: 'footer-cta-contact', href: contactHref, label: contactCtaLabel },
@@ -187,7 +225,7 @@ export function Footer({
                     {hotlineValue}
                   </a>
                 ) : (
-                  <span>{hotlineValue}</span>
+                  <span className="italic text-text-main/65">{updatingLabel}</span>
                 )}
               </div>
             </li>
@@ -206,10 +244,7 @@ export function Footer({
                     {zaloValue}
                   </a>
                 ) : (
-                  renderNavNode(
-                    { key: 'footer-zalo-fallback', href: contactHref, label: zaloValue },
-                    'text-text-main/85 hover:text-brand-primary hover:underline'
-                  )
+                  <span className="italic text-text-main/65">{updatingLabel}</span>
                 )}
               </div>
             </li>

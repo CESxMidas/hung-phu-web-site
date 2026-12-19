@@ -1,6 +1,20 @@
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Calendar, ExternalLink } from 'lucide-react';
-import type { Brand, Locale, PostWithRelations } from '@hungphu/shared';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Calendar,
+  Clock,
+  ExternalLink,
+  MapPin,
+  Phone,
+} from 'lucide-react';
+import {
+  type Brand,
+  type Locale,
+  type PostWithRelations,
+  extractDigits,
+  splitContactPhones,
+} from '@hungphu/shared';
 import { EcosystemGallery } from '@/src/components/EcosystemGallery';
 import { SafeBrandImage } from '@/src/components/SafeBrandImage';
 import { WebBrandCard } from '@/src/components/WebBrandCard';
@@ -54,6 +68,11 @@ export function BrandDetailView({
   const updatingBadge = fullDict.ecosystem.updatingBadge;
   const name = locale === 'vi' ? brand.nameVi : brand.nameEn;
   const description = locale === 'vi' ? brand.descriptionVi : brand.descriptionEn;
+  const openingHours =
+    (locale === 'vi' ? brand.openingHoursVi : brand.openingHoursEn)?.trim() ?? '';
+  const venueAddress = (locale === 'vi' ? brand.addressVi : brand.addressEn)?.trim() ?? '';
+  const contactPhones = splitContactPhones(brand.phone);
+  const updatingLabel = fullDict.footer.updatingLabel;
   const galleryImages = buildGalleryImages(brand);
 
   return (
@@ -78,6 +97,62 @@ export function BrandDetailView({
           <p className="whitespace-pre-line break-words text-sm leading-relaxed text-text-main/85 sm:text-base">
             {description || dict.statusUpdating}
           </p>
+
+          <dl className="space-y-2.5 rounded-xl border border-brand-primary/15 bg-surface-soft/75 p-4 text-sm">
+            <div className="flex items-start gap-2.5">
+              <Clock className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
+              <div className="min-w-0">
+                <dt className="inline font-semibold text-brand-primary">
+                  {dict.openingHoursLabel}:{' '}
+                </dt>
+                <dd className="inline text-text-main">
+                  {openingHours ? (
+                    openingHours
+                  ) : (
+                    <span className="italic text-text-main/65">{updatingLabel}</span>
+                  )}
+                </dd>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2.5">
+              <Phone className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
+              <div className="min-w-0">
+                <dt className="inline font-semibold text-brand-primary">{dict.phoneLabel}: </dt>
+                <dd className="inline">
+                  {contactPhones.length > 0 ? (
+                    contactPhones.map((phoneNumber, idx) => (
+                      <span key={phoneNumber} className="inline-flex items-center">
+                        {idx > 0 ? <span className="mx-1.5 text-text-main/50">/</span> : null}
+                        <a
+                          href={`tel:${extractDigits(phoneNumber)}`}
+                          className="inline-flex min-h-9 items-center font-semibold text-brand-primary hover:underline"
+                        >
+                          {phoneNumber}
+                        </a>
+                      </span>
+                    ))
+                  ) : (
+                    <span className="italic text-text-main/65">{updatingLabel}</span>
+                  )}
+                </dd>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2.5">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
+              <div className="min-w-0">
+                <dt className="inline font-semibold text-brand-primary">{dict.addressLabel}: </dt>
+                <dd className="inline break-words text-text-main">
+                  {venueAddress ? (
+                    venueAddress
+                  ) : (
+                    <span className="italic text-text-main/65">{updatingLabel}</span>
+                  )}
+                </dd>
+              </div>
+            </div>
+          </dl>
 
           {brand.externalUrl ? (
             <div className="pt-3">

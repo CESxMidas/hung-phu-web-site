@@ -10,6 +10,7 @@ import Link from 'next/link';
 import {
   type AboutPage,
   type Brand,
+  DEFAULT_SITE_SETTINGS,
   type Locale,
   type SiteSettings,
   isRealContactNumber,
@@ -90,6 +91,15 @@ export function AboutPageView({ locale, about, brands, settings }: AboutPageView
 
   const addressValue = locale === 'vi' ? settings.addressVi : settings.addressEn;
   const workingHoursValue = locale === 'vi' ? settings.workingHoursVi : settings.workingHoursEn;
+  const taxCodeValue = settings.taxCode?.trim() || DEFAULT_SITE_SETTINGS.taxCode;
+  const licenseValue =
+    (locale === 'vi' ? settings.businessLicenseVi : settings.businessLicenseEn)?.trim() ||
+    (locale === 'vi'
+      ? DEFAULT_SITE_SETTINGS.businessLicenseVi
+      : DEFAULT_SITE_SETTINGS.businessLicenseEn);
+  const registeredAddressValue =
+    (locale === 'vi' ? settings.registeredAddressVi : settings.registeredAddressEn)?.trim() ||
+    addressValue;
   const safeMapUrl = getSafeExternalUrl(settings.mapUrl);
   const safeHotelUrl = getSafeExternalUrl(settings.hotelWebsiteUrl);
   const embedMapUrl = buildGoogleMapsEmbedUrl(settings.mapUrl, addressValue, locale);
@@ -368,7 +378,7 @@ export function AboutPageView({ locale, about, brands, settings }: AboutPageView
                     />
                     <div>
                       <dt className="text-xs font-semibold text-brand-primary">
-                        {dict.hoursLabel}
+                        {dict.officeHoursLabel}
                       </dt>
                       <dd className="mt-0.5">{workingHoursValue}</dd>
                     </div>
@@ -405,6 +415,31 @@ export function AboutPageView({ locale, about, brands, settings }: AboutPageView
                   </div>
                 </div>
               </dl>
+
+              <div className="rounded-xl border border-brand-primary/15 bg-surface p-4 text-xs sm:text-sm space-y-1.5">
+                <p className="font-semibold text-brand-primary">{dict.legalTitle}</p>
+                <p className="text-text-main">
+                  <span className="font-medium">{dict.companyNameLabel}:</span>{' '}
+                  {fullDict.footer.companyName}
+                </p>
+                {taxCodeValue ? (
+                  <p className="text-text-main">
+                    <span className="font-medium">{dict.taxCodeLabel}:</span>{' '}
+                    <span className="font-mono font-semibold text-brand-primary">
+                      {taxCodeValue}
+                    </span>
+                  </p>
+                ) : null}
+                {licenseValue ? (
+                  <p className="text-text-main">
+                    <span className="font-medium">{dict.licenseLabel}:</span> {licenseValue}
+                  </p>
+                ) : null}
+                <p className="text-text-main">
+                  <span className="font-medium">{dict.registeredAddressLabel}:</span>{' '}
+                  {registeredAddressValue}
+                </p>
+              </div>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
