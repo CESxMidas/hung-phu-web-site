@@ -11,6 +11,14 @@ import { generateUniqueSlug } from '../common/slug';
 import type { Brand as PrismaBrand } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
+const emptyToNull = (val: string | null | undefined): string | null => {
+  if (!val) {
+    return null;
+  }
+  const trimmed = val.trim();
+  return trimmed.length > 0 ? trimmed : null;
+};
+
 @Injectable()
 export class BrandsService {
   constructor(
@@ -97,6 +105,11 @@ export class BrandsService {
               externalUrl: input.externalUrl ?? null,
               logoUrl: input.logoUrl ?? null,
               galleryUrls: input.galleryUrls ?? [],
+              phone: emptyToNull(input.phone),
+              openingHoursVi: emptyToNull(input.openingHoursVi),
+              openingHoursEn: emptyToNull(input.openingHoursEn),
+              addressVi: emptyToNull(input.addressVi),
+              addressEn: emptyToNull(input.addressEn),
               isActive: input.isActive,
               scheduledAt,
               sortOrder: 1,
@@ -137,6 +150,15 @@ export class BrandsService {
         ...(input.externalUrl !== undefined ? { externalUrl: input.externalUrl } : {}),
         ...(input.logoUrl !== undefined ? { logoUrl: input.logoUrl } : {}),
         ...(input.galleryUrls !== undefined ? { galleryUrls: input.galleryUrls } : {}),
+        ...(input.phone !== undefined ? { phone: emptyToNull(input.phone) } : {}),
+        ...(input.openingHoursVi !== undefined
+          ? { openingHoursVi: emptyToNull(input.openingHoursVi) }
+          : {}),
+        ...(input.openingHoursEn !== undefined
+          ? { openingHoursEn: emptyToNull(input.openingHoursEn) }
+          : {}),
+        ...(input.addressVi !== undefined ? { addressVi: emptyToNull(input.addressVi) } : {}),
+        ...(input.addressEn !== undefined ? { addressEn: emptyToNull(input.addressEn) } : {}),
         ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
         ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
         ...(nextScheduledAt !== undefined ? { scheduledAt: nextScheduledAt } : {}),

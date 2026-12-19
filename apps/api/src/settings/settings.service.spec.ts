@@ -60,8 +60,13 @@ describe('SettingsService & DTO validation', () => {
       addressVi: 'Khu đô thị Hưng Phú, TP. Bến Tre',
       addressEn: 'Hung Phu Urban Area, Ben Tre City',
       mapUrl: 'https://maps.google.com/?q=hungphu',
-      workingHoursVi: '08:00 - 17:30',
-      workingHoursEn: '08:00 - 17:30',
+      workingHoursVi: '08:00 – 17:00 (Thứ 2 – Thứ 7)',
+      workingHoursEn: '08:00 – 17:00 (Mon – Sat)',
+      taxCode: '1301037083',
+      businessLicenseVi: 'Giấy CNĐKDN số 1301037083, cấp ngày 05/09/2017',
+      businessLicenseEn: 'Business Registration No. 1301037083, issued 05/09/2017',
+      registeredAddressVi: 'Khu đô thị Hưng Phú, phường Phú Tân',
+      registeredAddressEn: null,
       facebookUrl: null,
       hotelWebsiteUrl: 'https://hotel.hungphu.vn',
       updatedById: adminActor.id,
@@ -76,8 +81,13 @@ describe('SettingsService & DTO validation', () => {
         addressVi: 'Khu đô thị Hưng Phú, TP. Bến Tre',
         addressEn: 'Hung Phu Urban Area, Ben Tre City',
         mapUrl: 'https://maps.google.com/?q=hungphu',
-        workingHoursVi: '08:00 - 17:30',
-        workingHoursEn: '08:00 - 17:30',
+        workingHoursVi: '08:00 – 17:00 (Thứ 2 – Thứ 7)',
+        workingHoursEn: '08:00 – 17:00 (Mon – Sat)',
+        taxCode: '1301037083',
+        businessLicenseVi: 'Giấy CNĐKDN số 1301037083, cấp ngày 05/09/2017',
+        businessLicenseEn: 'Business Registration No. 1301037083, issued 05/09/2017',
+        registeredAddressVi: 'Khu đô thị Hưng Phú, phường Phú Tân',
+        registeredAddressEn: '   ',
         facebookUrl: '',
         hotelWebsiteUrl: 'https://hotel.hungphu.vn',
       },
@@ -90,17 +100,26 @@ describe('SettingsService & DTO validation', () => {
         create: expect.objectContaining({
           id: 'default',
           hotline: '0275 3888 999',
+          taxCode: '1301037083',
+          businessLicenseVi: 'Giấy CNĐKDN số 1301037083, cấp ngày 05/09/2017',
+          registeredAddressVi: 'Khu đô thị Hưng Phú, phường Phú Tân',
+          registeredAddressEn: null,
           facebookUrl: null,
           updatedById: adminActor.id,
         }),
         update: expect.objectContaining({
           hotline: '0275 3888 999',
+          taxCode: '1301037083',
+          registeredAddressEn: null,
           facebookUrl: null,
           updatedById: adminActor.id,
         }),
       })
     );
     expect(mockContentEvents.notify).toHaveBeenCalledWith('settings');
+    expect(res.taxCode).toBe('1301037083');
+    expect(res.businessLicenseVi).toBe('Giấy CNĐKDN số 1301037083, cấp ngày 05/09/2017');
+    expect(res.registeredAddressEn).toBeNull();
     expect(res.updatedAt).toBe(now.toISOString());
   });
 

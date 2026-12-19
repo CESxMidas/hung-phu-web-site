@@ -88,16 +88,21 @@ model PasswordResetToken {
 }
 
 model Brand {
-  id            String    @id @default(uuid()) @db.Uuid
-  slug          String    @unique
-  nameVi        String    @map("name_vi")
-  nameEn        String    @map("name_en")
-  descriptionVi String    @map("description_vi")
-  descriptionEn String    @map("description_en")
-  externalUrl   String?   @map("external_url")
-  logoUrl       String?   @map("logo_url")
-  galleryUrls   String[]  @default([]) @map("gallery_urls")
-  isActive      Boolean   @default(true) @map("is_active")
+  id             String    @id @default(uuid()) @db.Uuid
+  slug           String    @unique
+  nameVi         String    @map("name_vi")
+  nameEn         String    @map("name_en")
+  descriptionVi  String    @map("description_vi")
+  descriptionEn  String    @map("description_en")
+  externalUrl    String?   @map("external_url")
+  logoUrl        String?   @map("logo_url")
+  galleryUrls    String[]  @default([]) @map("gallery_urls")
+  phone          String?
+  openingHoursVi String?   @map("opening_hours_vi")
+  openingHoursEn String?   @map("opening_hours_en")
+  addressVi      String?   @map("address_vi")
+  addressEn      String?   @map("address_en")
+  isActive       Boolean   @default(true) @map("is_active")
   scheduledAt   DateTime? @map("scheduled_at")
   deletedAt     DateTime? @map("deleted_at")
   sortOrder     Int       @default(0) @map("sort_order")
@@ -214,12 +219,17 @@ model SiteSetting {
   addressVi       String   @map("address_vi")
   addressEn       String   @map("address_en")
   mapUrl          String?  @map("map_url")
-  workingHoursVi  String?  @map("working_hours_vi")
-  workingHoursEn  String?  @map("working_hours_en")
-  facebookUrl     String?  @map("facebook_url")
-  hotelWebsiteUrl String?  @map("hotel_website_url")
-  updatedById     String?  @map("updated_by_id") @db.Uuid
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  workingHoursVi      String?  @map("working_hours_vi")
+  workingHoursEn      String?  @map("working_hours_en")
+  taxCode             String?  @default("1301037083") @map("tax_code")
+  businessLicenseVi   String?  @map("business_license_vi")
+  businessLicenseEn   String?  @map("business_license_en")
+  registeredAddressVi String?  @map("registered_address_vi")
+  registeredAddressEn String?  @map("registered_address_en")
+  facebookUrl         String?  @map("facebook_url")
+  hotelWebsiteUrl     String?  @map("hotel_website_url")
+  updatedById         String?  @map("updated_by_id") @db.Uuid
+  updatedAt           DateTime @updatedAt @map("updated_at")
 
   @@map("site_settings")
 }

@@ -166,4 +166,64 @@ describe('BrandsService', () => {
     expect(mockPrisma.brand.delete).not.toHaveBeenCalled();
     expect(mockContentEvents.notify).toHaveBeenCalledWith('brands');
   });
+
+  it('create and updateById normalize empty contact strings to null and save per-brand contact fields', async () => {
+    (mockPrisma.brand.findUnique as jest.Mock).mockResolvedValue(null);
+    txBrand.updateMany.mockResolvedValue({ count: 1 });
+    txBrand.create.mockResolvedValue({
+      id: 'b-contact-1',
+      slug: 'lomora-coffee',
+      phone: '0823 689 369',
+      openingHoursVi: '08:00 – 22:00 hằng ngày',
+      openingHoursEn: '08:00 – 22:00 daily',
+      addressVi: 'Khu đô thị Hưng Phú',
+      addressEn: null,
+      sortOrder: 1,
+    });
+
+    await service.create({
+      slug: 'lomora-coffee',
+      nameVi: 'Cà phê Lomora',
+      nameEn: 'Lomora Coffee',
+      descriptionVi: 'Mô tả',
+      descriptionEn: 'Desc',
+      galleryUrls: [],
+      phone: '  0823 689 369  ',
+      openingHoursVi: '08:00 – 22:00 hằng ngày',
+      openingHoursEn: '08:00 – 22:00 daily',
+      addressVi: 'Khu đô thị Hưng Phú',
+      addressEn: '   ',
+      isActive: true,
+      scheduledAt: null,
+    });
+
+    expect(txBrand.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        phone: '0823 689 369',
+        openingHoursVi: '08:00 – 22:00 hằng ngày',
+        openingHoursEn: '08:00 – 22:00 daily',
+        addressVi: 'Khu đô thị Hưng Phú',
+        addressEn: null,
+      }),
+    });
+
+    const id = '00000000-0000-4000-8000-000000000002';
+    (mockPrisma.brand.findFirst as jest.Mock).mockResolvedValue({ id, isActive: true });
+    (mockPrisma.brand.update as jest.Mock).mockResolvedValue({ id, phone: '0332 242 484' });
+
+    await service.updateById(id, {
+      phone: '0332 242 484',
+      openingHoursVi: '',
+      addressVi: 'Tầng trệt Hưng Phú Mall',
+    });
+
+    expect(mockPrisma.brand.update).toHaveBeenCalledWith({
+      where: { id },
+      data: expect.objectContaining({
+        phone: '0332 242 484',
+        openingHoursVi: null,
+        addressVi: 'Tầng trệt Hưng Phú Mall',
+      }),
+    });
+  });
 });
