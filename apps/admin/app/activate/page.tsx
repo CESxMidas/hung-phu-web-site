@@ -13,8 +13,12 @@ import { AuthSplitLayout } from '@/components/auth/AuthSplitLayout';
 import { PasswordField } from '@/components/auth/PasswordField';
 import { PasswordStrengthMeter } from '@/components/auth/PasswordStrengthMeter';
 import { apiFetch } from '@/lib/api-client';
+import { usePageTitle } from '@/lib/use-page-title';
+
+const REMEMBERED_EMAIL_KEY = 'hp_admin_remembered_email';
 
 function ActivateAccountForm() {
+  usePageTitle('Kích hoạt tài khoản');
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get('token') ?? '';
@@ -39,12 +43,17 @@ function ActivateAccountForm() {
 
   async function onSubmit(values: ActivateAccountRequest): Promise<void> {
     try {
-      const res = await apiFetch<{ message: string }>('/auth/activate', {
+      const res = await apiFetch<{ message: string; email: string }>('/auth/activate', {
         method: 'POST',
         body: JSON.stringify(values),
       });
+      try {
+        window.localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+      } catch {
+        // Bỏ qua nếu localStorage không khả dụng
+      }
       toast.success(res.message);
-      router.replace('/login');
+      router.replace(`/login?email=${encodeURIComponent(res.email)}&activated=1`);
     } catch (error) {
       setShakeKey((prev) => prev + 1);
       toast.error(error instanceof Error ? error.message : 'Kích hoạt tài khoản thất bại.');

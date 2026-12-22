@@ -268,7 +268,7 @@ describe('AuthService & LoginRateLimitService', () => {
       id: 'invite-1',
       usedAt: null,
       expiresAt: new Date(Date.now() + 60_000),
-      user: { id: 'editor-1' },
+      user: { id: 'editor-1', email: 'editor@hungphu.local' },
     });
     (mockPrisma.$transaction as jest.Mock).mockImplementation(
       async (cb: (tx: typeof mockPrisma) => Promise<void>) => cb(mockPrisma)
@@ -284,6 +284,7 @@ describe('AuthService & LoginRateLimitService', () => {
     );
 
     expect(res.message).toContain('Kích hoạt');
+    expect(res.email).toBe('editor@hungphu.local');
     expect(mockPrisma.user.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'editor-1' },

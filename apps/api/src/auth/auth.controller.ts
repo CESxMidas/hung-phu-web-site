@@ -109,22 +109,32 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ description: 'Password reset using valid token' })
   @ApiBadRequestResponse({ description: 'Invalid or expired reset token' })
-  resetPassword(
+  async resetPassword(
     @Body(new ZodValidationPipe(ResetPasswordRequestSchema)) body: ResetPasswordRequest,
-    @Req() request: Request
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response
   ): Promise<{ message: string }> {
-    return this.authService.resetPassword(body, extractClientIp(request));
+    const result = await this.authService.resetPassword(body, extractClientIp(request));
+    // Xóa cookie phiên cũ trên cùng trình duyệt để tránh tự đăng nhập nhầm tài khoản trước đó
+    const nodeEnv = process.env.NODE_ENV ?? 'development';
+    response.clearCookie(ACCESS_TOKEN_COOKIE_NAME, buildAuthCookieOptions(nodeEnv));
+    return result;
   }
 
   @Post('activate')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ description: 'Account activated and password set using invite token' })
   @ApiBadRequestResponse({ description: 'Invalid or expired invite token' })
-  activateAccount(
+  async activateAccount(
     @Body(new ZodValidationPipe(ActivateAccountRequestSchema)) body: ActivateAccountRequest,
-    @Req() request: Request
-  ): Promise<{ message: string }> {
-    return this.authService.activateAccount(body, extractClientIp(request));
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response
+  ): Promise<{ message: string; email: string }> {
+    const result = await this.authService.activateAccount(body, extractClientIp(request));
+    // Xóa cookie phiên cũ trên cùng trình duyệt khi nhân viên kích hoạt tài khoản mới
+    const nodeEnv = process.env.NODE_ENV ?? 'development';
+    response.clearCookie(ACCESS_TOKEN_COOKIE_NAME, buildAuthCookieOptions(nodeEnv));
+    return result;
   }
 
   @Post('change-password')

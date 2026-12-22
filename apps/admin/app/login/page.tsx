@@ -3,8 +3,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import {
@@ -20,9 +20,13 @@ import { usePageTitle } from '@/lib/use-page-title';
 
 const REMEMBERED_EMAIL_KEY = 'hp_admin_remembered_email';
 
-export default function AdminLoginPage() {
+function AdminLoginForm() {
   usePageTitle('Đăng nhập');
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const rawEmailParam = searchParams.get('email')?.trim() ?? '';
+  const hasValidQueryEmail = LoginRequestSchema.shape.email.safeParse(rawEmailParam).success;
+  const isActivatedNotice = searchParams.get('activated') === '1';
   const [checkingSession, setCheckingSession] = useState(true);
   const [rememberEmail, setRememberEmail] = useState(false);
   const [shakeKey, setShakeKey] = useState(0);
@@ -35,7 +39,7 @@ export default function AdminLoginPage() {
   } = useForm<LoginRequest>({
     resolver: zodResolver(LoginRequestSchema),
     mode: 'onTouched',
-    defaultValues: { email: '', password: '' },
+    defaultValues: { email: hasValidQueryEmail ? rawEmailParam : '', password: '' },
   });
 
   useEffect(() => {
@@ -53,14 +57,19 @@ export default function AdminLoginPage() {
         if (!active) {
           return;
         }
-        try {
-          const savedEmail = window.localStorage.getItem(REMEMBERED_EMAIL_KEY);
-          if (savedEmail) {
-            setValue('email', savedEmail);
-            setRememberEmail(true);
+        if (hasValidQueryEmail) {
+          setValue('email', rawEmailParam);
+          setRememberEmail(false);
+        } else {
+          try {
+            const savedEmail = window.localStorage.getItem(REMEMBERED_EMAIL_KEY);
+            if (savedEmail) {
+              setValue('email', savedEmail);
+              setRememberEmail(true);
+            }
+          } catch {
+            // Bỏ qua nếu trình duyệt chặn localStorage
           }
-        } catch {
-          // Bỏ qua nếu trình duyệt chặn localStorage
         }
         setCheckingSession(false);
       }
@@ -70,7 +79,7 @@ export default function AdminLoginPage() {
     return () => {
       active = false;
     };
-  }, [router, setValue]);
+  }, [hasValidQueryEmail, rawEmailParam, router, setValue]);
 
   async function onSubmit(values: LoginRequest): Promise<void> {
     try {
@@ -147,6 +156,14 @@ export default function AdminLoginPage() {
         className="space-y-4"
         noValidate
       >
+        {isActivatedNotice ? (
+          <div
+            role="status"
+            className="rounded-lg border border-brand-primary/25 bg-brand-primary/8 px-3.5 py-2.5 text-sm font-medium text-brand-primary"
+          >
+            Tài khoản đã được kích hoạt. Vui lòng đăng nhập để bắt đầu.
+          </div>
+        ) : null}
         <div>
           <label
             htmlFor="email"
@@ -214,5 +231,21 @@ export default function AdminLoginPage() {
         </Button>
       </form>
     </AuthSplitLayout>
+  );
+}
+
+export default function AdminLoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="mx-auto flex w-full max-w-md flex-1 items-center justify-center px-4 py-12">
+          <p className="text-sm text-text-main">
+            Đang kiểm tra phiên đăng nhập...
+          </p>
+        </main>
+      }
+    >
+      <AdminLoginForm />
+    </Suspense>
   );
 }

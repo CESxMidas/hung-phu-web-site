@@ -233,7 +233,7 @@ export class AuthService {
   async activateAccount(
     input: ActivateAccountRequest,
     clientIp: string
-  ): Promise<{ message: string }> {
+  ): Promise<{ message: string; email: string }> {
     const rateKey = `activate:${clientIp}`;
     this.rateLimit.assertNotRateLimited(rateKey);
 
@@ -246,6 +246,7 @@ export class AuthService {
         user: {
           select: {
             id: true,
+            email: true,
           },
         },
       },
@@ -275,7 +276,10 @@ export class AuthService {
     });
 
     this.rateLimit.reset(rateKey);
-    return { message: 'Kích hoạt tài khoản thành công. Bạn có thể đăng nhập ngay.' };
+    return {
+      message: 'Kích hoạt tài khoản thành công. Bạn có thể đăng nhập ngay.',
+      email: record.user.email,
+    };
   }
 
   async changePassword(

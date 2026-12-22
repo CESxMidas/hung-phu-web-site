@@ -13,8 +13,12 @@ import { AuthSplitLayout } from '@/components/auth/AuthSplitLayout';
 import { PasswordField } from '@/components/auth/PasswordField';
 import { PasswordStrengthMeter } from '@/components/auth/PasswordStrengthMeter';
 import { apiFetch } from '@/lib/api-client';
+import { usePageTitle } from '@/lib/use-page-title';
+
+const REMEMBERED_EMAIL_KEY = 'hp_admin_remembered_email';
 
 function ResetPasswordForm() {
+  usePageTitle('Đặt lại mật khẩu');
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get('token') ?? '';
@@ -43,6 +47,11 @@ function ResetPasswordForm() {
         method: 'POST',
         body: JSON.stringify(values),
       });
+      try {
+        window.localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+      } catch {
+        // Bỏ qua nếu localStorage không khả dụng
+      }
       toast.success(res.message);
       router.replace('/login');
     } catch (error) {
