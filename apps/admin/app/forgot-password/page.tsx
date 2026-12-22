@@ -12,12 +12,14 @@ import { AuthSplitLayout } from '@/components/auth/AuthSplitLayout';
 import { ApiError, apiFetch } from '@/lib/api-client';
 
 export default function ForgotPasswordPage() {
-  const [submitted, setSubmitted] = useState(false);
+  const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string>('');
   const [shakeKey, setShakeKey] = useState(0);
 
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<ForgotPasswordRequest>({
     resolver: zodResolver(ForgotPasswordRequestSchema),
@@ -32,13 +34,18 @@ export default function ForgotPasswordPage() {
         body: JSON.stringify(values),
       });
       toast.success(result.message);
-      setSubmitted(true);
+      setSuccessMessage(result.message);
+      setSubmittedEmail(values.email.trim());
     } catch (error) {
       setShakeKey((prev) => prev + 1);
       if (error instanceof ApiError && error.status === 429) {
-        toast.error('Bạn gửi yêu cầu quá nhanh. Vui lòng thử lại sau 15 phút.');
+        const msg = 'Bạn gửi yêu cầu quá nhanh. Vui lòng thử lại sau 15 phút.';
+        setError('email', { type: 'server', message: msg });
+        toast.error(msg);
       } else {
-        toast.error(error instanceof Error ? error.message : 'Không thể gửi yêu cầu.');
+        const msg = error instanceof Error ? error.message : 'Không thể gửi yêu cầu.';
+        setError('email', { type: 'server', message: msg });
+        toast.error(msg);
       }
     }
   }
@@ -49,14 +56,14 @@ export default function ForgotPasswordPage() {
       subtitle="Nhập email tài khoản quản trị để nhận liên kết đặt lại mật khẩu (hiệu lực 15 phút)."
       shakeKey={shakeKey}
     >
-      {submitted ? (
+      {submittedEmail ? (
         <div className="space-y-5">
           <div
             role="status"
             className="rounded-lg border border-brand-primary/25 bg-brand-primary/10 p-4 text-sm leading-relaxed text-brand-primary"
           >
-            Nếu email tồn tại và đang hoạt động, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu. Vui
-            lòng kiểm tra hộp thư (hoặc console server khi chạy local).
+            <p className="font-medium">Đã gửi yêu cầu cho {submittedEmail}</p>
+            <p className="mt-1">{successMessage}</p>
           </div>
           <Link
             href="/login"
@@ -82,11 +89,10 @@ export default function ForgotPasswordPage() {
               aria-invalid={errors.email ? 'true' : 'false'}
               aria-describedby={errors.email ? 'forgot-email-error' : undefined}
               {...register('email')}
-              className={`mt-1.5 min-h-11 w-full rounded-lg border bg-surface px-3.5 py-2 text-sm text-text-main focus:outline-none ${
-                errors.email
+              className={`mt-1.5 min-h-11 w-full rounded-lg border bg-surface px-3.5 py-2 text-sm text-text-main focus:outline-none ${errors.email
                   ? 'border-red-500 focus:border-red-600'
                   : 'border-text-main/25 focus:border-brand-primary'
-              }`}
+                }`}
               placeholder="admin@hungphu.vn"
             />
             {errors.email ? (

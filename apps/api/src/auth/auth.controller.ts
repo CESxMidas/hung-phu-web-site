@@ -97,7 +97,7 @@ export class AuthController {
 
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
-  @ApiOkResponse({ description: 'Neutral response regardless of email existence' })
+  @ApiOkResponse({ description: 'Password reset link sent to active user email' })
   forgotPassword(
     @Body(new ZodValidationPipe(ForgotPasswordRequestSchema)) body: ForgotPasswordRequest,
     @Req() request: Request

@@ -1,4 +1,11 @@
-import { BadRequestException, HttpException, HttpStatus, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import type { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcryptjs';
 import type { MailService } from '../common/mail.service';
@@ -119,12 +126,22 @@ describe('AuthService & LoginRateLimitService', () => {
     expect(mockJwtService.signAsync).toHaveBeenCalledWith({ sub: 'user-1', tv: 3 });
   }, 15_000);
 
-  it('forgotPassword returns neutral message for unknown user and sends email for active user', async () => {
+  it('forgotPassword throws 404 for unknown email, 403 for locked user, and sends email for active user', async () => {
     (mockPrisma.user.findUnique as jest.Mock).mockResolvedValueOnce(null);
-    const unknownRes = await authService.forgotPassword(
-      { email: 'nobody@hungphu.vn' },
-      '10.0.0.2'
-    );
+    await expect(
+      authService.forgotPassword({ email: 'nobody@hungphu.vn' }, '10.0.0.2')
+    ).rejects.toThrow(NotFoundException);
+    expect(mockMailService.sendPasswordResetEmail).not.toHaveBeenCalled();
+
+    (mockPrisma.user.findUnique as jest.Mock).mockResolvedValueOnce({
+      id: 'user-locked',
+      email: 'locked@hungphu.vn',
+      fullName: 'Locked User',
+      isActive: false,
+    });
+    await expect(
+      authService.forgotPassword({ email: 'locked@hungphu.vn' }, '10.0.0.21')
+    ).rejects.toThrow(ForbiddenException);
     expect(mockMailService.sendPasswordResetEmail).not.toHaveBeenCalled();
 
     (mockPrisma.user.findUnique as jest.Mock).mockResolvedValueOnce({
@@ -141,7 +158,7 @@ describe('AuthService & LoginRateLimitService', () => {
       { email: 'admin@hungphu.vn' },
       '10.0.0.3'
     );
-    expect(activeRes).toEqual(unknownRes);
+    expect(activeRes.message).toContain('Đã gửi hướng dẫn đặt lại mật khẩu');
     expect(mockPrisma.passwordResetToken.updateMany).toHaveBeenCalledTimes(1);
     expect(mockPrisma.passwordResetToken.create).toHaveBeenCalledTimes(1);
     expect(mockMailService.sendPasswordResetEmail).toHaveBeenCalledTimes(1);

@@ -1,5 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import {
   type ActivateAccountRequest,
@@ -24,8 +30,8 @@ const RESET_TOKEN_TTL_MS = 15 * 60 * 1000;
 // Mã băm giả hợp lệ dùng khi không tìm thấy email để tránh chênh lệch thời gian phản hồi
 const DUMMY_BCRYPT_HASH = '$2b$12$C6UzMDM.H6dfI/f/IKcEeO6V6uP9e6q7r5H9w0lQ2o9e8x7y6z5aW';
 const INVALID_CREDENTIALS_MESSAGE = 'Invalid email or password';
-const FORGOT_PASSWORD_NEUTRAL_MESSAGE =
-  'Nếu email tồn tại và đang hoạt động, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu.';
+const FORGOT_PASSWORD_SUCCESS_MESSAGE =
+  'Đã gửi hướng dẫn đặt lại mật khẩu tới email của bạn. Vui lòng kiểm tra hộp thư (hiệu lực 15 phút).';
 
 const VALID_PERMISSIONS = new Set<string>(PERMISSIONS);
 
@@ -137,8 +143,14 @@ export class AuthService {
       },
     });
 
-    if (!user || !user.isActive) {
-      return { message: FORGOT_PASSWORD_NEUTRAL_MESSAGE };
+    if (!user) {
+      throw new NotFoundException('Email này không tồn tại trong hệ thống CMS.');
+    }
+
+    if (!user.isActive) {
+      throw new ForbiddenException(
+        'Tài khoản gắn với email này hiện đang bị khóa. Vui lòng liên hệ Quản lý.'
+      );
     }
 
     const rawToken = randomBytes(32).toString('hex');
@@ -170,7 +182,7 @@ export class AuthService {
       resetUrl,
     });
 
-    return { message: FORGOT_PASSWORD_NEUTRAL_MESSAGE };
+    return { message: FORGOT_PASSWORD_SUCCESS_MESSAGE };
   }
 
   async resetPassword(input: ResetPasswordRequest, clientIp: string): Promise<{ message: string }> {
