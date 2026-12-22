@@ -10,8 +10,10 @@ import { type ForgotPasswordRequest, ForgotPasswordRequestSchema } from '@hungph
 import { Button } from '@hungphu/ui';
 import { AuthSplitLayout } from '@/components/auth/AuthSplitLayout';
 import { ApiError, apiFetch } from '@/lib/api-client';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export default function ForgotPasswordPage() {
+  usePageTitle('Quên mật khẩu');
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string>('');
   const [shakeKey, setShakeKey] = useState(0);

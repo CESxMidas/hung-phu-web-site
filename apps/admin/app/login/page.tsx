@@ -128,7 +128,7 @@ function AdminLoginForm() {
 
   if (checkingSession) {
     return (
-      <main className="mx-auto flex w-full max-w-md flex-1 items-center justify-center px-4 py-12">
+      <main className="flex h-dvh w-full items-center justify-center bg-surface px-4">
         <p className="text-sm text-text-main">
           Đang kiểm tra phiên đăng nhập...
         </p>
@@ -153,13 +153,13 @@ function AdminLoginForm() {
     >
       <form
         onSubmit={handleSubmit(onSubmit, () => setShakeKey((prev) => prev + 1))}
-        className="space-y-4"
+        className="space-y-3.5"
         noValidate
       >
         {isActivatedNotice ? (
           <div
             role="status"
-            className="rounded-lg border border-brand-primary/25 bg-brand-primary/8 px-3.5 py-2.5 text-sm font-medium text-brand-primary"
+            className="rounded-lg border border-brand-primary/25 bg-brand-primary/8 px-3.5 py-2 text-sm font-medium text-brand-primary"
           >
             Tài khoản đã được kích hoạt. Vui lòng đăng nhập để bắt đầu.
           </div>
@@ -238,7 +238,7 @@ export default function AdminLoginPage() {
   return (
     <Suspense
       fallback={
-        <main className="mx-auto flex w-full max-w-md flex-1 items-center justify-center px-4 py-12">
+        <main className="flex h-dvh w-full items-center justify-center bg-surface px-4">
           <p className="text-sm text-text-main">
             Đang kiểm tra phiên đăng nhập...
           </p>

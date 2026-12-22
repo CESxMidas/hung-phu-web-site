@@ -25,7 +25,7 @@ export function PasswordStrengthMeter({ password }: PasswordStrengthMeterProps) 
   const level = password.length === 0 ? null : LEVEL_STYLES[Math.max(0, passedCount - 1)];
 
   return (
-    <div className="space-y-2 rounded-lg border border-text-main/15 bg-surface-soft p-3">
+    <div className="space-y-1.5 rounded-lg border border-text-main/15 bg-surface-soft p-2.5">
       <div className="flex items-center justify-between text-xs">
         <span className="font-medium text-text-main">Độ mạnh mật khẩu</span>
         {level ? <span className="font-semibold text-text-main">{level.label}</span> : null}
@@ -42,7 +42,7 @@ export function PasswordStrengthMeter({ password }: PasswordStrengthMeterProps) 
         ))}
       </div>
 
-      <ul className="grid gap-1 text-xs text-text-main/85 sm:grid-cols-2">
+      <ul className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-text-main/85">
         {CHECKS.map((item) => {
           const ok = item.test(password);
           return (

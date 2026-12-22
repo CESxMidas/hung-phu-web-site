@@ -86,7 +86,7 @@ function ActivateAccountForm() {
     >
       <form
         onSubmit={handleSubmit(onSubmit, () => setShakeKey((prev) => prev + 1))}
-        className="space-y-4"
+        className="space-y-3"
         noValidate
       >
         <input type="hidden" {...register('token')} />
@@ -120,7 +120,7 @@ export default function ActivateAccountPage() {
   return (
     <Suspense
       fallback={
-        <main className="mx-auto flex w-full max-w-md flex-1 items-center justify-center px-4 py-12">
+        <main className="flex h-dvh w-full items-center justify-center bg-surface px-4">
           <p className="text-sm text-text-main">Đang tải biểu mẫu kích hoạt...</p>
         </main>
       }
