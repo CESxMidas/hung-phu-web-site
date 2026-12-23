@@ -121,6 +121,8 @@ async function main(): Promise<void> {
             addressEn: brand.addressEn,
             sortOrder: brand.sortOrder,
             isActive: brand.isActive,
+            status: 'PUBLISHED',
+            publishedAt: new Date(),
             deletedAt: null,
           },
           select: { id: true, logoUrl: true, galleryUrls: true },
@@ -128,6 +130,8 @@ async function main(): Promise<void> {
       : await prisma.brand.create({
           data: {
             ...brand,
+            status: 'PUBLISHED',
+            publishedAt: new Date(),
             logoUrl: null,
             galleryUrls: [],
           },
@@ -180,6 +184,8 @@ async function main(): Promise<void> {
           secondaryCtaHref: '/vi/lien-he',
           textAlign: 'LEFT',
           isActive: true,
+          status: 'PUBLISHED',
+          publishedAt: new Date(),
           sortOrder: 1,
           deletedAt: null,
         },
@@ -207,6 +213,8 @@ async function main(): Promise<void> {
           secondaryCtaHref: '/vi/lien-he',
           textAlign: 'LEFT',
           isActive: true,
+          status: 'PUBLISHED',
+          publishedAt: new Date(),
           sortOrder: 1,
         },
       });
@@ -227,6 +235,8 @@ async function main(): Promise<void> {
           titleEn: 'Hung Phu Commercial Building',
           ctaHref: '/vi/gioi-thieu',
           isActive: true,
+          status: 'PUBLISHED',
+          publishedAt: new Date(),
           sortOrder: 2,
           deletedAt: null,
         },
@@ -242,6 +252,8 @@ async function main(): Promise<void> {
           titleEn: 'Hung Phu Commercial Building',
           ctaHref: '/vi/gioi-thieu',
           isActive: true,
+          status: 'PUBLISHED',
+          publishedAt: new Date(),
           sortOrder: 2,
         },
       });
@@ -370,6 +382,12 @@ async function main(): Promise<void> {
           thumbnailUrl: postData.thumbnailUrl,
           brandId: postData.brandId,
           status: postData.status,
+          ...(postData.status === 'PENDING_REVIEW'
+            ? {
+                submittedAt: now,
+                reviewExpiresAt: new Date(now.getTime() + 72 * 60 * 60 * 1000),
+              }
+            : {}),
           publishedAt: postData.publishedAt,
           authorId: adminUser?.id ?? null,
           updatedById: adminUser?.id ?? null,
@@ -607,6 +625,8 @@ async function main(): Promise<void> {
           thumbnailUrl: existingJob.thumbnailUrl || job.thumbnailUrl,
           sortOrder: job.sortOrder,
           isActive: true,
+          status: 'PUBLISHED',
+          publishedAt: new Date(),
           deletedAt: null,
         },
       });
@@ -615,6 +635,8 @@ async function main(): Promise<void> {
         data: {
           ...job,
           isActive: true,
+          status: 'PUBLISHED',
+          publishedAt: new Date(),
         },
       });
     }
