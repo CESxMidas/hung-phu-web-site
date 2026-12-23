@@ -96,8 +96,8 @@ export function Header({
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-brand-accent/30 bg-surface-soft/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-2 px-3 py-3 sm:gap-3 sm:px-6 lg:justify-start lg:gap-4 lg:px-8">
+      <header className="sticky top-0 z-40 border-b border-brand-accent/30 bg-surface-soft/95 backdrop-blur-sm lg:flex lg:h-[72px] lg:items-center">
+        <div className="mx-auto flex w-full max-w-[1320px] items-center justify-between gap-2 px-3 py-3 sm:gap-3 sm:px-6 lg:justify-start lg:gap-3 lg:px-6 lg:py-0 xl:gap-4 xl:px-8">
           {/* Logo Hưng Phú */}
           <a
             href={resolvedHomeHref}
@@ -145,12 +145,12 @@ export function Header({
           {/* Điều hướng desktop */}
           <nav
             aria-label={navigationAriaLabel}
-            className="hidden min-w-0 flex-1 items-center gap-2 lg:flex xl:gap-3"
+            className="hidden min-w-0 flex-1 items-center gap-1.5 lg:flex xl:gap-2.5"
           >
             {navItems.map((item) => {
               const isActive = isNavItemActive(item.href, activeHref);
               const className = [
-                'inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold uppercase tracking-wider shadow-sm transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary xl:px-4',
+                'inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg px-2 py-2 text-[11px] font-semibold uppercase tracking-wide shadow-sm transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary xl:px-3.5 xl:text-xs xl:tracking-wider',
                 isActive
                   ? 'bg-brand-primary text-surface border-b-2 border-brand-accent'
                   : 'bg-surface text-text-main hover:bg-brand-accent/20 hover:text-brand-primary',

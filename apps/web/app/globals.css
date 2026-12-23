@@ -2,12 +2,20 @@
 @import '@hungphu/config/theme.css';
 @source '../../../packages/ui/src';
 
+:root {
+  --site-header-height: 72px;
+}
+
 html {
   scroll-behavior: smooth;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
+  :root {
+  --site-header-height: 72px;
+}
+
+html {
     scroll-behavior: auto;
   }
 }
