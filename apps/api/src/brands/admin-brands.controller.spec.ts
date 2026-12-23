@@ -25,6 +25,10 @@ describe('AdminBrandsController (auth, RBAC & strict validation)', () => {
     ]),
     create: jest.fn().mockResolvedValue({ id: brandId, slug: 'new-eco', nameVi: 'Mới' }),
     updateById: jest.fn().mockResolvedValue({ id: brandId, slug: 'lomora-coffee', nameVi: 'Updated' }),
+    submitReview: jest.fn().mockResolvedValue({ id: brandId, status: 'PENDING_REVIEW' }),
+    reviewById: jest.fn().mockResolvedValue({ id: brandId, status: 'PUBLISHED' }),
+    unpublishById: jest.fn().mockResolvedValue({ id: brandId, status: 'DRAFT' }),
+    toggleVisibilityById: jest.fn().mockResolvedValue({ id: brandId, isActive: false }),
     reorder: jest.fn().mockResolvedValue([]),
     removeById: jest.fn().mockResolvedValue({ message: 'Brand soft-deleted successfully' }),
   };
@@ -146,5 +150,23 @@ describe('AdminBrandsController (auth, RBAC & strict validation)', () => {
       .delete(`/admin/brands/${brandId}`)
       .set('Cookie', `${ACCESS_TOKEN_COOKIE_NAME}=valid.jwt`)
       .expect(200);
+
+    await request(app.getHttpServer())
+      .post(`/admin/brands/${brandId}/review`)
+      .set('Cookie', `${ACCESS_TOKEN_COOKIE_NAME}=valid.jwt`)
+      .send({ action: 'PUBLISH_NOW' })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .patch(`/admin/brands/${brandId}/visibility`)
+      .set('Cookie', `${ACCESS_TOKEN_COOKIE_NAME}=valid.jwt`)
+      .send({ isActive: false })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .patch('/admin/brands/reorder')
+      .set('Cookie', `${ACCESS_TOKEN_COOKIE_NAME}=valid.jwt`)
+      .send({ items: [{ id: brandId, sortOrder: 1 }] })
+      .expect(403);
   });
 });

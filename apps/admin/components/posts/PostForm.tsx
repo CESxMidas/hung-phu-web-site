@@ -24,6 +24,7 @@ import {
   UpdatePostRequestSchema,
   slugifyVietnamese,
 } from '@hungphu/shared';
+import { WorkflowAlertBanner } from '@/components/workflow/workflow-ui';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { uploadSingleImage } from '@/lib/cloudinary-upload';
 import { fromVnDatetimeLocalToIso, isFutureDate, toVnDatetimeLocal } from '@/lib/vn-datetime';
@@ -50,8 +51,8 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
   const [contentEn, setContentEn] = useState(editingDraftSource?.contentEn ?? '');
   const [thumbnailUrl, setThumbnailUrl] = useState(editingDraftSource?.thumbnailUrl ?? '');
   const [brandId, setBrandId] = useState(editingDraftSource?.brandId ?? '');
-  const [scheduledLocal, setScheduledLocal] = useState(
-    toVnDatetimeLocal(initialData?.scheduledAt)
+  const [scheduledLocal, setScheduledLocal] = useState(() =>
+    toVnDatetimeLocal(editingDraftSource?.scheduledAt ?? initialData?.scheduledAt)
   );
   const [showManualUrl, setShowManualUrl] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -116,9 +117,10 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
     setErrorMessage(null);
     setVersionConflict(false);
 
-    let scheduledIso: string | null = null;
+    let scheduledIso: string | null | undefined = undefined;
+    const trimmedSchedule = scheduledLocal.trim();
     if (useSchedule) {
-      const converted = fromVnDatetimeLocalToIso(scheduledLocal);
+      const converted = fromVnDatetimeLocalToIso(trimmedSchedule);
       if (!converted) {
         setErrorMessage('Vui lòng chọn ngày giờ đặt lịch theo giờ Việt Nam (UTC+7).');
         return;
@@ -128,6 +130,21 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
         return;
       }
       scheduledIso = converted;
+    } else if (actionKey === 'publish') {
+      scheduledIso = null;
+    } else if (trimmedSchedule.length > 0) {
+      const converted = fromVnDatetimeLocalToIso(trimmedSchedule);
+      if (!converted) {
+        setErrorMessage('Thời gian đề xuất xuất bản không hợp lệ.');
+        return;
+      }
+      if (new Date(converted).getTime() <= Date.now()) {
+        setErrorMessage('Thời gian đề xuất xuất bản phải ở trong tương lai.');
+        return;
+      }
+      scheduledIso = converted;
+    } else if (mode === 'edit' && (editingDraftSource?.scheduledAt ?? initialData?.scheduledAt)) {
+      scheduledIso = null;
     }
 
     const contentFields = {
@@ -146,7 +163,7 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
         slug: slugifyVietnamese(titleVi.trim()) || slug.trim(),
         ...contentFields,
         status: targetStatus,
-        scheduledAt: scheduledIso,
+        ...(scheduledIso !== undefined ? { scheduledAt: scheduledIso } : {}),
       };
       const parsed = CreatePostRequestSchema.safeParse(createPayload);
       if (!parsed.success) {
@@ -161,7 +178,9 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
         });
         toast.success(
           targetStatus === 'PENDING_REVIEW'
-            ? 'Đã gửi bài viết chờ Quản lý duyệt.'
+            ? scheduledIso
+              ? 'Đã gửi bài viết kèm đề xuất lịch đăng chờ Quản lý duyệt.'
+              : 'Đã gửi bài viết chờ Quản lý duyệt.'
             : useSchedule
               ? 'Đã đặt lịch xuất bản bài viết.'
               : targetStatus === 'PUBLISHED'
@@ -187,6 +206,7 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
       version: initialData.version,
       ...(initialData.draft ? { draftVersion: initialData.draft.version } : {}),
       ...contentFields,
+      ...(scheduledIso !== undefined ? { scheduledAt: scheduledIso } : {}),
     };
 
     const parsed = UpdatePostRequestSchema.safeParse(updatePayload);
@@ -205,9 +225,13 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
       if (actionKey === 'submit') {
         await apiFetch<PostWithRelations>(`/admin/posts/${initialData.id}/submit-review`, {
           method: 'POST',
-          body: JSON.stringify({}),
+          body: JSON.stringify(scheduledIso !== undefined ? { scheduledAt: scheduledIso } : {}),
         });
-        toast.success('Đã lưu thay đổi và gửi Quản lý duyệt.');
+        toast.success(
+          scheduledIso
+            ? 'Đã lưu thay đổi và gửi duyệt kèm lịch đề xuất.'
+            : 'Đã lưu thay đổi và gửi Quản lý duyệt.'
+        );
       } else if (isAdmin && actionKey === 'schedule') {
         await apiFetch<PostWithRelations>(`/admin/posts/${initialData.id}/review`, {
           method: 'POST',
@@ -241,8 +265,20 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
     }
   }
 
+  const workflowSource = editingDraftSource ?? initialData;
+
   return (
     <div className="space-y-6 rounded-2xl border border-brand-primary/12 bg-surface p-5 shadow-sm sm:p-6">
+      {mode === 'edit' && workflowSource ? (
+        <WorkflowAlertBanner
+          status={workflowSource.status}
+          rejectionReason={workflowSource.rejectionReason}
+          autoReturnedReason={workflowSource.autoReturnedReason}
+          reviewExpiresAt={workflowSource.reviewExpiresAt}
+          proposedAt={workflowSource.scheduledAt}
+        />
+      ) : null}
+
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Cột trái: Ảnh bìa + Hệ sinh thái + Lên lịch */}
         <div className="space-y-4 lg:col-span-5">
@@ -339,34 +375,31 @@ export function PostForm({ mode, actor, initialData }: PostFormProps) {
             </select>
           </div>
 
-          {isAdmin ? (
-            <div className="rounded-xl border border-brand-primary/15 bg-surface-soft/70 p-4">
-              <label
-                htmlFor="post-scheduled-at"
-                className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-brand-primary"
-              >
-                <CalendarClock className="h-4 w-4" aria-hidden="true" />
-                <span>Hẹn giờ tự động đăng bài (Giờ Việt Nam — UTC+7)</span>
-              </label>
-              <input
-                id="post-scheduled-at"
-                type="datetime-local"
-                value={scheduledLocal}
-                onChange={(event) => setScheduledLocal(event.target.value)}
-                className="min-h-11 w-full cursor-pointer rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
-              />
-              <p className="mt-1.5 text-xs text-text-main/70">
-                Chọn thời điểm tương lai rồi bấm nút &ldquo;Lên lịch xuất bản&rdquo; bên dưới. Bài sẽ tự động hiển thị đúng giờ trên trang Tin tức.
-              </p>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-brand-primary/15 bg-surface-soft/70 p-4 text-xs leading-relaxed text-text-main/80">
-              <p className="font-semibold text-brand-primary">Quy trình xuất bản</p>
-              <p className="mt-1">
-                Nhân viên có thể <strong>Lưu nháp</strong> hoặc <strong>Gửi chờ duyệt</strong>. Quản trị viên sẽ kiểm duyệt và chọn xuất bản ngay hoặc đặt lịch đăng.
-              </p>
-            </div>
-          )}
+          <div className="rounded-xl border border-brand-primary/15 bg-surface-soft/70 p-4">
+            <label
+              htmlFor="post-scheduled-at"
+              className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-brand-primary"
+            >
+              <CalendarClock className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {isAdmin
+                  ? 'Hẹn giờ tự động đăng bài (Giờ Việt Nam — UTC+7)'
+                  : 'Đề xuất giờ đăng dự kiến (Chờ Quản lý duyệt — UTC+7)'}
+              </span>
+            </label>
+            <input
+              id="post-scheduled-at"
+              type="datetime-local"
+              value={scheduledLocal}
+              onChange={(event) => setScheduledLocal(event.target.value)}
+              className="min-h-11 w-full cursor-pointer rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
+            />
+            <p className="mt-1.5 text-xs text-text-main/70">
+              {isAdmin
+                ? 'Chọn thời điểm tương lai rồi bấm nút "Lên lịch xuất bản" bên dưới. Bài sẽ tự động hiển thị đúng giờ trên trang Tin tức.'
+                : 'Tùy chọn: gợi ý thời điểm xuất bản để Quản lý cân nhắc khi duyệt. Nếu quá giờ đề xuất hoặc quá 72 giờ chưa duyệt, hệ thống tự trả về Nháp.'}
+            </p>
+          </div>
         </div>
 
         {/* Cột phải: Nội dung song ngữ */}

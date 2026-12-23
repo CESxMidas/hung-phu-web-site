@@ -1,6 +1,17 @@
 'use client';
 
-import { Image as ImageIcon, Loader2, Trash2, Upload, X } from 'lucide-react';
+import {
+  CalendarClock,
+  CheckCircle2,
+  EyeOff,
+  Image as ImageIcon,
+  Loader2,
+  Save,
+  Send,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -9,9 +20,25 @@ import {
   type JobPosting,
   UpdateJobPostingRequestSchema,
 } from '@hungphu/shared';
+import { useAdminSession } from '@/components/AdminSessionProvider';
+import { WorkflowAlertBanner } from '@/components/workflow/workflow-ui';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { uploadSingleImage } from '@/lib/cloudinary-upload';
-import { fromVnDatetimeLocalToIso, toVnDatetimeLocal } from '@/lib/vn-datetime';
+import {
+  fromVnDatetimeLocalToIso,
+  isFutureDate,
+  toVnDatetimeLocal,
+} from '@/lib/vn-datetime';
+
+type VisibilityMode = 'VISIBLE_NOW' | 'SCHEDULED' | 'HIDDEN' | 'DRAFT';
+
+function resolveInitialJobMode(job: JobPosting | null): VisibilityMode {
+  if (!job) return 'VISIBLE_NOW';
+  if (job.status !== 'PUBLISHED') return 'DRAFT';
+  if (!job.isActive) return 'HIDDEN';
+  if (isFutureDate(job.scheduledAt)) return 'SCHEDULED';
+  return 'VISIBLE_NOW';
+}
 
 interface JobFormDrawerProps {
   editingJob: JobPosting | null;
@@ -20,6 +47,15 @@ interface JobFormDrawerProps {
 }
 
 export function JobFormDrawer({ editingJob, onClose, onSaved }: JobFormDrawerProps) {
+  const { user } = useAdminSession();
+  const isAdmin = user.role === 'ADMIN';
+  const isLockedForEditor =
+    !isAdmin &&
+    Boolean(
+      editingJob &&
+        (editingJob.status === 'PUBLISHED' ||
+          (editingJob.createdById && editingJob.createdById !== user.id))
+    );
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [titleVi, setTitleVi] = useState(editingJob?.titleVi ?? '');
@@ -50,7 +86,12 @@ export function JobFormDrawer({ editingJob, onClose, onSaved }: JobFormDrawerPro
   const [benefitsVi, setBenefitsVi] = useState(editingJob?.benefitsVi ?? '');
   const [benefitsEn, setBenefitsEn] = useState(editingJob?.benefitsEn ?? '');
   const [thumbnailUrl, setThumbnailUrl] = useState(editingJob?.thumbnailUrl ?? '');
-  const [isActive, setIsActive] = useState(editingJob?.isActive ?? true);
+  const [visibilityMode, setVisibilityMode] = useState<VisibilityMode>(() =>
+    resolveInitialJobMode(editingJob)
+  );
+  const [scheduledLocal, setScheduledLocal] = useState(() =>
+    toVnDatetimeLocal(editingJob?.scheduledAt ?? null)
+  );
 
   const [uploadingImage, setUploadingImage] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -88,11 +129,58 @@ export function JobFormDrawer({ editingJob, onClose, onSaved }: JobFormDrawerPro
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setErrorMessage(null);
+    if (isLockedForEditor) {
+      return;
+    }
+
+    const submitterAction =
+      ((event.nativeEvent as SubmitEvent | undefined)?.submitter as HTMLButtonElement | null)
+        ?.value ?? 'default';
 
     const deadlineIso = deadlineLocal ? fromVnDatetimeLocalToIso(deadlineLocal) : null;
     if (deadlineLocal && !deadlineIso) {
       setErrorMessage('Thời hạn nộp hồ sơ không hợp lệ.');
       return;
+    }
+
+    let targetStatus: 'DRAFT' | 'PENDING_REVIEW' | 'PUBLISHED' = 'PUBLISHED';
+    let isActive = true;
+    let scheduledAtIso: string | null = null;
+
+    if (!isAdmin) {
+      targetStatus = submitterAction === 'submit_review' ? 'PENDING_REVIEW' : 'DRAFT';
+      isActive = true;
+      if (scheduledLocal.trim()) {
+        const converted = fromVnDatetimeLocalToIso(scheduledLocal);
+        if (!converted) {
+          setErrorMessage('Thời gian đề xuất đăng không hợp lệ.');
+          return;
+        }
+        if (new Date(converted).getTime() <= Date.now()) {
+          setErrorMessage('Thời điểm đề xuất đăng phải nằm ở tương lai.');
+          return;
+        }
+        scheduledAtIso = converted;
+      }
+    } else if (visibilityMode === 'DRAFT') {
+      targetStatus = 'DRAFT';
+      isActive = true;
+    } else if (visibilityMode === 'HIDDEN') {
+      targetStatus = 'PUBLISHED';
+      isActive = false;
+    } else if (visibilityMode === 'SCHEDULED') {
+      const converted = fromVnDatetimeLocalToIso(scheduledLocal);
+      if (!converted) {
+        setErrorMessage('Vui lòng chọn ngày giờ hẹn đăng theo giờ Việt Nam (UTC+7).');
+        return;
+      }
+      if (new Date(converted).getTime() <= Date.now()) {
+        setErrorMessage('Thời điểm hẹn đăng phải nằm ở tương lai.');
+        return;
+      }
+      targetStatus = 'PUBLISHED';
+      isActive = true;
+      scheduledAtIso = converted;
     }
 
     const payload = {
@@ -116,7 +204,9 @@ export function JobFormDrawer({ editingJob, onClose, onSaved }: JobFormDrawerPro
       benefitsVi,
       benefitsEn,
       thumbnailUrl: thumbnailUrl.trim() || null,
-      isActive,
+      ...(isAdmin || !editingJob ? { isActive } : {}),
+      status: targetStatus,
+      scheduledAt: scheduledAtIso,
     };
 
     const schema = editingJob ? UpdateJobPostingRequestSchema : CreateJobPostingRequestSchema;
@@ -134,13 +224,25 @@ export function JobFormDrawer({ editingJob, onClose, onSaved }: JobFormDrawerPro
           method: 'PATCH',
           body: JSON.stringify(parsed.data),
         });
-        toast.success('Đã cập nhật vị trí tuyển dụng.');
+        toast.success(
+          targetStatus === 'PENDING_REVIEW'
+            ? 'Đã gửi tin tuyển dụng chờ Quản lý duyệt.'
+            : targetStatus === 'DRAFT'
+              ? 'Đã lưu nháp tin tuyển dụng.'
+              : 'Đã cập nhật vị trí tuyển dụng.'
+        );
       } else {
         await apiFetch<JobPosting>('/admin/careers/jobs', {
           method: 'POST',
           body: JSON.stringify(parsed.data),
         });
-        toast.success('Đã thêm vị trí tuyển dụng mới.');
+        toast.success(
+          targetStatus === 'PENDING_REVIEW'
+            ? 'Đã gửi tin tuyển dụng chờ Quản lý duyệt.'
+            : targetStatus === 'DRAFT'
+              ? 'Đã lưu nháp tin tuyển dụng.'
+              : 'Đã thêm vị trí tuyển dụng mới.'
+        );
       }
       onSaved();
       onClose();
@@ -188,6 +290,25 @@ export function JobFormDrawer({ editingJob, onClose, onSaved }: JobFormDrawerPro
         </div>
 
         <form onSubmit={handleSubmit} className="flex-1 space-y-5 overflow-y-auto p-6">
+          {editingJob ? (
+            <WorkflowAlertBanner
+              status={editingJob.status}
+              rejectionReason={editingJob.rejectionReason}
+              autoReturnedReason={editingJob.autoReturnedReason}
+              reviewExpiresAt={editingJob.reviewExpiresAt}
+              proposedAt={editingJob.scheduledAt}
+            />
+          ) : null}
+
+          {isLockedForEditor ? (
+            <div
+              role="alert"
+              className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950"
+            >
+              Chỉ Quản lý (ADMIN) mới có quyền chỉnh sửa tin tuyển dụng đã xuất bản hoặc do người khác tạo.
+            </div>
+          ) : null}
+
           {errorMessage ? (
             <div
               role="alert"
@@ -491,17 +612,100 @@ export function JobFormDrawer({ editingJob, onClose, onSaved }: JobFormDrawerPro
             </div>
           </div>
 
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-brand-primary/15 bg-surface-soft/50 px-4 text-sm font-medium text-brand-primary">
-            <input
-              type="checkbox"
-              checked={isActive}
-              onChange={(e) => setIsActive(e.target.checked)}
-              className="h-4 w-4 cursor-pointer accent-brand-primary"
-            />
-            <span>Đang mở tuyển (hiển thị công khai trên trang Tuyển dụng)</span>
-          </label>
+          {isAdmin ? (
+            <div className="space-y-3 rounded-xl border border-brand-primary/15 bg-surface-soft/50 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-brand-primary">
+                Trạng thái &amp; Lịch đăng (UTC+7)
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setVisibilityMode('VISIBLE_NOW')}
+                  className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-xs font-semibold ${
+                    visibilityMode === 'VISIBLE_NOW'
+                      ? 'border-brand-primary bg-brand-primary text-white'
+                      : 'border-brand-primary/20 bg-surface text-text-main hover:bg-surface-soft'
+                  }`}
+                >
+                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Xuất bản &amp; Mở tuyển</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVisibilityMode('SCHEDULED')}
+                  className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-xs font-semibold ${
+                    visibilityMode === 'SCHEDULED'
+                      ? 'border-brand-primary bg-brand-primary text-white'
+                      : 'border-brand-primary/20 bg-surface text-text-main hover:bg-surface-soft'
+                  }`}
+                >
+                  <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Hẹn giờ mở tuyển</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVisibilityMode('HIDDEN')}
+                  className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-xs font-semibold ${
+                    visibilityMode === 'HIDDEN'
+                      ? 'border-brand-primary bg-brand-primary text-white'
+                      : 'border-brand-primary/20 bg-surface text-text-main hover:bg-surface-soft'
+                  }`}
+                >
+                  <EyeOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Xuất bản (Tạm ẩn)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVisibilityMode('DRAFT')}
+                  className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-xs font-semibold ${
+                    visibilityMode === 'DRAFT'
+                      ? 'border-brand-primary bg-brand-primary text-white'
+                      : 'border-brand-primary/20 bg-surface text-text-main hover:bg-surface-soft'
+                  }`}
+                >
+                  <Save className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Lưu nháp</span>
+                </button>
+              </div>
+              {visibilityMode === 'SCHEDULED' ? (
+                <div>
+                  <label
+                    htmlFor="job-scheduled-at"
+                    className="mb-1 block text-xs font-medium text-text-main"
+                  >
+                    Thời điểm tự động đăng (UTC+7)
+                  </label>
+                  <input
+                    id="job-scheduled-at"
+                    type="datetime-local"
+                    value={scheduledLocal}
+                    onChange={(e) => setScheduledLocal(e.target.value)}
+                    className="min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3 text-sm"
+                  />
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <div className="space-y-2 rounded-xl border border-brand-primary/15 bg-surface-soft/50 p-4">
+              <label
+                htmlFor="job-scheduled-at"
+                className="flex items-center gap-1.5 text-xs font-semibold text-brand-primary"
+              >
+                <CalendarClock className="h-4 w-4" aria-hidden="true" />
+                <span>Đề xuất giờ đăng dự kiến (Tùy chọn — UTC+7)</span>
+              </label>
+              <input
+                id="job-scheduled-at"
+                type="datetime-local"
+                disabled={isLockedForEditor}
+                value={scheduledLocal}
+                onChange={(e) => setScheduledLocal(e.target.value)}
+                className="min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3 text-sm disabled:opacity-60"
+              />
+            </div>
+          )}
 
-          <div className="flex items-center justify-end gap-3 border-t border-brand-primary/12 pt-4">
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-brand-primary/12 pt-4">
             <button
               type="button"
               onClick={onClose}
@@ -509,14 +713,43 @@ export function JobFormDrawer({ editingJob, onClose, onSaved }: JobFormDrawerPro
             >
               Hủy
             </button>
-            <button
-              type="submit"
-              disabled={submitting || uploadingImage}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-brand-primary px-6 text-sm font-semibold text-white shadow-sm hover:bg-brand-primary/90 disabled:opacity-60"
-            >
-              {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-              <span>{editingJob ? 'Lưu thay đổi' : 'Tạo vị trí'}</span>
-            </button>
+            {isAdmin ? (
+              <button
+                type="submit"
+                disabled={submitting || uploadingImage}
+                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-brand-primary px-6 text-sm font-semibold text-white shadow-sm hover:bg-brand-primary/90 disabled:opacity-60"
+              >
+                {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                <span>{editingJob ? 'Lưu thay đổi' : 'Tạo vị trí'}</span>
+              </button>
+            ) : !isLockedForEditor ? (
+              <>
+                <button
+                  type="submit"
+                  name="intent"
+                  value="draft"
+                  disabled={submitting || uploadingImage}
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-brand-primary/25 bg-surface px-4 text-sm font-semibold text-brand-primary hover:bg-surface-soft disabled:opacity-60"
+                >
+                  <Save className="h-4 w-4" aria-hidden="true" />
+                  <span>Lưu nháp</span>
+                </button>
+                <button
+                  type="submit"
+                  name="intent"
+                  value="submit_review"
+                  disabled={submitting || uploadingImage}
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-brand-primary px-6 text-sm font-semibold text-white shadow-sm hover:bg-brand-primary/90 disabled:opacity-60"
+                >
+                  {submitting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Send className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  <span>Gửi chờ duyệt</span>
+                </button>
+              </>
+            ) : null}
           </div>
         </form>
       </div>

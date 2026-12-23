@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type {
   AuthUser,
@@ -12,12 +13,22 @@ import type {
   RestorePostRevisionRequest,
   ReviewPostRequest,
   SubmitPostReviewRequest,
+  ToggleContentVisibilityRequest,
   UnpublishPostRequest,
   UpdatePostRequest,
 } from '@hungphu/shared';
 import { isBrandPublic, isBrandRecordPublic } from '../common/brand-visibility';
 import { ContentEventsService } from '../common/content-events.service';
+import { ReviewExpirationService } from '../common/review-expiration.service';
 import { generateUniqueSlug } from '../common/slug';
+import {
+  assertAdminOnlyAction,
+  assertFutureScheduleDate,
+  buildAutoReturnedReason,
+  computeReviewExpiresAt,
+  isReviewExpired,
+  throwReviewExpiredError,
+} from '../common/workflow-policy';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -59,6 +70,7 @@ const ADMIN_POST_INCLUDE = {
       slug: true,
       nameVi: true,
       nameEn: true,
+      status: true,
       isActive: true,
       deletedAt: true,
       scheduledAt: true,
@@ -81,6 +93,7 @@ const PUBLIC_POST_INCLUDE = {
       slug: true,
       nameVi: true,
       nameEn: true,
+      status: true,
       isActive: true,
       deletedAt: true,
       scheduledAt: true,
@@ -95,6 +108,7 @@ function sanitizePublicPostBrand<
       slug: string;
       nameVi: string;
       nameEn: string;
+      status: string;
       isActive: boolean;
       deletedAt: Date | null;
       scheduledAt: Date | null;
@@ -178,7 +192,8 @@ function sanitizePublicSearchQuery(raw?: string): string | undefined {
 export class PostsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly contentEvents: ContentEventsService
+    private readonly contentEvents: ContentEventsService,
+    @Optional() private readonly reviewExpiration?: ReviewExpirationService
   ) {}
 
   // Chính sách A: ẩn bài bị xóa mềm hoặc gắn brand ẩn/hẹn giờ/xóa mềm; chỉ trả `brand` khi brand public
@@ -206,6 +221,7 @@ export class PostsService {
     const where: Prisma.PostWhereInput = {
       deletedAt: null,
       status: 'PUBLISHED',
+      isActive: true,
       AND: [
         {
           OR: [{ publishedAt: null }, { publishedAt: { lte: now } }],
@@ -260,6 +276,7 @@ export class PostsService {
         slug,
         deletedAt: null,
         status: 'PUBLISHED',
+        isActive: true,
         AND: [
           { OR: [{ publishedAt: null }, { publishedAt: { lte: now } }] },
           { OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }] },
@@ -278,6 +295,7 @@ export class PostsService {
 
   async findAllAdmin(options?: { status?: PostStatus; q?: string }) {
     const now = new Date();
+    await this.reviewExpiration?.expireOverdueReviews(now);
     const trimmedQuery = options?.q?.trim();
 
     const rows = await this.prisma.post.findMany({
@@ -306,6 +324,7 @@ export class PostsService {
 
   async findByIdAdmin(id: string) {
     const now = new Date();
+    await this.reviewExpiration?.expireOverdueReviews(now);
     const post = await this.prisma.post.findFirst({
       where: { id, deletedAt: null },
       include: ADMIN_POST_INCLUDE,
@@ -320,7 +339,8 @@ export class PostsService {
   }
 
   async create(input: CreatePostRequest, actor: AuthUser) {
-    this.assertEditorStatusConstraints(actor, input.status, input.scheduledAt);
+    const now = new Date();
+    this.assertEditorStatusConstraints(actor, input.status);
 
     if (input.brandId) {
       const brandExists = await this.prisma.brand.findFirst({
@@ -332,7 +352,12 @@ export class PostsService {
       }
     }
 
-    const timing = this.resolvePublishTiming(input.status, input.scheduledAt);
+    const timing = this.resolvePublishTiming(input.status, input.scheduledAt, now);
+    const isPending = input.status === 'PENDING_REVIEW';
+    const submittedAt = isPending ? now : null;
+    const reviewExpiresAt = isPending
+      ? computeReviewExpiresAt(now, timing.scheduledAt)
+      : null;
 
     const created = await generateUniqueSlug(
       input.slug || input.titleVi,
@@ -359,6 +384,9 @@ export class PostsService {
               authorId: actor.id,
               updatedById: actor.id,
               status: input.status,
+              isActive: true,
+              submittedAt,
+              reviewExpiresAt,
               publishedAt: timing.publishedAt,
               scheduledAt: timing.scheduledAt,
             },
@@ -425,14 +453,30 @@ export class PostsService {
     }
 
     // ADMIN sửa trực tiếp vào posts (giữ nguyên post_drafts của EDITOR nếu có), hoặc EDITOR sửa bài chưa đăng chưa có draft
+    const now = new Date();
     const changedFields = computeChangedFields(existing, input);
-    if (changedFields.length === 0) {
+    const parsedSchedule =
+      input.scheduledAt === undefined
+        ? undefined
+        : input.scheduledAt === null
+          ? null
+          : this.parseScheduledDate(input.scheduledAt, now);
+    const scheduleChanged =
+      parsedSchedule !== undefined &&
+      (parsedSchedule?.getTime() ?? null) !== (existing.scheduledAt?.getTime() ?? null);
+
+    if (changedFields.length === 0 && !scheduleChanged) {
       return existing;
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
       const nextStatus =
         actor.role !== 'ADMIN' && existing.status === 'REJECTED' ? 'DRAFT' : existing.status;
+      const nextScheduledAt = scheduleChanged ? parsedSchedule : existing.scheduledAt;
+      const nextReviewExpiresAt =
+        nextStatus === 'PENDING_REVIEW' && scheduleChanged
+          ? computeReviewExpiresAt(now, nextScheduledAt)
+          : undefined;
 
       const cas = await tx.post.updateMany({
         where: {
@@ -449,7 +493,13 @@ export class PostsService {
           ...(input.contentEn !== undefined ? { contentEn: input.contentEn } : {}),
           ...(input.thumbnailUrl !== undefined ? { thumbnailUrl: input.thumbnailUrl } : {}),
           ...(input.brandId !== undefined ? { brandId: input.brandId } : {}),
-          ...(nextStatus !== existing.status ? { status: nextStatus } : {}),
+          ...(scheduleChanged ? { scheduledAt: nextScheduledAt } : {}),
+          ...(scheduleChanged && existing.status === 'PUBLISHED'
+            ? { publishedAt: nextScheduledAt ?? now }
+            : {}),
+          ...(nextReviewExpiresAt !== undefined ? { reviewExpiresAt: nextReviewExpiresAt } : {}),
+          ...(nextStatus !== existing.status ? { status: nextStatus, rejectionReason: null } : {}),
+          autoReturnedReason: null,
           updatedById: actor.id,
           version: { increment: 1 },
         },
@@ -517,10 +567,20 @@ export class PostsService {
       });
     }
 
+    const now = new Date();
     const baseSource: ContentCarrier = existing.draft ?? existing;
     const changedFields = computeChangedFields(baseSource, input);
+    const parsedSchedule =
+      input.scheduledAt === undefined
+        ? undefined
+        : input.scheduledAt === null
+          ? null
+          : this.parseScheduledDate(input.scheduledAt, now);
+    const currentDraftScheduleMs = existing.draft?.scheduledAt?.getTime() ?? null;
+    const scheduleChanged =
+      parsedSchedule !== undefined && (parsedSchedule?.getTime() ?? null) !== currentDraftScheduleMs;
 
-    if (changedFields.length === 0) {
+    if (changedFields.length === 0 && !scheduleChanged) {
       return existing;
     }
 
@@ -540,6 +600,7 @@ export class PostsService {
             thumbnailUrl:
               input.thumbnailUrl !== undefined ? input.thumbnailUrl : existing.thumbnailUrl,
             brandId: input.brandId !== undefined ? input.brandId : existing.brandId,
+            scheduledAt: parsedSchedule ?? null,
             status: 'DRAFT',
             baseVersion: existing.version,
             version: 1,
@@ -557,6 +618,12 @@ export class PostsService {
           });
         }
 
+        const nextDraftSchedule = scheduleChanged ? parsedSchedule : existing.draft.scheduledAt;
+        const nextReviewExpiresAt =
+          existing.draft.status === 'PENDING_REVIEW' && scheduleChanged
+            ? computeReviewExpiresAt(now, nextDraftSchedule)
+            : undefined;
+
         const cas = await tx.postDraft.updateMany({
           where: {
             id: existing.draft.id,
@@ -571,7 +638,12 @@ export class PostsService {
             ...(input.contentEn !== undefined ? { contentEn: input.contentEn } : {}),
             ...(input.thumbnailUrl !== undefined ? { thumbnailUrl: input.thumbnailUrl } : {}),
             ...(input.brandId !== undefined ? { brandId: input.brandId } : {}),
-            ...(existing.draft.status === 'REJECTED' ? { status: 'DRAFT' as const } : {}),
+            ...(scheduleChanged ? { scheduledAt: nextDraftSchedule } : {}),
+            ...(nextReviewExpiresAt !== undefined ? { reviewExpiresAt: nextReviewExpiresAt } : {}),
+            ...(existing.draft.status === 'REJECTED'
+              ? { status: 'DRAFT' as const, rejectionReason: null }
+              : {}),
+            autoReturnedReason: null,
             updatedById: actor.id,
             version: { increment: 1 },
           },
@@ -631,10 +703,18 @@ export class PostsService {
   }
 
   async submitReview(id: string, input: SubmitPostReviewRequest, actor: AuthUser) {
+    const now = new Date();
     const existing = await this.loadAdminPostForMutation(id);
     if (!existing) {
       throw new NotFoundException('Post not found');
     }
+
+    const parsedSchedule =
+      input.scheduledAt === undefined
+        ? undefined
+        : input.scheduledAt === null
+          ? null
+          : this.parseScheduledDate(input.scheduledAt, now);
 
     const useDraftTarget =
       input.target === 'DRAFT' ||
@@ -647,6 +727,14 @@ export class PostsService {
         throw new BadRequestException('Không có bản sửa nháp để gửi duyệt');
       }
       const draft = existing.draft;
+      const nextScheduledAt =
+        parsedSchedule !== undefined ? parsedSchedule : draft.scheduledAt ?? null;
+      assertFutureScheduleDate(
+        nextScheduledAt,
+        now,
+        'Thời gian đề xuất xuất bản phải nằm ở tương lai'
+      );
+      const reviewExpiresAt = computeReviewExpiresAt(now, nextScheduledAt);
 
       const updated = await this.prisma.$transaction(async (tx) => {
         const cas = await tx.postDraft.updateMany({
@@ -654,6 +742,10 @@ export class PostsService {
           data: {
             status: 'PENDING_REVIEW',
             rejectionReason: null,
+            autoReturnedReason: null,
+            scheduledAt: nextScheduledAt,
+            submittedAt: now,
+            reviewExpiresAt,
             updatedById: actor.id,
             version: { increment: 1 },
           },
@@ -694,7 +786,7 @@ export class PostsService {
               status: fresh.draft.status,
               rejectionReason: fresh.draft.rejectionReason,
               publishedAt: fresh.publishedAt,
-              scheduledAt: fresh.scheduledAt,
+              scheduledAt: fresh.draft.scheduledAt,
               version: fresh.version,
               draftVersion: fresh.draft.version,
             }),
@@ -704,6 +796,7 @@ export class PostsService {
         return fresh;
       });
 
+      this.contentEvents.notify('posts');
       return updated;
     }
 
@@ -711,12 +804,25 @@ export class PostsService {
       throw new BadRequestException('Bài viết đã được xuất bản');
     }
 
+    const nextScheduledAt =
+      parsedSchedule !== undefined ? parsedSchedule : existing.scheduledAt ?? null;
+    assertFutureScheduleDate(
+      nextScheduledAt,
+      now,
+      'Thời gian đề xuất xuất bản phải nằm ở tương lai'
+    );
+    const reviewExpiresAt = computeReviewExpiresAt(now, nextScheduledAt);
+
     const updated = await this.prisma.$transaction(async (tx) => {
       const cas = await tx.post.updateMany({
         where: { id, version: existing.version, deletedAt: null },
         data: {
           status: 'PENDING_REVIEW',
           rejectionReason: null,
+          autoReturnedReason: null,
+          scheduledAt: nextScheduledAt,
+          submittedAt: now,
+          reviewExpiresAt,
           updatedById: actor.id,
           version: { increment: 1 },
         },
@@ -766,13 +872,146 @@ export class PostsService {
       return fresh;
     });
 
+    this.contentEvents.notify('posts');
     return updated;
   }
 
   async reviewById(id: string, input: ReviewPostRequest, actor: AuthUser) {
+    assertAdminOnlyAction(actor, 'Chỉ Quản lý (ADMIN) mới có quyền phê duyệt bài viết');
+    const now = new Date();
     const existing = await this.loadAdminPostForMutation(id);
     if (!existing) {
       throw new NotFoundException('Post not found');
+    }
+
+    const targetsDraft =
+      input.action === 'APPROVE_DRAFT' ||
+      ((input.action === 'REJECT' || input.action === 'RETURN_TO_DRAFT') &&
+        (input.target === 'DRAFT' ||
+          (input.target === undefined &&
+            existing.draft !== null &&
+            existing.status === 'PUBLISHED')));
+
+    if (
+      targetsDraft &&
+      existing.draft &&
+      isReviewExpired(
+        existing.draft.status,
+        existing.draft.reviewExpiresAt,
+        existing.draft.scheduledAt,
+        now
+      )
+    ) {
+      const reason = buildAutoReturnedReason(
+        existing.draft.reviewExpiresAt,
+        existing.draft.scheduledAt,
+        now
+      );
+      await this.prisma.$transaction(async (tx) => {
+        const draft = existing.draft!;
+        const cas = await tx.postDraft.updateMany({
+          where: { id: draft.id, status: 'PENDING_REVIEW', version: draft.version },
+          data: {
+            status: 'DRAFT',
+            submittedAt: null,
+            reviewExpiresAt: null,
+            rejectionReason: null,
+            autoReturnedReason: reason,
+            version: { increment: 1 },
+          },
+        });
+        if (cas.count > 0) {
+          await tx.postRevision.create({
+            data: {
+              postId: id,
+              version: existing.version,
+              actorId: null,
+              action: 'AUTO_EXPIRE_TO_DRAFT',
+              changedFields: ['draft.status'],
+              note: reason,
+              snapshot: buildSnapshot({
+                slug: existing.slug,
+                titleVi: draft.titleVi,
+                titleEn: draft.titleEn,
+                excerptVi: draft.excerptVi,
+                excerptEn: draft.excerptEn,
+                contentVi: draft.contentVi,
+                contentEn: draft.contentEn,
+                thumbnailUrl: draft.thumbnailUrl,
+                brandId: draft.brandId,
+                status: 'DRAFT',
+                rejectionReason: null,
+                publishedAt: existing.publishedAt,
+                scheduledAt: draft.scheduledAt,
+                version: existing.version,
+                draftVersion: draft.version + 1,
+              }),
+            },
+          });
+        }
+      });
+      this.contentEvents.notify('posts');
+      throwReviewExpiredError(reason);
+    }
+
+    if (
+      !targetsDraft &&
+      isReviewExpired(
+        existing.status,
+        existing.reviewExpiresAt,
+        existing.scheduledAt,
+        now
+      )
+    ) {
+      const reason = buildAutoReturnedReason(
+        existing.reviewExpiresAt,
+        existing.scheduledAt,
+        now
+      );
+      await this.prisma.$transaction(async (tx) => {
+        const cas = await tx.post.updateMany({
+          where: { id, status: 'PENDING_REVIEW', version: existing.version, deletedAt: null },
+          data: {
+            status: 'DRAFT',
+            submittedAt: null,
+            reviewExpiresAt: null,
+            rejectionReason: null,
+            autoReturnedReason: reason,
+            version: { increment: 1 },
+          },
+        });
+        if (cas.count > 0) {
+          const nextVersion = existing.version + 1;
+          await tx.postRevision.create({
+            data: {
+              postId: id,
+              version: nextVersion,
+              actorId: null,
+              action: 'AUTO_EXPIRE_TO_DRAFT',
+              changedFields: ['status'],
+              note: reason,
+              snapshot: buildSnapshot({
+                slug: existing.slug,
+                titleVi: existing.titleVi,
+                titleEn: existing.titleEn,
+                excerptVi: existing.excerptVi,
+                excerptEn: existing.excerptEn,
+                contentVi: existing.contentVi,
+                contentEn: existing.contentEn,
+                thumbnailUrl: existing.thumbnailUrl,
+                brandId: existing.brandId,
+                status: 'DRAFT',
+                rejectionReason: null,
+                publishedAt: existing.publishedAt,
+                scheduledAt: existing.scheduledAt,
+                version: nextVersion,
+              }),
+            },
+          });
+        }
+      });
+      this.contentEvents.notify('posts');
+      throwReviewExpiredError(reason);
     }
 
     if (input.action === 'APPROVE_DRAFT') {
@@ -876,7 +1115,11 @@ export class PostsService {
           where: { id, version: existing.version, deletedAt: null },
           data: {
             status: 'PUBLISHED',
+            isActive: true,
             rejectionReason: null,
+            autoReturnedReason: null,
+            submittedAt: null,
+            reviewExpiresAt: null,
             scheduledAt: scheduledDate,
             publishedAt: scheduledDate,
             updatedById: actor.id,
@@ -939,7 +1182,11 @@ export class PostsService {
           where: { id, version: existing.version, deletedAt: null },
           data: {
             status: 'PUBLISHED',
+            isActive: true,
             rejectionReason: null,
+            autoReturnedReason: null,
+            submittedAt: null,
+            reviewExpiresAt: null,
             publishedAt: now,
             scheduledAt: null,
             updatedById: actor.id,
@@ -1011,6 +1258,9 @@ export class PostsService {
             data: {
               status: 'REJECTED',
               rejectionReason: reason,
+              autoReturnedReason: null,
+              submittedAt: null,
+              reviewExpiresAt: null,
               updatedById: actor.id,
               version: { increment: 1 },
             },
@@ -1071,6 +1321,9 @@ export class PostsService {
           data: {
             status: 'REJECTED',
             rejectionReason: reason,
+            autoReturnedReason: null,
+            submittedAt: null,
+            reviewExpiresAt: null,
             publishedAt: null,
             scheduledAt: null,
             updatedById: actor.id,
@@ -1194,14 +1447,96 @@ export class PostsService {
       throw new NotFoundException('Post not found');
     }
 
-    // Gỡ bài viết về DRAFT nhưng giữ nguyên post_drafts nếu có
+    if (actor.role !== 'ADMIN') {
+      if (
+        existing.draft?.status === 'PENDING_REVIEW' &&
+        (existing.status === 'PUBLISHED' || !existing.draft.createdById || existing.draft.createdById === actor.id)
+      ) {
+        const draft = existing.draft;
+        const updatedDraftPost = await this.prisma.$transaction(async (tx) => {
+          const cas = await tx.postDraft.updateMany({
+            where: { id: draft.id, version: draft.version },
+            data: {
+              status: 'DRAFT',
+              submittedAt: null,
+              reviewExpiresAt: null,
+              autoReturnedReason: null,
+              updatedById: actor.id,
+              version: { increment: 1 },
+            },
+          });
+          if (cas.count === 0) {
+            throw new ConflictException({
+              statusCode: 409,
+              errorCode: 'POST_DRAFT_VERSION_CONFLICT',
+              message: 'Bản nháp vừa được cập nhật. Vui lòng tải lại.',
+            });
+          }
+
+          const fresh = await tx.post.findUnique({
+            where: { id },
+            include: ADMIN_POST_INCLUDE,
+          });
+          if (!fresh) {
+            throw new NotFoundException('Post not found');
+          }
+
+          await tx.postRevision.create({
+            data: {
+              postId: id,
+              version: fresh.version,
+              actorId: actor.id,
+              action: 'UNPUBLISH',
+              changedFields: ['draft.status'],
+              note: input.note ?? 'Nhân viên thu hồi bản sửa nháp chờ duyệt về Nháp',
+              snapshot: buildSnapshot({
+                slug: fresh.slug,
+                titleVi: draft.titleVi,
+                titleEn: draft.titleEn,
+                excerptVi: draft.excerptVi,
+                excerptEn: draft.excerptEn,
+                contentVi: draft.contentVi,
+                contentEn: draft.contentEn,
+                thumbnailUrl: draft.thumbnailUrl,
+                brandId: draft.brandId,
+                status: 'DRAFT',
+                rejectionReason: draft.rejectionReason,
+                publishedAt: fresh.publishedAt,
+                scheduledAt: draft.scheduledAt,
+                version: fresh.version,
+                draftVersion: draft.version + 1,
+              }),
+            },
+          });
+
+          return fresh;
+        });
+
+        this.contentEvents.notify('posts');
+        return updatedDraftPost;
+      }
+
+      if (existing.status !== 'PENDING_REVIEW') {
+        throw new ForbiddenException(
+          'Chỉ Quản lý (ADMIN) mới có quyền gỡ bài viết đã xuất bản về Nháp'
+        );
+      }
+      if (existing.authorId && existing.authorId !== actor.id) {
+        throw new ForbiddenException('Nhân viên chỉ được thu hồi bài viết do chính mình tạo');
+      }
+    }
+
+    // Gỡ bài viết về DRAFT (ADMIN) hoặc thu hồi chờ duyệt (EDITOR) nhưng giữ nguyên post_drafts nếu có
     const updated = await this.prisma.$transaction(async (tx) => {
       const cas = await tx.post.updateMany({
         where: { id, version: existing.version, deletedAt: null },
         data: {
           status: 'DRAFT',
+          submittedAt: null,
+          reviewExpiresAt: null,
+          autoReturnedReason: null,
           publishedAt: null,
-          scheduledAt: null,
+          ...(actor.role === 'ADMIN' ? { scheduledAt: null } : {}),
           updatedById: actor.id,
           version: { increment: 1 },
         },
@@ -1254,6 +1589,79 @@ export class PostsService {
 
     this.contentEvents.notify('posts');
     return updated;
+  }
+
+  async toggleVisibilityById(
+    id: string,
+    input: ToggleContentVisibilityRequest,
+    actor: AuthUser
+  ) {
+    assertAdminOnlyAction(actor, 'Chỉ Quản lý (ADMIN) mới có quyền Ẩn/Hiện bài viết');
+    const existing = await this.loadAdminPostForMutation(id);
+    if (!existing) {
+      throw new NotFoundException('Post not found');
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const cas = await tx.post.updateMany({
+        where: { id, version: existing.version, deletedAt: null },
+        data: {
+          isActive: input.isActive,
+          updatedById: actor.id,
+          version: { increment: 1 },
+        },
+      });
+      if (cas.count === 0) {
+        throw new ConflictException({
+          statusCode: 409,
+          errorCode: 'POST_VERSION_CONFLICT',
+          message: 'Bài viết vừa bị thay đổi. Vui lòng thử lại.',
+        });
+      }
+
+      const fresh = await tx.post.findUnique({
+        where: { id },
+        include: ADMIN_POST_INCLUDE,
+      });
+      if (!fresh) {
+        throw new NotFoundException('Post not found');
+      }
+
+      await tx.postRevision.create({
+        data: {
+          postId: id,
+          version: fresh.version,
+          actorId: actor.id,
+          action: input.isActive ? 'SHOW' : 'HIDE',
+          changedFields: ['isActive'],
+          note: input.isActive ? 'Hiển thị lại bài viết' : 'Tạm ẩn bài viết khỏi website công khai',
+          snapshot: buildSnapshot({
+            slug: fresh.slug,
+            titleVi: fresh.titleVi,
+            titleEn: fresh.titleEn,
+            excerptVi: fresh.excerptVi,
+            excerptEn: fresh.excerptEn,
+            contentVi: fresh.contentVi,
+            contentEn: fresh.contentEn,
+            thumbnailUrl: fresh.thumbnailUrl,
+            brandId: fresh.brandId,
+            status: fresh.status,
+            rejectionReason: fresh.rejectionReason,
+            publishedAt: fresh.publishedAt,
+            scheduledAt: fresh.scheduledAt,
+            version: fresh.version,
+          }),
+        },
+      });
+
+      return fresh;
+    });
+
+    this.contentEvents.notify('posts');
+    return {
+      ...updated,
+      isPubliclyVisible: this.computeIsPubliclyVisible(updated, new Date()),
+    };
   }
 
   async findRevisions(id: string) {
@@ -1392,8 +1800,15 @@ export class PostsService {
       throw new NotFoundException('Post not found');
     }
 
-    if (actor.role !== 'ADMIN' && existing.authorId !== actor.id) {
-      throw new ForbiddenException('Nhân viên chỉ được xóa bài viết do chính mình tạo');
+    if (actor.role !== 'ADMIN') {
+      if (existing.authorId !== actor.id) {
+        throw new ForbiddenException('Nhân viên chỉ được xóa bài viết do chính mình tạo');
+      }
+      if (existing.status === 'PUBLISHED' || existing.status === 'PENDING_REVIEW') {
+        throw new ForbiddenException(
+          'Nhân viên chỉ được xóa bài viết ở trạng thái Nháp hoặc Bị từ chối'
+        );
+      }
     }
 
     await this.prisma.$transaction(async (tx) => {
@@ -1447,10 +1862,12 @@ export class PostsService {
     post: {
       deletedAt: Date | null;
       status: PostStatus;
+      isActive?: boolean;
       publishedAt: Date | null;
       scheduledAt: Date | null;
       brandId: string | null;
       brand: {
+        status: string;
         isActive: boolean;
         deletedAt: Date | null;
         scheduledAt: Date | null;
@@ -1458,7 +1875,7 @@ export class PostsService {
     },
     now: Date
   ): boolean {
-    if (post.deletedAt || post.status !== 'PUBLISHED') {
+    if (post.deletedAt || post.isActive === false || post.status !== 'PUBLISHED') {
       return false;
     }
     if (post.publishedAt && post.publishedAt.getTime() > now.getTime()) {
@@ -1475,8 +1892,7 @@ export class PostsService {
 
   private assertEditorStatusConstraints(
     actor: AuthUser,
-    status: string | undefined,
-    scheduledAt: string | null | undefined
+    status: string | undefined
   ): void {
     if (actor.role === 'ADMIN') {
       return;
@@ -1484,27 +1900,34 @@ export class PostsService {
     if (status === 'PUBLISHED') {
       throw new ForbiddenException('Nhân viên không có quyền tự xuất bản bài viết');
     }
-    if (scheduledAt) {
-      throw new ForbiddenException('Nhân viên không có quyền đặt lịch xuất bản bài viết');
+  }
+
+  private parseScheduledDate(raw: string, now: Date): Date {
+    const parsed = new Date(raw);
+    if (Number.isNaN(parsed.getTime())) {
+      throw new BadRequestException('Thời gian đặt lịch không hợp lệ');
     }
+    assertFutureScheduleDate(parsed, now, 'Thời gian hẹn lịch xuất bản phải nằm ở tương lai');
+    return parsed;
   }
 
   private resolvePublishTiming(
     status: string,
-    scheduledAtInput: string | null | undefined
+    scheduledAtInput: string | null | undefined,
+    now: Date = new Date()
   ): { publishedAt: Date | null; scheduledAt: Date | null } {
+    const parsedSchedule = scheduledAtInput
+      ? this.parseScheduledDate(scheduledAtInput, now)
+      : null;
+
     if (status !== 'PUBLISHED') {
-      return { publishedAt: null, scheduledAt: null };
+      return { publishedAt: null, scheduledAt: parsedSchedule };
     }
 
-    if (scheduledAtInput) {
-      const parsed = new Date(scheduledAtInput);
-      if (Number.isNaN(parsed.getTime())) {
-        throw new BadRequestException('Thời gian đặt lịch không hợp lệ');
-      }
-      return { publishedAt: parsed, scheduledAt: parsed };
+    if (parsedSchedule) {
+      return { publishedAt: parsedSchedule, scheduledAt: parsedSchedule };
     }
 
-    return { publishedAt: new Date(), scheduledAt: null };
+    return { publishedAt: now, scheduledAt: null };
   }
 }

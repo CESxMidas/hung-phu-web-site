@@ -13,6 +13,7 @@ import {
   Loader2,
   Lock,
   Save,
+  Send,
   Trash2,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -27,6 +28,8 @@ import {
   type Brand,
 } from '@hungphu/shared';
 import { Button } from '@hungphu/ui';
+import { useAdminSession } from '@/components/AdminSessionProvider';
+import { WorkflowAlertBanner } from '@/components/workflow/workflow-ui';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import {
   type BatchUploadProgress,
@@ -40,7 +43,7 @@ import {
   toVnDatetimeLocal,
 } from '@/lib/vn-datetime';
 
-type VisibilityMode = 'VISIBLE_NOW' | 'HIDDEN' | 'SCHEDULED';
+type VisibilityMode = 'VISIBLE_NOW' | 'HIDDEN' | 'SCHEDULED' | 'DRAFT';
 
 interface EcosystemFormProps {
   mode: 'create' | 'edit';
@@ -50,6 +53,9 @@ interface EcosystemFormProps {
 function resolveInitialVisibility(data?: Brand): VisibilityMode {
   if (!data) {
     return 'VISIBLE_NOW';
+  }
+  if (data.status !== 'PUBLISHED') {
+    return 'DRAFT';
   }
   if (!data.isActive) {
     return 'HIDDEN';
@@ -62,6 +68,16 @@ function resolveInitialVisibility(data?: Brand): VisibilityMode {
 
 export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
   const router = useRouter();
+  const { user } = useAdminSession();
+  const isAdmin = user.role === 'ADMIN';
+  const isLockedForEditor =
+    !isAdmin &&
+    mode === 'edit' &&
+    Boolean(
+      initialData &&
+        (initialData.status === 'PUBLISHED' ||
+          (initialData.createdById && initialData.createdById !== user.id))
+    );
   const [nameVi, setNameVi] = useState(initialData?.nameVi ?? '');
   const [nameEn, setNameEn] = useState(initialData?.nameEn ?? '');
   const [slug, setSlug] = useState(initialData?.slug ?? '');
@@ -231,10 +247,41 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
     const trimmedExternal = externalUrl.trim();
     const autoSlug = slugifyVietnamese(nameVi.trim()) || slug.trim();
 
+    if (isLockedForEditor) {
+      return;
+    }
+
+    const submitterAction =
+      ((event.nativeEvent as SubmitEvent | undefined)?.submitter as HTMLButtonElement | null)
+        ?.value ?? 'default';
+
+    let targetStatus: 'DRAFT' | 'PENDING_REVIEW' | 'PUBLISHED' = 'PUBLISHED';
     let isActive = true;
     let scheduledIso: string | null = null;
 
-    if (visibilityMode === 'HIDDEN') {
+    if (!isAdmin) {
+      targetStatus = submitterAction === 'submit_review' ? 'PENDING_REVIEW' : 'DRAFT';
+      isActive = true;
+      if (scheduledLocal.trim()) {
+        const converted = fromVnDatetimeLocalToIso(scheduledLocal);
+        if (!converted) {
+          setErrorMessage('Thời gian đề xuất hiển thị không hợp lệ.');
+          return;
+        }
+        if (new Date(converted).getTime() <= Date.now()) {
+          setErrorMessage('Thời điểm đề xuất hiển thị phải ở trong tương lai.');
+          return;
+        }
+        scheduledIso = converted;
+      } else {
+        scheduledIso = null;
+      }
+    } else if (visibilityMode === 'DRAFT') {
+      targetStatus = 'DRAFT';
+      isActive = true;
+      scheduledIso = null;
+    } else if (visibilityMode === 'HIDDEN') {
+      targetStatus = 'PUBLISHED';
       isActive = false;
       scheduledIso = null;
     } else if (visibilityMode === 'SCHEDULED') {
@@ -247,6 +294,7 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
         setErrorMessage('Thời điểm hẹn giờ hiển thị phải ở trong tương lai.');
         return;
       }
+      targetStatus = 'PUBLISHED';
       isActive = true;
       scheduledIso = converted;
     }
@@ -266,6 +314,7 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
       addressEn: addressEn.trim() || null,
       externalUrl: trimmedExternal ? trimmedExternal : null,
       isActive,
+      status: targetStatus,
       scheduledAt: scheduledIso,
     };
 
@@ -283,9 +332,13 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
           body: JSON.stringify(createPayload),
         });
         toast.success(
-          visibilityMode === 'SCHEDULED'
-            ? 'Đã tạo đơn vị và hẹn giờ tự động hiển thị.'
-            : 'Đã tạo mới đơn vị và đưa lên đầu danh sách.'
+          targetStatus === 'PENDING_REVIEW'
+            ? 'Đã gửi Hệ sinh thái chờ Quản lý duyệt.'
+            : targetStatus === 'DRAFT'
+              ? 'Đã lưu nháp Hệ sinh thái.'
+              : visibilityMode === 'SCHEDULED'
+                ? 'Đã tạo đơn vị và hẹn giờ tự động hiển thị.'
+                : 'Đã tạo mới đơn vị và đưa lên đầu danh sách.'
         );
         router.push('/ecosystems');
       } catch (error) {
@@ -317,7 +370,8 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
       addressVi: addressVi.trim() || null,
       addressEn: addressEn.trim() || null,
       externalUrl: trimmedExternal ? trimmedExternal : null,
-      isActive,
+      ...(isAdmin ? { isActive } : {}),
+      status: targetStatus,
       scheduledAt: scheduledIso,
     };
 
@@ -333,7 +387,13 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
         method: 'PATCH',
         body: JSON.stringify(updatePayload),
       });
-      toast.success('Đã lưu thay đổi.');
+      toast.success(
+        targetStatus === 'PENDING_REVIEW'
+          ? 'Đã gửi Hệ sinh thái chờ Quản lý duyệt.'
+          : targetStatus === 'DRAFT'
+            ? 'Đã lưu bản nháp Hệ sinh thái.'
+            : 'Đã lưu thay đổi.'
+      );
       router.push('/ecosystems');
     } catch (error) {
       const message =
@@ -353,6 +413,25 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
       onSubmit={(event) => void handleSubmit(event)}
       className="space-y-6 rounded-2xl border border-brand-primary/12 bg-surface p-5 shadow-sm sm:p-6"
     >
+      {mode === 'edit' && initialData ? (
+        <WorkflowAlertBanner
+          status={initialData.status}
+          rejectionReason={initialData.rejectionReason}
+          autoReturnedReason={initialData.autoReturnedReason}
+          reviewExpiresAt={initialData.reviewExpiresAt}
+          proposedAt={initialData.scheduledAt}
+        />
+      ) : null}
+
+      {isLockedForEditor ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-950"
+        >
+          Chỉ Quản lý (ADMIN) mới có quyền chỉnh sửa Hệ sinh thái đã xuất bản hoặc nội dung do người khác tạo. Bạn chỉ có thể xem thông tin hiện tại.
+        </div>
+      ) : null}
+
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Cột trái: Ảnh bìa chính + Thư viện ảnh con + Trạng thái hiển thị */}
         <div className="space-y-5 lg:col-span-5">
@@ -553,92 +632,133 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
           </div>
 
           {/* Trạng thái hiển thị */}
-          <fieldset className="space-y-2.5 rounded-xl border border-brand-primary/15 bg-surface-soft/60 p-4">
-            <legend className="px-1 text-sm font-semibold text-brand-primary">
-              Trạng thái hiển thị
-            </legend>
+          {isAdmin ? (
+            <fieldset className="space-y-2.5 rounded-xl border border-brand-primary/15 bg-surface-soft/60 p-4">
+              <legend className="px-1 text-sm font-semibold text-brand-primary">
+                Trạng thái xuất bản &amp; Hiển thị
+              </legend>
 
-            <div className="space-y-2">
-              <label
-                className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm transition-colors ${
-                  visibilityMode === 'VISIBLE_NOW'
-                    ? 'border-brand-primary bg-surface font-semibold text-brand-primary shadow-xs'
-                    : 'border-brand-primary/12 bg-surface/60 text-text-main hover:bg-surface'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="visibilityMode"
-                  checked={visibilityMode === 'VISIBLE_NOW'}
-                  onChange={() => setVisibilityMode('VISIBLE_NOW')}
-                  className="h-4 w-4 cursor-pointer accent-brand-primary"
-                />
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
-                <span>Hiển thị ngay trên website</span>
-              </label>
-
-              <label
-                className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm transition-colors ${
-                  visibilityMode === 'HIDDEN'
-                    ? 'border-brand-primary bg-surface font-semibold text-brand-primary shadow-xs'
-                    : 'border-brand-primary/12 bg-surface/60 text-text-main hover:bg-surface'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="visibilityMode"
-                  checked={visibilityMode === 'HIDDEN'}
-                  onChange={() => setVisibilityMode('HIDDEN')}
-                  className="h-4 w-4 cursor-pointer accent-brand-primary"
-                />
-                <EyeOff className="h-4 w-4 shrink-0 text-text-main/60" aria-hidden="true" />
-                <span>Ẩn / Nháp</span>
-              </label>
-
-              <label
-                className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm transition-colors ${
-                  visibilityMode === 'SCHEDULED'
-                    ? 'border-brand-secondary bg-surface font-semibold text-brand-secondary shadow-xs'
-                    : 'border-brand-primary/12 bg-surface/60 text-text-main hover:bg-surface'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="visibilityMode"
-                  checked={visibilityMode === 'SCHEDULED'}
-                  onChange={() => setVisibilityMode('SCHEDULED')}
-                  className="h-4 w-4 cursor-pointer accent-brand-secondary"
-                />
-                <CalendarClock
-                  className="h-4 w-4 shrink-0 text-brand-secondary"
-                  aria-hidden="true"
-                />
-                <span>Hẹn giờ hiển thị (Giờ Việt Nam)</span>
-              </label>
-            </div>
-
-            {visibilityMode === 'SCHEDULED' ? (
-              <div className="pt-2">
+              <div className="space-y-2">
                 <label
-                  htmlFor="ecosystem-scheduled-at"
-                  className="mb-1 block text-xs font-semibold text-brand-secondary"
+                  className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm transition-colors ${
+                    visibilityMode === 'VISIBLE_NOW'
+                      ? 'border-brand-primary bg-surface font-semibold text-brand-primary shadow-xs'
+                      : 'border-brand-primary/12 bg-surface/60 text-text-main hover:bg-surface'
+                  }`}
                 >
-                  Thời điểm hiển thị (Giờ Việt Nam — UTC+7)
+                  <input
+                    type="radio"
+                    name="visibilityMode"
+                    checked={visibilityMode === 'VISIBLE_NOW'}
+                    onChange={() => setVisibilityMode('VISIBLE_NOW')}
+                    className="h-4 w-4 cursor-pointer accent-brand-primary"
+                  />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
+                  <span>Xuất bản &amp; Hiển thị ngay</span>
                 </label>
-                <input
-                  id="ecosystem-scheduled-at"
-                  type="datetime-local"
-                  required
-                  value={scheduledLocal}
-                  onChange={(event) => setScheduledLocal(event.target.value)}
-                  className="min-h-11 w-full cursor-pointer rounded-xl border border-brand-secondary/30 bg-surface px-3.5 text-sm text-text-main focus:border-brand-secondary focus:outline-none"
-                />
-                <p className="mt-1.5 text-xs text-text-main/70">
-                  Mục này sẽ tự động hiện trên website khi đến đúng giờ đã chọn.
-                </p>
+
+                <label
+                  className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm transition-colors ${
+                    visibilityMode === 'SCHEDULED'
+                      ? 'border-brand-secondary bg-surface font-semibold text-brand-secondary shadow-xs'
+                      : 'border-brand-primary/12 bg-surface/60 text-text-main hover:bg-surface'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="visibilityMode"
+                    checked={visibilityMode === 'SCHEDULED'}
+                    onChange={() => setVisibilityMode('SCHEDULED')}
+                    className="h-4 w-4 cursor-pointer accent-brand-secondary"
+                  />
+                  <CalendarClock
+                    className="h-4 w-4 shrink-0 text-brand-secondary"
+                    aria-hidden="true"
+                  />
+                  <span>Xuất bản &amp; Hẹn giờ hiển thị (Giờ VN)</span>
+                </label>
+
+                <label
+                  className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm transition-colors ${
+                    visibilityMode === 'HIDDEN'
+                      ? 'border-brand-primary bg-surface font-semibold text-brand-primary shadow-xs'
+                      : 'border-brand-primary/12 bg-surface/60 text-text-main hover:bg-surface'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="visibilityMode"
+                    checked={visibilityMode === 'HIDDEN'}
+                    onChange={() => setVisibilityMode('HIDDEN')}
+                    className="h-4 w-4 cursor-pointer accent-brand-primary"
+                  />
+                  <EyeOff className="h-4 w-4 shrink-0 text-text-main/60" aria-hidden="true" />
+                  <span>Xuất bản nhưng đang tạm ẩn</span>
+                </label>
+
+                <label
+                  className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm transition-colors ${
+                    visibilityMode === 'DRAFT'
+                      ? 'border-brand-primary bg-surface font-semibold text-brand-primary shadow-xs'
+                      : 'border-brand-primary/12 bg-surface/60 text-text-main hover:bg-surface'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="visibilityMode"
+                    checked={visibilityMode === 'DRAFT'}
+                    onChange={() => setVisibilityMode('DRAFT')}
+                    className="h-4 w-4 cursor-pointer accent-brand-primary"
+                  />
+                  <Save className="h-4 w-4 shrink-0 text-text-main/60" aria-hidden="true" />
+                  <span>Lưu ở trạng thái Nháp</span>
+                </label>
               </div>
-            ) : null}
-          </fieldset>
+
+              {visibilityMode === 'SCHEDULED' ? (
+                <div className="pt-2">
+                  <label
+                    htmlFor="ecosystem-scheduled-at"
+                    className="mb-1 block text-xs font-semibold text-brand-secondary"
+                  >
+                    Thời điểm hiển thị (Giờ Việt Nam — UTC+7)
+                  </label>
+                  <input
+                    id="ecosystem-scheduled-at"
+                    type="datetime-local"
+                    required
+                    value={scheduledLocal}
+                    onChange={(event) => setScheduledLocal(event.target.value)}
+                    className="min-h-11 w-full cursor-pointer rounded-xl border border-brand-secondary/30 bg-surface px-3.5 text-sm text-text-main focus:border-brand-secondary focus:outline-none"
+                  />
+                  <p className="mt-1.5 text-xs text-text-main/70">
+                    Mục này sẽ tự động hiện trên website khi đến đúng giờ đã chọn.
+                  </p>
+                </div>
+              ) : null}
+            </fieldset>
+          ) : (
+            <div className="space-y-2 rounded-xl border border-brand-primary/15 bg-surface-soft/60 p-4">
+              <label
+                htmlFor="ecosystem-scheduled-at"
+                className="flex items-center gap-1.5 text-sm font-semibold text-brand-primary"
+              >
+                <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Đề xuất giờ hiển thị dự kiến (Tùy chọn — UTC+7)</span>
+              </label>
+              <input
+                id="ecosystem-scheduled-at"
+                type="datetime-local"
+                disabled={isLockedForEditor}
+                value={scheduledLocal}
+                onChange={(event) => setScheduledLocal(event.target.value)}
+                className="min-h-11 w-full cursor-pointer rounded-xl border border-brand-primary/20 bg-surface px-3 text-sm text-text-main focus:border-brand-primary focus:outline-none disabled:opacity-60"
+              />
+              <p className="text-[11px] leading-relaxed text-text-main/70">
+                Nhân viên có thể Lưu nháp hoặc Gửi chờ duyệt. Nếu quá giờ đề xuất hoặc quá 72 giờ chưa duyệt, hệ thống tự trả về Nháp.
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Cột phải: Thông tin song ngữ + Slug khóa tự sinh */}
@@ -892,20 +1012,50 @@ export function EcosystemForm({ mode, initialData }: EcosystemFormProps) {
         >
           Quay lại danh sách
         </Link>
-        <Button
-          type="submit"
-          disabled={saving || busyUploading}
-          className="min-h-11 cursor-pointer gap-2 px-5 disabled:cursor-not-allowed"
-        >
-          {saving ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <Save className="h-4 w-4" aria-hidden="true" />
-          )}
-          <span>
-            {saving ? 'Đang lưu...' : mode === 'create' ? 'Tạo Hệ sinh thái' : 'Lưu thay đổi'}
-          </span>
-        </Button>
+
+        {isAdmin ? (
+          <Button
+            type="submit"
+            disabled={saving || busyUploading}
+            className="min-h-11 cursor-pointer gap-2 px-5 disabled:cursor-not-allowed"
+          >
+            {saving ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Save className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span>
+              {saving ? 'Đang lưu...' : mode === 'create' ? 'Tạo Hệ sinh thái' : 'Lưu thay đổi'}
+            </span>
+          </Button>
+        ) : !isLockedForEditor ? (
+          <>
+            <button
+              type="submit"
+              name="intent"
+              value="draft"
+              disabled={saving || busyUploading}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-brand-primary/25 bg-surface px-4 text-sm font-semibold text-brand-primary hover:bg-surface-soft disabled:opacity-50"
+            >
+              <Save className="h-4 w-4" aria-hidden="true" />
+              <span>Lưu nháp</span>
+            </button>
+            <Button
+              type="submit"
+              name="intent"
+              value="submit_review"
+              disabled={saving || busyUploading}
+              className="min-h-11 cursor-pointer gap-2 px-5 disabled:cursor-not-allowed"
+            >
+              {saving ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Send className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>{saving ? 'Đang gửi...' : 'Gửi chờ duyệt'}</span>
+            </Button>
+          </>
+        ) : null}
       </div>
     </form>
   );

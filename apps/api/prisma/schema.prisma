@@ -26,6 +26,13 @@ enum PostDraftStatus {
   REJECTED
 }
 
+enum ContentWorkflowStatus {
+  DRAFT
+  PENDING_REVIEW
+  REJECTED
+  PUBLISHED
+}
+
 enum ContactStatus {
   NEW
   EMAIL_FAILED
@@ -83,6 +90,13 @@ model User {
   updatedDrafts       PostDraft[]          @relation("PostDraftUpdatedBy")
   postRevisions       PostRevision[]       @relation("PostRevisionActor")
   passwordResetTokens PasswordResetToken[]
+  createdBrands       Brand[]              @relation("BrandCreatedBy")
+  updatedBrands       Brand[]              @relation("BrandUpdatedBy")
+  createdBanners      Banner[]             @relation("BannerCreatedBy")
+  updatedBanners      Banner[]             @relation("BannerUpdatedBy")
+  createdJobPostings  JobPosting[]         @relation("JobPostingCreatedBy")
+  updatedJobPostings  JobPosting[]         @relation("JobPostingUpdatedBy")
+  aboutDraftUpdates   AboutPage[]          @relation("AboutDraftUpdatedBy")
 
   @@map("users")
 }
@@ -116,17 +130,28 @@ model Brand {
   openingHoursEn String?   @map("opening_hours_en")
   addressVi      String?   @map("address_vi")
   addressEn      String?   @map("address_en")
-  isActive       Boolean   @default(true) @map("is_active")
-  scheduledAt   DateTime? @map("scheduled_at")
-  deletedAt     DateTime? @map("deleted_at")
-  sortOrder     Int       @default(0) @map("sort_order")
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
+  isActive           Boolean               @default(true) @map("is_active")
+  status             ContentWorkflowStatus @default(DRAFT)
+  rejectionReason    String?               @map("rejection_reason")
+  autoReturnedReason String?               @map("auto_returned_reason")
+  submittedAt        DateTime?             @map("submitted_at")
+  reviewExpiresAt    DateTime?             @map("review_expires_at")
+  publishedAt        DateTime?             @map("published_at")
+  scheduledAt        DateTime?             @map("scheduled_at")
+  createdById        String?               @map("created_by_id") @db.Uuid
+  updatedById        String?               @map("updated_by_id") @db.Uuid
+  deletedAt          DateTime?             @map("deleted_at")
+  sortOrder          Int                   @default(0) @map("sort_order")
+  createdAt          DateTime              @default(now()) @map("created_at")
+  updatedAt          DateTime              @updatedAt @map("updated_at")
 
+  createdBy  User?       @relation("BrandCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy  User?       @relation("BrandUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
   posts      Post[]
   postDrafts PostDraft[]
 
-  @@index([isActive, scheduledAt, deletedAt])
+  @@index([status, isActive, scheduledAt, deletedAt])
+  @@index([status, reviewExpiresAt])
   @@map("brands")
 }
 
@@ -139,18 +164,22 @@ model Post {
   excerptEn       String?    @map("excerpt_en")
   contentVi       String     @map("content_vi")
   contentEn       String     @map("content_en")
-  thumbnailUrl    String?    @map("thumbnail_url")
-  status          PostStatus @default(DRAFT)
-  rejectionReason String?    @map("rejection_reason")
-  publishedAt     DateTime?  @map("published_at")
-  scheduledAt     DateTime?  @map("scheduled_at")
-  authorId        String?    @map("author_id") @db.Uuid
-  updatedById     String?    @map("updated_by_id") @db.Uuid
-  brandId         String?    @map("brand_id") @db.Uuid
-  version         Int        @default(1)
-  deletedAt       DateTime?  @map("deleted_at")
-  createdAt       DateTime   @default(now()) @map("created_at")
-  updatedAt       DateTime   @updatedAt @map("updated_at")
+  thumbnailUrl       String?    @map("thumbnail_url")
+  status             PostStatus @default(DRAFT)
+  isActive           Boolean    @default(true) @map("is_active")
+  rejectionReason    String?    @map("rejection_reason")
+  autoReturnedReason String?    @map("auto_returned_reason")
+  submittedAt        DateTime?  @map("submitted_at")
+  reviewExpiresAt    DateTime?  @map("review_expires_at")
+  publishedAt        DateTime?  @map("published_at")
+  scheduledAt        DateTime?  @map("scheduled_at")
+  authorId           String?    @map("author_id") @db.Uuid
+  updatedById        String?    @map("updated_by_id") @db.Uuid
+  brandId            String?    @map("brand_id") @db.Uuid
+  version            Int        @default(1)
+  deletedAt          DateTime?  @map("deleted_at")
+  createdAt          DateTime   @default(now()) @map("created_at")
+  updatedAt          DateTime   @updatedAt @map("updated_at")
 
   author    User?          @relation("PostAuthor", fields: [authorId], references: [id], onDelete: SetNull)
   updatedBy User?          @relation("PostUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
@@ -158,7 +187,8 @@ model Post {
   draft     PostDraft?
   revisions PostRevision[]
 
-  @@index([deletedAt, status, publishedAt])
+  @@index([deletedAt, status, isActive, publishedAt])
+  @@index([status, reviewExpiresAt])
   @@map("posts")
 }
 
@@ -171,11 +201,15 @@ model PostDraft {
   excerptEn       String?         @map("excerpt_en")
   contentVi       String          @map("content_vi")
   contentEn       String          @map("content_en")
-  thumbnailUrl    String?         @map("thumbnail_url")
-  brandId         String?         @map("brand_id") @db.Uuid
-  status          PostDraftStatus @default(DRAFT)
-  rejectionReason String?         @map("rejection_reason")
-  baseVersion     Int             @map("base_version")
+  thumbnailUrl       String?         @map("thumbnail_url")
+  brandId            String?         @map("brand_id") @db.Uuid
+  status             PostDraftStatus @default(DRAFT)
+  rejectionReason    String?         @map("rejection_reason")
+  autoReturnedReason String?         @map("auto_returned_reason")
+  scheduledAt        DateTime?       @map("scheduled_at")
+  submittedAt        DateTime?       @map("submitted_at")
+  reviewExpiresAt    DateTime?       @map("review_expires_at")
+  baseVersion        Int             @map("base_version")
   version         Int             @default(1)
   createdById     String?         @map("created_by_id") @db.Uuid
   updatedById     String?         @map("updated_by_id") @db.Uuid
@@ -269,10 +303,21 @@ model AboutPage {
   missionTitleEn String   @map("mission_title_en")
   missionBodyVi  String   @map("mission_body_vi") @db.Text
   missionBodyEn  String   @map("mission_body_en") @db.Text
-  coreValues     Json     @map("core_values")
-  futurePlans    Json     @map("future_plans")
-  updatedById    String?  @map("updated_by_id") @db.Uuid
-  updatedAt      DateTime @updatedAt @map("updated_at")
+  coreValues              Json             @map("core_values")
+  futurePlans             Json             @map("future_plans")
+  updatedById             String?          @map("updated_by_id") @db.Uuid
+  pendingDraft            Json?            @map("pending_draft")
+  draftStatus             PostDraftStatus? @map("draft_status")
+  draftScheduledAt        DateTime?        @map("draft_scheduled_at")
+  draftSubmittedAt        DateTime?        @map("draft_submitted_at")
+  draftReviewExpiresAt    DateTime?        @map("draft_review_expires_at")
+  draftRejectionReason    String?          @map("draft_rejection_reason")
+  draftAutoReturnedReason String?          @map("draft_auto_returned_reason")
+  draftUpdatedById        String?          @map("draft_updated_by_id") @db.Uuid
+  draftApprovedToApplyAt  DateTime?        @map("draft_approved_to_apply_at")
+  updatedAt               DateTime         @updatedAt @map("updated_at")
+
+  draftUpdatedBy User? @relation("AboutDraftUpdatedBy", fields: [draftUpdatedById], references: [id], onDelete: SetNull)
 
   @@map("about_page")
 }
@@ -299,15 +344,27 @@ model Banner {
   secondaryCtaHref    String?           @map("secondary_cta_href")
   openInNewTab        Boolean           @default(false) @map("open_in_new_tab")
   textAlign           BannerTextAlign   @default(LEFT) @map("text_align")
-  isActive            Boolean           @default(true) @map("is_active")
-  startAt             DateTime?         @map("start_at")
-  endAt               DateTime?         @map("end_at")
-  sortOrder           Int               @default(1) @map("sort_order")
-  deletedAt           DateTime?         @map("deleted_at")
-  createdAt           DateTime          @default(now()) @map("created_at")
-  updatedAt           DateTime          @updatedAt @map("updated_at")
+  isActive            Boolean               @default(true) @map("is_active")
+  status              ContentWorkflowStatus @default(DRAFT)
+  rejectionReason     String?               @map("rejection_reason")
+  autoReturnedReason  String?               @map("auto_returned_reason")
+  submittedAt         DateTime?             @map("submitted_at")
+  reviewExpiresAt     DateTime?             @map("review_expires_at")
+  publishedAt         DateTime?             @map("published_at")
+  startAt             DateTime?             @map("start_at")
+  endAt               DateTime?             @map("end_at")
+  sortOrder           Int                   @default(1) @map("sort_order")
+  createdById         String?               @map("created_by_id") @db.Uuid
+  updatedById         String?               @map("updated_by_id") @db.Uuid
+  deletedAt           DateTime?             @map("deleted_at")
+  createdAt           DateTime              @default(now()) @map("created_at")
+  updatedAt           DateTime              @updatedAt @map("updated_at")
 
-  @@index([placement, deletedAt, isActive, startAt, endAt, sortOrder])
+  createdBy User? @relation("BannerCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy User? @relation("BannerUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([placement, status, isActive, deletedAt, startAt, endAt, sortOrder])
+  @@index([status, reviewExpiresAt])
   @@map("banners")
 }
 
@@ -333,16 +390,28 @@ model JobPosting {
   requirementsEn String            @map("requirements_en") @db.Text
   benefitsVi     String            @map("benefits_vi") @db.Text
   benefitsEn     String            @map("benefits_en") @db.Text
-  thumbnailUrl   String?           @map("thumbnail_url")
-  isActive       Boolean           @default(true) @map("is_active")
-  sortOrder      Int               @default(1) @map("sort_order")
-  deletedAt      DateTime?         @map("deleted_at")
-  createdAt      DateTime          @default(now()) @map("created_at")
-  updatedAt      DateTime          @updatedAt @map("updated_at")
+  thumbnailUrl       String?               @map("thumbnail_url")
+  isActive           Boolean               @default(true) @map("is_active")
+  status             ContentWorkflowStatus @default(DRAFT)
+  scheduledAt        DateTime?             @map("scheduled_at")
+  rejectionReason    String?               @map("rejection_reason")
+  autoReturnedReason String?               @map("auto_returned_reason")
+  submittedAt        DateTime?             @map("submitted_at")
+  reviewExpiresAt    DateTime?             @map("review_expires_at")
+  publishedAt        DateTime?             @map("published_at")
+  createdById        String?               @map("created_by_id") @db.Uuid
+  updatedById        String?               @map("updated_by_id") @db.Uuid
+  sortOrder          Int                   @default(1) @map("sort_order")
+  deletedAt          DateTime?             @map("deleted_at")
+  createdAt          DateTime              @default(now()) @map("created_at")
+  updatedAt          DateTime              @updatedAt @map("updated_at")
 
+  createdBy    User?            @relation("JobPostingCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy    User?            @relation("JobPostingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
   applications JobApplication[]
 
-  @@index([deletedAt, isActive, deadline, sortOrder])
+  @@index([deletedAt, status, isActive, scheduledAt, deadline, sortOrder])
+  @@index([status, reviewExpiresAt])
   @@map("job_postings")
 }
 

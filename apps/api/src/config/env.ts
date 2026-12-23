@@ -19,6 +19,7 @@ const EnvSchema = z
       .string({ required_error: 'JWT_SECRET is required' })
       .min(32, 'JWT_SECRET must be at least 32 characters'),
     JWT_EXPIRES_IN: z.string().min(1).default('1d'),
+    CMS_REVIEW_TIMEOUT_HOURS: z.coerce.number().positive().default(72),
     RESEND_API_KEY: z.string().optional(),
     MAIL_FROM: z.string().min(1).default('Hung Phu CMS <onboarding@resend.dev>'),
     CONTACT_NOTIFY_EMAIL: z.string().email().optional().or(z.literal('')),

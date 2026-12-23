@@ -1,15 +1,18 @@
 'use client';
 
 import {
+  ArchiveRestore,
+  ClipboardCheck,
   ExternalLink,
   ImagePlus,
   Link2,
   Loader2,
   Plus,
   Save,
+  Send,
   Trash2,
 } from 'lucide-react';
-import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react';
+import { type ChangeEvent, type FormEvent, useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import {
   type AboutCoreValueItem,
@@ -21,10 +24,21 @@ import {
   UpdateAboutPageRequestSchema,
 } from '@hungphu/shared';
 import { Button } from '@hungphu/ui';
+import { useAdminSession } from '@/components/AdminSessionProvider';
 import { FormSkeleton } from '@/components/ui/Skeletons';
+import {
+  ContentReviewModal,
+  type ContentReviewTarget,
+} from '@/components/workflow/ContentReviewModal';
+import {
+  SubmitReviewModal,
+  type SubmitReviewTarget,
+} from '@/components/workflow/SubmitReviewModal';
+import { WorkflowAlertBanner } from '@/components/workflow/workflow-ui';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { uploadSingleImage } from '@/lib/cloudinary-upload';
 import { usePageTitle } from '@/lib/use-page-title';
+import { formatVnDateTime } from '@/lib/vn-datetime';
 
 const WEB_PUBLIC_BASE_URL = (process.env.NEXT_PUBLIC_WEB_URL ?? 'http://localhost:3000').replace(
   /\/+$/,
@@ -39,6 +53,13 @@ const LINK_TYPE_OPTIONS: Array<{ value: AboutFutureLinkType; label: string }> = 
 
 export default function AdminAboutPage() {
   usePageTitle('Trang Giới thiệu');
+  const { user } = useAdminSession();
+  const isAdmin = user.role === 'ADMIN';
+
+  const [aboutMeta, setAboutMeta] = useState<AboutPage | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<ContentReviewTarget | null>(null);
+  const [submitTarget, setSubmitTarget] = useState<SubmitReviewTarget | null>(null);
+  const [withdrawing, setWithdrawing] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -72,35 +93,53 @@ export default function AdminAboutPage() {
   const [coreValues, setCoreValues] = useState<AboutCoreValueItem[]>(DEFAULT_ABOUT_PAGE.coreValues);
   const [futurePlans, setFuturePlans] = useState<AboutFutureItem[]>(DEFAULT_ABOUT_PAGE.futurePlans);
 
-  function applyAboutData(data: AboutPage): void {
-    setHeroImageUrl(data.heroImageUrl);
-    setHeroTitleVi(data.heroTitleVi);
-    setHeroTitleEn(data.heroTitleEn);
-    setHeroSubtitleVi(data.heroSubtitleVi);
-    setHeroSubtitleEn(data.heroSubtitleEn);
-    setStoryTitleVi(data.storyTitleVi);
-    setStoryTitleEn(data.storyTitleEn);
-    setStoryContentVi(data.storyContentVi);
-    setStoryContentEn(data.storyContentEn);
-    setStoryImageUrl(data.storyImageUrl);
-    setStats(data.stats);
-    setVisionTitleVi(data.visionTitleVi);
-    setVisionTitleEn(data.visionTitleEn);
-    setVisionBodyVi(data.visionBodyVi);
-    setVisionBodyEn(data.visionBodyEn);
-    setMissionTitleVi(data.missionTitleVi);
-    setMissionTitleEn(data.missionTitleEn);
-    setMissionBodyVi(data.missionBodyVi);
-    setMissionBodyEn(data.missionBodyEn);
-    setCoreValues(data.coreValues);
-    setFuturePlans(data.futurePlans);
-  }
+  const applyAboutData = useCallback(
+    (data: AboutPage) => {
+      setAboutMeta(data);
+      const source = !isAdmin && data.pendingDraft ? data.pendingDraft : data;
+      setHeroImageUrl(source.heroImageUrl);
+      setHeroTitleVi(source.heroTitleVi);
+      setHeroTitleEn(source.heroTitleEn);
+      setHeroSubtitleVi(source.heroSubtitleVi);
+      setHeroSubtitleEn(source.heroSubtitleEn);
+      setStoryTitleVi(source.storyTitleVi);
+      setStoryTitleEn(source.storyTitleEn);
+      setStoryContentVi(source.storyContentVi);
+      setStoryContentEn(source.storyContentEn);
+      setStoryImageUrl(source.storyImageUrl);
+      setStats(source.stats);
+      setVisionTitleVi(source.visionTitleVi);
+      setVisionTitleEn(source.visionTitleEn);
+      setVisionBodyVi(source.visionBodyVi);
+      setVisionBodyEn(source.visionBodyEn);
+      setMissionTitleVi(source.missionTitleVi);
+      setMissionTitleEn(source.missionTitleEn);
+      setMissionBodyVi(source.missionBodyVi);
+      setMissionBodyEn(source.missionBodyEn);
+      setCoreValues(source.coreValues);
+      setFuturePlans(source.futurePlans);
+    },
+    [isAdmin]
+  );
+
+  const loadAbout = useCallback(async () => {
+    try {
+      const data = await apiFetch<AboutPage>('/admin/about');
+      applyAboutData(data);
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError ? error.message : 'Không thể tải dữ liệu Trang Giới thiệu.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [applyAboutData]);
 
   useEffect(() => {
     let active = true;
-    async function loadAbout(): Promise<void> {
+    async function init() {
       try {
-        const data = await apiFetch<AboutPage>('/about');
+        const data = await apiFetch<AboutPage>('/admin/about');
         if (active) {
           applyAboutData(data);
         }
@@ -116,12 +155,11 @@ export default function AdminAboutPage() {
         }
       }
     }
-
-    void loadAbout();
+    void init();
     return () => {
       active = false;
     };
-  }, []);
+  }, [applyAboutData]);
 
   async function handleImageUpload(
     slot: 'hero' | 'story',
@@ -210,8 +248,7 @@ export default function AdminAboutPage() {
     setFuturePlans((prev) => prev.filter((_, i) => i !== index));
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
+  async function savePayloadAndMaybeSubmit(openSubmitAfter: boolean): Promise<void> {
     const parsed = UpdateAboutPageRequestSchema.safeParse({
       heroImageUrl,
       heroTitleVi,
@@ -248,11 +285,49 @@ export default function AdminAboutPage() {
         body: JSON.stringify(parsed.data),
       });
       applyAboutData(updated);
-      toast.success('Đã lưu nội dung Trang Giới thiệu và đồng bộ lên website.');
+      if (isAdmin) {
+        toast.success('Đã lưu nội dung Trang Giới thiệu và đồng bộ lên website.');
+      } else if (openSubmitAfter) {
+        setSubmitTarget({
+          resourceType: 'ABOUT_DRAFT',
+          id: 'default',
+          titleVi: 'Bản cập nhật Trang Giới thiệu',
+          proposedAt: updated.draftScheduledAt,
+        });
+      } else {
+        toast.success('Đã lưu bản nháp Trang Giới thiệu.');
+      }
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : 'Lưu Trang Giới thiệu thất bại.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    const submitterAction =
+      ((event.nativeEvent as SubmitEvent | undefined)?.submitter as HTMLButtonElement | null)
+        ?.value ?? 'save';
+    await savePayloadAndMaybeSubmit(submitterAction === 'submit_review');
+  }
+
+  async function handleUnpublishDraft(): Promise<void> {
+    setWithdrawing(true);
+    try {
+      const updated = await apiFetch<AboutPage>('/admin/about/unpublish', {
+        method: 'POST',
+      });
+      applyAboutData(updated);
+      toast.success(
+        isAdmin
+          ? 'Đã hủy hẹn áp dụng / chuyển bản sửa về Nháp.'
+          : 'Đã thu hồi bản sửa chờ duyệt về Nháp.'
+      );
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : 'Không thể chuyển về Nháp.');
+    } finally {
+      setWithdrawing(false);
     }
   }
 
@@ -292,6 +367,68 @@ export default function AdminAboutPage() {
           <span>Xem trên Web</span>
         </a>
       </div>
+
+      {aboutMeta?.draftStatus ? (
+        <WorkflowAlertBanner
+          status={aboutMeta.draftStatus}
+          rejectionReason={aboutMeta.draftRejectionReason}
+          autoReturnedReason={aboutMeta.draftAutoReturnedReason}
+          reviewExpiresAt={aboutMeta.draftReviewExpiresAt}
+          proposedAt={aboutMeta.draftScheduledAt}
+        />
+      ) : null}
+
+      {aboutMeta?.pendingDraft ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-secondary/25 bg-blue-50/75 px-4 py-3 text-xs text-brand-secondary">
+          <div className="space-y-0.5">
+            <p className="font-semibold">
+              {aboutMeta.draftApprovedToApplyAt
+                ? `Bản cập nhật Trang Giới thiệu đã được duyệt và hẹn áp dụng lúc ${formatVnDateTime(aboutMeta.draftApprovedToApplyAt)} (UTC+7).`
+                : `Đang có bản sửa nháp Trang Giới thiệu (${aboutMeta.draftUpdatedBy?.fullName ?? 'Nhân sự CMS'}) · Trạng thái: ${aboutMeta.draftStatus ?? 'DRAFT'}.`}
+            </p>
+            {!isAdmin ? (
+              <p>
+                Bạn đang chỉnh sửa trên bản nháp song song. Nội dung hiện tại trên website vẫn được giữ nguyên cho đến khi Quản lý duyệt.
+              </p>
+            ) : null}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && aboutMeta.draftStatus === 'PENDING_REVIEW' ? (
+              <button
+                type="button"
+                onClick={() =>
+                  setReviewTarget({
+                    resourceType: 'ABOUT_DRAFT',
+                    id: 'default',
+                    titleVi: 'Bản cập nhật Trang Giới thiệu',
+                    authorName: aboutMeta.draftUpdatedBy?.fullName,
+                    proposedAt: aboutMeta.draftScheduledAt,
+                    reviewExpiresAt: aboutMeta.draftReviewExpiresAt,
+                  })
+                }
+                className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-brand-secondary px-3.5 text-xs font-semibold text-white hover:bg-brand-secondary/90"
+              >
+                <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                <span>Duyệt bản sửa</span>
+              </button>
+            ) : null}
+
+            {(isAdmin && aboutMeta.draftApprovedToApplyAt) ||
+            (!isAdmin && aboutMeta.draftStatus === 'PENDING_REVIEW') ? (
+              <button
+                type="button"
+                disabled={withdrawing}
+                onClick={() => void handleUnpublishDraft()}
+                className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+              >
+                <ArchiveRestore className="h-4 w-4" aria-hidden="true" />
+                <span>{isAdmin ? 'Hủy hẹn áp dụng' : 'Thu hồi chờ duyệt'}</span>
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       <form onSubmit={(event) => void handleSubmit(event)} className="space-y-6">
         {/* 1. Khối Mở đầu */}
@@ -902,16 +1039,61 @@ export default function AdminAboutPage() {
             <span>Xem trên Web</span>
           </a>
 
-          <Button type="submit" disabled={saving || uploadingSlot !== null} className="min-h-11">
-            {saving ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Save className="h-4 w-4" aria-hidden="true" />
-            )}
-            <span>{saving ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
-          </Button>
+          {isAdmin ? (
+            <Button type="submit" disabled={saving || uploadingSlot !== null} className="min-h-11">
+              {saving ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Save className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>{saving ? 'Đang lưu...' : 'Lưu & Áp dụng ngay'}</span>
+            </Button>
+          ) : (
+            <>
+              <button
+                type="submit"
+                name="intent"
+                value="save_draft"
+                disabled={saving || uploadingSlot !== null}
+                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-brand-primary/25 bg-surface px-4 text-sm font-semibold text-brand-primary hover:bg-surface-soft disabled:opacity-50"
+              >
+                <Save className="h-4 w-4" aria-hidden="true" />
+                <span>Lưu nháp</span>
+              </button>
+              <Button
+                type="submit"
+                name="intent"
+                value="submit_review"
+                disabled={saving || uploadingSlot !== null}
+                className="min-h-11 gap-2"
+              >
+                {saving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>Gửi chờ duyệt</span>
+              </Button>
+            </>
+          )}
         </div>
       </form>
+
+      <ContentReviewModal
+        target={reviewTarget}
+        onClose={() => setReviewTarget(null)}
+        onCompleted={() => {
+          void loadAbout();
+        }}
+      />
+
+      <SubmitReviewModal
+        target={submitTarget}
+        onClose={() => setSubmitTarget(null)}
+        onSubmitted={() => {
+          void loadAbout();
+        }}
+      />
     </div>
   );
 }

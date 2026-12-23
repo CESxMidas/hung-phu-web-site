@@ -2,22 +2,40 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import {
+  type AuthUser,
   type CreateJobApplicationRequest,
   type CreateJobPostingRequest,
   CV_UPLOAD_FOLDER,
   type JobApplicationStatus,
   type JobEmploymentType,
+  type ReviewContentRequest,
+  type SubmitContentReviewRequest,
+  type ToggleContentVisibilityRequest,
+  type UnpublishContentRequest,
   type UpdateJobApplicationRequest,
   type UpdateJobPostingRequest,
 } from '@hungphu/shared';
 import { ContentEventsService } from '../common/content-events.service';
+import { ReviewExpirationService } from '../common/review-expiration.service';
 import { generateUniqueSlug } from '../common/slug';
+import {
+  assertAdminOnlyAction,
+  assertCanModifyWorkflowItem,
+  assertFutureScheduleDate,
+  buildAutoReturnedReason,
+  computeReviewExpiresAt,
+  isReviewExpired,
+  normalizeStartOfDayVN,
+  throwReviewExpiredError,
+} from '../common/workflow-policy';
 import { ContactRateLimitService } from '../contacts/contact-rate-limit.service';
 import { TurnstileService } from '../contacts/turnstile.service';
 import type { JobPosting as PrismaJobPosting, Prisma } from '../generated/prisma/client';
@@ -101,6 +119,41 @@ function sanitizeFileName(originalname: string): string {
   return cleaned.slice(0, 160) || 'cv-ung-vien.pdf';
 }
 
+const ADMIN_JOB_INCLUDE = {
+  createdBy: {
+    select: {
+      id: true,
+      fullName: true,
+      slug: true,
+    },
+  },
+  _count: {
+    select: { applications: true },
+  },
+} as const;
+
+function isJobPostingRecordPublic(
+  job: {
+    status: string;
+    isActive: boolean;
+    deletedAt?: Date | null;
+    scheduledAt?: Date | null;
+    deadline?: Date | null;
+  },
+  now: Date
+): boolean {
+  if (!job.isActive || job.deletedAt || job.status !== 'PUBLISHED') {
+    return false;
+  }
+  if (job.scheduledAt && job.scheduledAt.getTime() > now.getTime()) {
+    return false;
+  }
+  if (job.deadline && job.deadline.getTime() < normalizeStartOfDayVN(now).getTime()) {
+    return false;
+  }
+  return true;
+}
+
 @Injectable()
 export class CareersService {
   private readonly logger = new Logger(CareersService.name);
@@ -109,17 +162,22 @@ export class CareersService {
     private readonly prisma: PrismaService,
     private readonly contentEvents: ContentEventsService,
     private readonly turnstileService: TurnstileService,
-    private readonly rateLimitService: ContactRateLimitService
+    private readonly rateLimitService: ContactRateLimitService,
+    @Optional() private readonly reviewExpiration?: ReviewExpirationService
   ) {}
 
   async findPublicJobs(
     filters?: { department?: string; type?: JobEmploymentType },
     now: Date = new Date()
   ): Promise<PrismaJobPosting[]> {
+    const startOfTodayVN = normalizeStartOfDayVN(now);
     const department = filters?.department?.trim();
     const andConditions: Prisma.JobPostingWhereInput[] = [
       {
-        OR: [{ deadline: null }, { deadline: { gte: now } }],
+        OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
+      },
+      {
+        OR: [{ deadline: null }, { deadline: { gte: startOfTodayVN } }],
       },
     ];
 
@@ -135,6 +193,7 @@ export class CareersService {
     return this.prisma.jobPosting.findMany({
       where: {
         deletedAt: null,
+        status: 'PUBLISHED',
         isActive: true,
         ...(filters?.type ? { employmentType: filters.type } : {}),
         AND: andConditions,
@@ -249,14 +308,14 @@ export class CareersService {
 
     const job = await this.prisma.jobPosting.findFirst({
       where: { id: input.jobId, deletedAt: null },
-      select: { id: true, isActive: true, deadline: true },
+      select: { id: true, status: true, isActive: true, scheduledAt: true, deadline: true },
     });
 
     if (!job) {
       throw new NotFoundException('Vị trí tuyển dụng không tồn tại');
     }
 
-    if (!job.isActive || (job.deadline && job.deadline.getTime() < now.getTime())) {
+    if (!isJobPostingRecordPublic(job, now)) {
       throw new BadRequestException('Vị trí tuyển dụng này đã đóng hoặc hết hạn nhận hồ sơ');
     }
 
@@ -298,18 +357,40 @@ export class CareersService {
   }
 
   async findAllAdminJobs() {
-    return this.prisma.jobPosting.findMany({
+    const now = new Date();
+    await this.reviewExpiration?.expireOverdueReviews(now);
+
+    const rows = await this.prisma.jobPosting.findMany({
       where: { deletedAt: null },
-      include: {
-        _count: {
-          select: { applications: true },
-        },
-      },
+      include: ADMIN_JOB_INCLUDE,
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
     });
+
+    return rows.map((row) => ({
+      ...row,
+      isPubliclyVisible: isJobPostingRecordPublic(row, now),
+    }));
   }
 
-  async createJob(input: CreateJobPostingRequest): Promise<PrismaJobPosting> {
+  async createJob(input: CreateJobPostingRequest, actor: AuthUser) {
+    const now = new Date();
+    const requestedStatus = input.status ?? 'DRAFT';
+
+    if (actor.role !== 'ADMIN' && requestedStatus === 'PUBLISHED') {
+      throw new ForbiddenException('Nhân viên không có quyền tự xuất bản tin tuyển dụng');
+    }
+
+    const scheduledAt = input.scheduledAt ?? null;
+    assertFutureScheduleDate(scheduledAt, now);
+
+    const isActive = actor.role === 'ADMIN' ? (input.isActive ?? true) : true;
+    const isPending = requestedStatus === 'PENDING_REVIEW';
+    const isPublished = requestedStatus === 'PUBLISHED';
+
+    const submittedAt = isPending ? now : null;
+    const reviewExpiresAt = isPending ? computeReviewExpiresAt(now, scheduledAt) : null;
+    const publishedAt = isPublished ? (scheduledAt ?? now) : null;
+
     const created = await this.prisma.$transaction(async (tx) => {
       await tx.jobPosting.updateMany({
         where: { deletedAt: null },
@@ -349,25 +430,93 @@ export class CareersService {
               benefitsVi: input.benefitsVi.trim(),
               benefitsEn: input.benefitsEn.trim(),
               thumbnailUrl: normalizeOptionalString(input.thumbnailUrl) ?? null,
-              isActive: input.isActive,
+              isActive,
+              status: requestedStatus,
+              scheduledAt,
+              submittedAt,
+              reviewExpiresAt,
+              publishedAt,
+              createdById: actor.id,
+              updatedById: actor.id,
               sortOrder: 1,
             },
+            include: ADMIN_JOB_INCLUDE,
           })
       );
     });
 
     this.contentEvents.notify('careers');
-    return created;
+    return {
+      ...created,
+      isPubliclyVisible: isJobPostingRecordPublic(created, now),
+    };
   }
 
-  async updateJob(id: string, input: UpdateJobPostingRequest): Promise<PrismaJobPosting> {
+  async updateJob(id: string, input: UpdateJobPostingRequest, actor: AuthUser) {
+    const now = new Date();
     const existing = await this.prisma.jobPosting.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true },
+      select: {
+        id: true,
+        status: true,
+        scheduledAt: true,
+        createdById: true,
+      },
     });
 
     if (!existing) {
       throw new NotFoundException('Job posting not found');
+    }
+
+    assertCanModifyWorkflowItem(actor, existing, 'chỉnh sửa');
+
+    if (actor.role !== 'ADMIN' && input.status === 'PUBLISHED') {
+      throw new ForbiddenException('Nhân viên không có quyền tự xuất bản tin tuyển dụng');
+    }
+    if (actor.role !== 'ADMIN' && input.isActive !== undefined) {
+      throw new ForbiddenException('Chỉ Quản lý (ADMIN) mới có quyền Ẩn/Hiện tin tuyển dụng');
+    }
+
+    if (input.scheduledAt) {
+      assertFutureScheduleDate(input.scheduledAt, now);
+    }
+
+    let nextStatus = input.status ?? existing.status;
+    if (actor.role !== 'ADMIN' && existing.status === 'REJECTED' && input.status === undefined) {
+      nextStatus = 'DRAFT';
+    }
+
+    const nextScheduledAt =
+      input.scheduledAt !== undefined ? input.scheduledAt : existing.scheduledAt;
+
+    let statusTimingPatch: Record<string, unknown> = {};
+    if (nextStatus === 'PENDING_REVIEW') {
+      const submittedAt = existing.status === 'PENDING_REVIEW' ? undefined : now;
+      statusTimingPatch = {
+        ...(submittedAt ? { submittedAt } : {}),
+        reviewExpiresAt: computeReviewExpiresAt(now, nextScheduledAt),
+        rejectionReason: null,
+        autoReturnedReason: null,
+      };
+    } else if (nextStatus === 'PUBLISHED' && existing.status !== 'PUBLISHED') {
+      statusTimingPatch = {
+        publishedAt: nextScheduledAt ?? now,
+        submittedAt: null,
+        reviewExpiresAt: null,
+        rejectionReason: null,
+        autoReturnedReason: null,
+      };
+    } else if (nextStatus === 'DRAFT' && existing.status !== 'DRAFT') {
+      statusTimingPatch = {
+        submittedAt: null,
+        reviewExpiresAt: null,
+        rejectionReason: null,
+        autoReturnedReason: null,
+      };
+    } else {
+      statusTimingPatch = {
+        autoReturnedReason: null,
+      };
     }
 
     const updated = await this.prisma.jobPosting.update({
@@ -412,27 +561,260 @@ export class CareersService {
           ? { thumbnailUrl: normalizeOptionalString(input.thumbnailUrl) }
           : {}),
         ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+        ...(input.scheduledAt !== undefined ? { scheduledAt: input.scheduledAt } : {}),
         ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
+        ...(nextStatus !== existing.status ? { status: nextStatus } : {}),
+        ...statusTimingPatch,
+        updatedById: actor.id,
       },
+      include: ADMIN_JOB_INCLUDE,
     });
 
     this.contentEvents.notify('careers');
-    return updated;
+    return {
+      ...updated,
+      isPubliclyVisible: isJobPostingRecordPublic(updated, now),
+    };
   }
 
-  async removeJob(id: string): Promise<void> {
+  async submitJobReview(id: string, input: SubmitContentReviewRequest, actor: AuthUser) {
+    const now = new Date();
+    const existing = await this.prisma.jobPosting.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, status: true, scheduledAt: true, createdById: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('Job posting not found');
+    }
+
+    assertCanModifyWorkflowItem(actor, existing, 'gửi duyệt');
+    if (existing.status === 'PUBLISHED') {
+      throw new BadRequestException('Tin tuyển dụng đã ở trạng thái xuất bản');
+    }
+
+    const parsedSchedule =
+      input.scheduledAt === undefined
+        ? existing.scheduledAt
+        : input.scheduledAt === null
+          ? null
+          : new Date(input.scheduledAt);
+    if (parsedSchedule && Number.isNaN(parsedSchedule.getTime())) {
+      throw new BadRequestException('Thời gian hẹn lịch không hợp lệ');
+    }
+    assertFutureScheduleDate(parsedSchedule, now);
+
+    const updated = await this.prisma.jobPosting.update({
+      where: { id },
+      data: {
+        status: 'PENDING_REVIEW',
+        scheduledAt: parsedSchedule,
+        submittedAt: now,
+        reviewExpiresAt: computeReviewExpiresAt(now, parsedSchedule),
+        rejectionReason: null,
+        autoReturnedReason: null,
+        updatedById: actor.id,
+      },
+      include: ADMIN_JOB_INCLUDE,
+    });
+
+    this.contentEvents.notify('careers');
+    return {
+      ...updated,
+      isPubliclyVisible: isJobPostingRecordPublic(updated, now),
+    };
+  }
+
+  async reviewJobById(id: string, input: ReviewContentRequest, actor: AuthUser) {
+    assertAdminOnlyAction(actor, 'Chỉ Quản lý (ADMIN) mới có quyền phê duyệt tin tuyển dụng');
+    const now = new Date();
+    const existing = await this.prisma.jobPosting.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, status: true, reviewExpiresAt: true, scheduledAt: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('Job posting not found');
+    }
+
+    if (
+      isReviewExpired(existing.status, existing.reviewExpiresAt, existing.scheduledAt, now)
+    ) {
+      const reason = buildAutoReturnedReason(
+        existing.reviewExpiresAt,
+        existing.scheduledAt,
+        now
+      );
+      await this.prisma.jobPosting.updateMany({
+        where: { id, status: 'PENDING_REVIEW', deletedAt: null },
+        data: {
+          status: 'DRAFT',
+          submittedAt: null,
+          reviewExpiresAt: null,
+          rejectionReason: null,
+          autoReturnedReason: reason,
+        },
+      });
+      this.contentEvents.notify('careers');
+      throwReviewExpiredError(reason);
+    }
+
+    let data: Record<string, unknown>;
+    if (input.action === 'PUBLISH_NOW') {
+      data = {
+        status: 'PUBLISHED',
+        isActive: true,
+        scheduledAt: null,
+        publishedAt: now,
+        rejectionReason: null,
+        autoReturnedReason: null,
+        submittedAt: null,
+        reviewExpiresAt: null,
+      };
+    } else if (input.action === 'SCHEDULE') {
+      const scheduledAt = new Date(input.scheduledAt ?? '');
+      if (Number.isNaN(scheduledAt.getTime())) {
+        throw new BadRequestException('Thời gian hẹn lịch không hợp lệ');
+      }
+      assertFutureScheduleDate(scheduledAt, now);
+      data = {
+        status: 'PUBLISHED',
+        isActive: true,
+        scheduledAt,
+        publishedAt: scheduledAt,
+        rejectionReason: null,
+        autoReturnedReason: null,
+        submittedAt: null,
+        reviewExpiresAt: null,
+      };
+    } else if (input.action === 'REJECT') {
+      data = {
+        status: 'REJECTED',
+        rejectionReason: input.rejectionReason?.trim() ?? null,
+        autoReturnedReason: null,
+        submittedAt: null,
+        reviewExpiresAt: null,
+        publishedAt: null,
+      };
+    } else {
+      data = {
+        status: 'DRAFT',
+        rejectionReason: null,
+        autoReturnedReason: null,
+        submittedAt: null,
+        reviewExpiresAt: null,
+        publishedAt: null,
+        scheduledAt: null,
+      };
+    }
+
+    const updated = await this.prisma.jobPosting.update({
+      where: { id },
+      data: {
+        ...data,
+        updatedById: actor.id,
+      },
+      include: ADMIN_JOB_INCLUDE,
+    });
+
+    this.contentEvents.notify('careers');
+    return {
+      ...updated,
+      isPubliclyVisible: isJobPostingRecordPublic(updated, now),
+    };
+  }
+
+  async unpublishJobById(id: string, _input: UnpublishContentRequest, actor: AuthUser) {
+    const now = new Date();
+    const existing = await this.prisma.jobPosting.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, status: true, createdById: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('Job posting not found');
+    }
+
+    if (actor.role !== 'ADMIN') {
+      if (existing.status !== 'PENDING_REVIEW') {
+        throw new ForbiddenException(
+          'Chỉ Quản lý (ADMIN) mới có quyền gỡ tin tuyển dụng đã xuất bản về Nháp'
+        );
+      }
+      if (existing.createdById && existing.createdById !== actor.id) {
+        throw new ForbiddenException('Nhân viên chỉ được thu hồi tin do chính mình tạo');
+      }
+    }
+
+    const updated = await this.prisma.jobPosting.update({
+      where: { id },
+      data: {
+        status: 'DRAFT',
+        submittedAt: null,
+        reviewExpiresAt: null,
+        autoReturnedReason: null,
+        publishedAt: null,
+        ...(actor.role === 'ADMIN' ? { scheduledAt: null } : {}),
+        updatedById: actor.id,
+      },
+      include: ADMIN_JOB_INCLUDE,
+    });
+
+    this.contentEvents.notify('careers');
+    return {
+      ...updated,
+      isPubliclyVisible: isJobPostingRecordPublic(updated, now),
+    };
+  }
+
+  async toggleJobVisibilityById(
+    id: string,
+    input: ToggleContentVisibilityRequest,
+    actor: AuthUser
+  ) {
+    assertAdminOnlyAction(actor, 'Chỉ Quản lý (ADMIN) mới có quyền Ẩn/Hiện tin tuyển dụng');
+    const now = new Date();
     const existing = await this.prisma.jobPosting.findFirst({
       where: { id, deletedAt: null },
       select: { id: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('Job posting not found');
+    }
+
+    const updated = await this.prisma.jobPosting.update({
+      where: { id },
+      data: {
+        isActive: input.isActive,
+        updatedById: actor.id,
+      },
+      include: ADMIN_JOB_INCLUDE,
+    });
+
+    this.contentEvents.notify('careers');
+    return {
+      ...updated,
+      isPubliclyVisible: isJobPostingRecordPublic(updated, now),
+    };
+  }
+
+  async removeJob(id: string, actor: AuthUser): Promise<void> {
+    const existing = await this.prisma.jobPosting.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, status: true, createdById: true },
     });
 
     if (!existing) {
       throw new NotFoundException('Job posting not found');
     }
 
+    assertCanModifyWorkflowItem(actor, existing, 'xóa');
+    if (actor.role !== 'ADMIN' && existing.status === 'PENDING_REVIEW') {
+      throw new ForbiddenException(
+        'Nhân viên chỉ được xóa tin tuyển dụng ở trạng thái Nháp hoặc Bị từ chối'
+      );
+    }
+
     await this.prisma.jobPosting.update({
       where: { id },
-      data: { deletedAt: new Date(), isActive: false },
+      data: { deletedAt: new Date(), isActive: false, updatedById: actor.id },
     });
 
     this.contentEvents.notify('careers');

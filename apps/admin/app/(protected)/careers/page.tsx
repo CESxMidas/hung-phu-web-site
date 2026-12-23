@@ -1,9 +1,11 @@
 'use client';
 
 import {
+  ArchiveRestore,
   Briefcase,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   ExternalLink,
   Eye,
   EyeOff,
@@ -11,10 +13,11 @@ import {
   Pencil,
   Plus,
   Search,
+  Send,
   Trash2,
   Users,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type {
   JobApplication,
@@ -30,6 +33,21 @@ import {
 } from '@/components/careers/ApplicationDetailModal';
 import { JobFormDrawer } from '@/components/careers/JobFormDrawer';
 import { TableSkeleton } from '@/components/ui/Skeletons';
+import {
+  ContentReviewModal,
+  type ContentReviewTarget,
+} from '@/components/workflow/ContentReviewModal';
+import {
+  SubmitReviewModal,
+  type SubmitReviewTarget,
+} from '@/components/workflow/SubmitReviewModal';
+import {
+  WorkflowFilterTabs,
+  WorkflowStatusBadge,
+  type WorkflowTabKey,
+  classifyWorkflowItem,
+  computeWorkflowTabCounts,
+} from '@/components/workflow/workflow-ui';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { usePageTitle } from '@/lib/use-page-title';
 import { formatVnDateTime } from '@/lib/vn-datetime';
@@ -69,6 +87,10 @@ export default function AdminCareersPage() {
   const [editingJob, setEditingJob] = useState<JobPosting | null>(null);
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
   const [deleteJobTarget, setDeleteJobTarget] = useState<JobPosting | null>(null);
+  const [jobWorkflowFilter, setJobWorkflowFilter] = useState<WorkflowTabKey>('ALL');
+  const [jobSearch, setJobSearch] = useState('');
+  const [reviewTarget, setReviewTarget] = useState<ContentReviewTarget | null>(null);
+  const [submitTarget, setSubmitTarget] = useState<SubmitReviewTarget | null>(null);
 
   const [jobFilter, setJobFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | JobApplicationStatus>('ALL');
@@ -197,10 +219,47 @@ export default function AdminCareersPage() {
     };
   }, [jobFilter, statusFilter, activeSearch, page]);
 
+  const jobCounts = useMemo(() => computeWorkflowTabCounts(jobs), [jobs]);
+
+  const filteredJobs = useMemo(() => {
+    const q = jobSearch.trim().toLowerCase();
+    return jobs.filter((job) => {
+      if (jobWorkflowFilter !== 'ALL' && classifyWorkflowItem(job) !== jobWorkflowFilter) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      return (
+        job.titleVi.toLowerCase().includes(q) ||
+        job.titleEn.toLowerCase().includes(q) ||
+        job.departmentVi.toLowerCase().includes(q)
+      );
+    });
+  }, [jobSearch, jobWorkflowFilter, jobs]);
+
+  function canEditJob(job: JobPosting): boolean {
+    if (isAdmin) return true;
+    if (job.status === 'PUBLISHED') return false;
+    return !job.createdById || job.createdById === user.id;
+  }
+
+  function canDeleteJob(job: JobPosting): boolean {
+    if (isAdmin) return true;
+    if (job.status !== 'DRAFT' && job.status !== 'REJECTED') return false;
+    return !job.createdById || job.createdById === user.id;
+  }
+
+  function canWithdrawJob(job: JobPosting): boolean {
+    if (isAdmin) return false;
+    if (job.status !== 'PENDING_REVIEW') return false;
+    return !job.createdById || job.createdById === user.id;
+  }
+
   async function handleToggleJobActive(job: JobPosting): Promise<void> {
     setBusyJobId(job.id);
     try {
-      const updated = await apiFetch<JobPosting>(`/admin/careers/jobs/${job.id}`, {
+      const updated = await apiFetch<JobPosting>(`/admin/careers/jobs/${job.id}/visibility`, {
         method: 'PATCH',
         body: JSON.stringify({ isActive: !job.isActive }),
       });
@@ -208,6 +267,22 @@ export default function AdminCareersPage() {
       toast.success(updated.isActive ? 'Đã bật hiển thị vị trí.' : 'Đã tạm ẩn vị trí.');
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : 'Cập nhật thất bại.');
+    } finally {
+      setBusyJobId(null);
+    }
+  }
+
+  async function handleUnpublishJob(job: JobPosting): Promise<void> {
+    setBusyJobId(job.id);
+    try {
+      const updated = await apiFetch<JobPosting>(`/admin/careers/jobs/${job.id}/unpublish`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      setJobs((prev) => prev.map((item) => (item.id === job.id ? { ...item, ...updated } : item)));
+      toast.success(isAdmin ? 'Đã gỡ tin tuyển dụng về Nháp.' : 'Đã thu hồi tin về Nháp.');
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : 'Không thể chuyển về Nháp.');
     } finally {
       setBusyJobId(null);
     }
@@ -286,115 +361,224 @@ export default function AdminCareersPage() {
       {activeTab === 'JOBS' ? (
         jobsLoading ? (
           <TableSkeleton rows={4} columns={5} />
-        ) : jobs.length === 0 ? (
-          <div className="rounded-2xl border border-brand-primary/15 bg-surface p-10 text-center">
-            <Briefcase className="mx-auto h-10 w-10 text-brand-primary/50" aria-hidden="true" />
-            <p className="mt-3 text-base font-semibold text-brand-primary">
-              Chưa có vị trí tuyển dụng nào
-            </p>
-            <p className="mt-1 text-sm text-text-main/70">
-              Bấm &quot;Thêm vị trí mới&quot; để đăng tuyển trên Website.
-            </p>
-          </div>
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-brand-primary/15 bg-surface shadow-xs">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[780px] border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-brand-primary/12 bg-surface-soft/75 text-xs font-semibold uppercase tracking-wider text-brand-primary">
-                    <th className="px-4 py-3.5">Vị trí / Bộ phận</th>
-                    <th className="px-4 py-3.5">Hình thức</th>
-                    <th className="px-4 py-3.5">Hạn nộp</th>
-                    <th className="px-4 py-3.5">Hồ sơ</th>
-                    <th className="px-4 py-3.5">Trạng thái</th>
-                    <th className="px-4 py-3.5 text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-brand-primary/10">
-                  {jobs.map((job) => (
-                    <tr key={job.id} className="hover:bg-surface-soft/35">
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-3">
-                          {job.thumbnailUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={job.thumbnailUrl}
-                              alt={job.titleVi}
-                              className="h-11 w-14 shrink-0 rounded-lg object-cover border border-brand-primary/12"
-                            />
-                          ) : null}
-                          <div className="min-w-0">
-                            <p className="font-semibold text-brand-primary">{job.titleVi}</p>
-                            <p className="text-xs text-text-main/70">{job.departmentVi}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 text-xs font-medium text-text-main">
-                        {EMPLOYMENT_LABELS[job.employmentType]}
-                      </td>
-                      <td className="px-4 py-3.5 text-xs text-text-main/80">
-                        {job.deadline ? formatVnDateTime(job.deadline) : 'Không giới hạn'}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setJobFilter(job.id);
-                            setPage(1);
-                            setActiveTab('APPLICATIONS');
-                          }}
-                          className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-brand-primary/20 bg-surface-soft px-2.5 text-xs font-semibold text-brand-primary hover:bg-brand-accent/20"
-                        >
-                          <span>{job._count?.applications ?? 0} CV</span>
-                        </button>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <button
-                          type="button"
-                          disabled={busyJobId === job.id}
-                          onClick={() => handleToggleJobActive(job)}
-                          className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold ${
-                            job.isActive
-                              ? 'bg-emerald-100 text-brand-primary'
-                              : 'bg-text-main/10 text-text-main/70'
-                          }`}
-                        >
-                          {job.isActive ? (
-                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                          ) : (
-                            <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                          )}
-                          <span>{job.isActive ? 'Đang mở' : 'Đang ẩn'}</span>
-                        </button>
-                      </td>
-                      <td className="px-4 py-3.5 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingJob(job);
-                              setDrawerOpen(true);
-                            }}
-                            aria-label={`Sửa ${job.titleVi}`}
-                            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-brand-primary/20 text-brand-primary hover:bg-surface-soft"
-                          >
-                            <Pencil className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteJobTarget(job)}
-                            aria-label={`Xóa ${job.titleVi}`}
-                            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-red-200 text-red-700 hover:bg-red-50"
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <div className="space-y-4">
+            <div className="flex flex-col gap-3 rounded-2xl border border-brand-primary/12 bg-surface p-4 shadow-xs xl:flex-row xl:items-center xl:justify-between">
+              <WorkflowFilterTabs
+                activeTab={jobWorkflowFilter}
+                onChange={setJobWorkflowFilter}
+                counts={jobCounts}
+              />
+              <div className="relative w-full xl:max-w-xs">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-text-main/50"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={jobSearch}
+                  onChange={(e) => setJobSearch(e.target.value)}
+                  placeholder="Tìm vị trí hoặc bộ phận..."
+                  className="min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface pl-10 pr-3 text-sm text-text-main focus:border-brand-primary focus:outline-none"
+                />
+              </div>
             </div>
+
+            {filteredJobs.length === 0 ? (
+              <div className="rounded-2xl border border-brand-primary/15 bg-surface p-10 text-center">
+                <Briefcase className="mx-auto h-10 w-10 text-brand-primary/50" aria-hidden="true" />
+                <p className="mt-3 text-base font-semibold text-brand-primary">
+                  {jobs.length === 0
+                    ? 'Chưa có vị trí tuyển dụng nào'
+                    : 'Không tìm thấy vị trí phù hợp bộ lọc'}
+                </p>
+                <p className="mt-1 text-sm text-text-main/70">
+                  {jobs.length === 0
+                    ? 'Bấm "Thêm vị trí mới" để đăng tuyển trên Website.'
+                    : 'Thử chọn tab "Tất cả" hoặc xóa từ khóa tìm kiếm.'}
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-hidden rounded-2xl border border-brand-primary/15 bg-surface shadow-xs">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[920px] border-collapse text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-brand-primary/12 bg-surface-soft/75 text-xs font-semibold uppercase tracking-wider text-brand-primary">
+                        <th className="px-4 py-3.5">Vị trí / Bộ phận</th>
+                        <th className="px-4 py-3.5">Hình thức</th>
+                        <th className="px-4 py-3.5">Hạn nộp</th>
+                        <th className="px-4 py-3.5">Hồ sơ</th>
+                        <th className="px-4 py-3.5">Trạng thái</th>
+                        <th className="px-4 py-3.5 text-right">Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-brand-primary/10">
+                      {filteredJobs.map((job) => {
+                        const isEditable = canEditJob(job);
+                        return (
+                          <tr key={job.id} className="hover:bg-surface-soft/35">
+                            <td className="px-4 py-3.5">
+                              <div className="flex items-center gap-3">
+                                {job.thumbnailUrl ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={job.thumbnailUrl}
+                                    alt={job.titleVi}
+                                    className="h-11 w-14 shrink-0 rounded-lg border border-brand-primary/12 object-cover"
+                                  />
+                                ) : null}
+                                <div className="min-w-0">
+                                  <p className="font-semibold text-brand-primary">{job.titleVi}</p>
+                                  <p className="text-xs text-text-main/70">{job.departmentVi}</p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5 text-xs font-medium text-text-main">
+                              {EMPLOYMENT_LABELS[job.employmentType]}
+                            </td>
+                            <td className="px-4 py-3.5 text-xs text-text-main/80">
+                              {job.deadline ? formatVnDateTime(job.deadline) : 'Không giới hạn'}
+                            </td>
+                            <td className="px-4 py-3.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setJobFilter(job.id);
+                                  setPage(1);
+                                  setActiveTab('APPLICATIONS');
+                                }}
+                                className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-brand-primary/20 bg-surface-soft px-2.5 text-xs font-semibold text-brand-primary hover:bg-brand-accent/20"
+                              >
+                                <span>{job._count?.applications ?? 0} CV</span>
+                              </button>
+                            </td>
+                            <td className="px-4 py-3.5">
+                              <div className="flex flex-col items-start gap-1">
+                                <WorkflowStatusBadge
+                                  item={job}
+                                  reviewExpiresAt={job.reviewExpiresAt}
+                                />
+                                {job.status === 'DRAFT' && job.autoReturnedReason ? (
+                                  <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-950">
+                                    Tự trả về nháp
+                                  </span>
+                                ) : null}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5 text-right">
+                              <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                {isAdmin && job.status === 'PENDING_REVIEW' ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setReviewTarget({
+                                        resourceType: 'JOB',
+                                        id: job.id,
+                                        titleVi: job.titleVi,
+                                        titleEn: job.titleEn,
+                                        authorName: job.createdBy?.fullName,
+                                        proposedAt: job.scheduledAt,
+                                        reviewExpiresAt: job.reviewExpiresAt,
+                                      })
+                                    }
+                                    className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-xl bg-brand-secondary/10 px-3 text-xs font-semibold text-brand-secondary hover:bg-brand-secondary/20"
+                                  >
+                                    <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>Duyệt</span>
+                                  </button>
+                                ) : null}
+
+                                {isEditable && (job.status === 'DRAFT' || job.status === 'REJECTED') ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setSubmitTarget({
+                                        resourceType: 'JOB',
+                                        id: job.id,
+                                        titleVi: job.titleVi,
+                                        proposedAt: job.scheduledAt,
+                                      })
+                                    }
+                                    className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-xl bg-amber-100 px-3 text-xs font-semibold text-amber-950 hover:bg-amber-200"
+                                  >
+                                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>Gửi duyệt</span>
+                                  </button>
+                                ) : null}
+
+                                {isAdmin && job.status === 'PUBLISHED' ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={busyJobId === job.id}
+                                      onClick={() => void handleToggleJobActive(job)}
+                                      className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-xl border border-brand-primary/20 px-2.5 text-xs font-semibold text-brand-primary hover:bg-surface-soft"
+                                    >
+                                      {job.isActive ? (
+                                        <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                                      ) : (
+                                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                      )}
+                                      <span>{job.isActive ? 'Ẩn' : 'Hiện'}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={busyJobId === job.id}
+                                      onClick={() => void handleUnpublishJob(job)}
+                                      className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                                    >
+                                      <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
+                                      <span>Gỡ nháp</span>
+                                    </button>
+                                  </>
+                                ) : canWithdrawJob(job) ? (
+                                  <button
+                                    type="button"
+                                    disabled={busyJobId === job.id}
+                                    onClick={() => void handleUnpublishJob(job)}
+                                    className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                                  >
+                                    <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>Thu hồi</span>
+                                  </button>
+                                ) : null}
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingJob(job);
+                                    setDrawerOpen(true);
+                                  }}
+                                  aria-label={`Sửa ${job.titleVi}`}
+                                  className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-brand-primary/20 text-brand-primary hover:bg-surface-soft"
+                                >
+                                  {isEditable ? (
+                                    <Pencil className="h-4 w-4" aria-hidden="true" />
+                                  ) : (
+                                    <Eye className="h-4 w-4" aria-hidden="true" />
+                                  )}
+                                </button>
+
+                                {canDeleteJob(job) ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeleteJobTarget(job)}
+                                    aria-label={`Xóa ${job.titleVi}`}
+                                    className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-red-200 text-red-700 hover:bg-red-50"
+                                  >
+                                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                  </button>
+                                ) : null}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </div>
         )
       ) : (
@@ -636,6 +820,22 @@ export default function AdminCareersPage() {
           }}
         />
       ) : null}
+
+      <ContentReviewModal
+        target={reviewTarget}
+        onClose={() => setReviewTarget(null)}
+        onCompleted={() => {
+          void loadJobs();
+        }}
+      />
+
+      <SubmitReviewModal
+        target={submitTarget}
+        onClose={() => setSubmitTarget(null)}
+        onSubmitted={() => {
+          void loadJobs();
+        }}
+      />
     </div>
   );
 }

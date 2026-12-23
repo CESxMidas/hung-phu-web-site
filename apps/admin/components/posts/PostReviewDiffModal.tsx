@@ -14,7 +14,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { BrandOption, PostWithRelations, ReviewPostAction } from '@hungphu/shared';
 import { ApiError, apiFetch } from '@/lib/api-client';
-import { fromVnDatetimeLocalToIso, toVnDatetimeLocal } from '@/lib/vn-datetime';
+import {
+  formatVnDateTime,
+  fromVnDatetimeLocalToIso,
+  toVnDatetimeLocal,
+} from '@/lib/vn-datetime';
 
 interface PostReviewDiffModalProps {
   post: PostWithRelations | null;
@@ -190,6 +194,12 @@ function PostReviewDiffContent({
       );
       onClose();
     } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        toast.warning(error.message);
+        onClose();
+        window.location.reload();
+        return;
+      }
       toast.error(error instanceof ApiError ? error.message : 'Không thể duyệt bài viết.');
     } finally {
       setSubmitting(false);
@@ -374,20 +384,45 @@ function PostReviewDiffContent({
               </div>
             </div>
           ) : (
-            <div className="rounded-xl border border-brand-primary/12 bg-surface-soft/70 p-4">
-              <label
-                htmlFor="review-schedule-input"
-                className="mb-1.5 block text-xs font-semibold text-brand-primary"
-              >
-                Đặt lịch xuất bản (Giờ Việt Nam — UTC+7, nếu chọn &ldquo;Đặt lịch đăng&rdquo;)
-              </label>
-              <input
-                id="review-schedule-input"
-                type="datetime-local"
-                value={scheduleLocal}
-                onChange={(event) => setScheduleLocal(event.target.value)}
-                className="min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
-              />
+            <div className="space-y-3">
+              {(post.scheduledAt || post.reviewExpiresAt) && post.status === 'PENDING_REVIEW' ? (
+                <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/75 p-3.5 text-xs text-amber-950">
+                  <AlertTriangle
+                    className="mt-0.5 h-4 w-4 shrink-0 text-amber-700"
+                    aria-hidden="true"
+                  />
+                  <div className="space-y-1">
+                    {post.scheduledAt ? (
+                      <p>
+                        <strong>Nhân viên đề xuất xuất bản lúc:</strong>{' '}
+                        {formatVnDateTime(post.scheduledAt)} (UTC+7)
+                      </p>
+                    ) : null}
+                    {post.reviewExpiresAt ? (
+                      <p>
+                        <strong>Hạn chót duyệt:</strong> {formatVnDateTime(post.reviewExpiresAt)}{' '}
+                        (quá hạn sẽ tự trả về Nháp)
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="rounded-xl border border-brand-primary/12 bg-surface-soft/70 p-4">
+                <label
+                  htmlFor="review-schedule-input"
+                  className="mb-1.5 block text-xs font-semibold text-brand-primary"
+                >
+                  Đặt lịch xuất bản (Giờ Việt Nam — UTC+7, nếu chọn &ldquo;Đặt lịch đăng&rdquo;)
+                </label>
+                <input
+                  id="review-schedule-input"
+                  type="datetime-local"
+                  value={scheduleLocal}
+                  onChange={(event) => setScheduleLocal(event.target.value)}
+                  className="min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
+                />
+              </div>
             </div>
           )}
 

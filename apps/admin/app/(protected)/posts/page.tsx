@@ -2,82 +2,41 @@
 
 import {
   ArchiveRestore,
-  CalendarClock,
   ClipboardCheck,
   ExternalLink,
   Eye,
+  EyeOff,
   FileText,
   Pencil,
   Plus,
   Search,
+  Send,
   Trash2,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { PostWithRelations } from '@hungphu/shared';
 import { useAdminSession } from '@/components/AdminSessionProvider';
 import { PostQuickViewModal } from '@/components/posts/PostQuickViewModal';
 import { PostReviewDiffModal } from '@/components/posts/PostReviewDiffModal';
 import { TableSkeleton } from '@/components/ui/Skeletons';
+import { SubmitReviewModal, type SubmitReviewTarget } from '@/components/workflow/SubmitReviewModal';
+import {
+  WorkflowFilterTabs,
+  WorkflowStatusBadge,
+  type WorkflowTabKey,
+  classifyWorkflowItem,
+} from '@/components/workflow/workflow-ui';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { usePageTitle } from '@/lib/use-page-title';
-import { formatVnDateTime, isFutureDate } from '@/lib/vn-datetime';
-
-type StatusFilter =
-  | 'ALL'
-  | 'DRAFT'
-  | 'PENDING_REVIEW'
-  | 'REJECTED'
-  | 'PUBLISHED'
-  | 'SCHEDULED';
+import { formatVnDateTime } from '@/lib/vn-datetime';
 
 const WEB_BASE_URL = (process.env.NEXT_PUBLIC_WEB_URL ?? 'http://localhost:3000').replace(
   /\/+$/,
   ''
 );
-
-function isScheduledInFuture(post: PostWithRelations): boolean {
-  return post.status === 'PUBLISHED' && isFutureDate(post.scheduledAt);
-}
-
-function StatusBadge({ post }: { post: PostWithRelations }) {
-  if (post.status === 'DRAFT') {
-    return (
-      <span className="inline-flex items-center rounded-full bg-surface-soft px-2.5 py-1 text-xs font-semibold text-text-main/75">
-        Nháp
-      </span>
-    );
-  }
-  if (post.status === 'PENDING_REVIEW') {
-    return (
-      <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">
-        Chờ duyệt
-      </span>
-    );
-  }
-  if (post.status === 'REJECTED') {
-    return (
-      <span className="inline-flex items-center rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-800">
-        Bị từ chối
-      </span>
-    );
-  }
-  if (isScheduledInFuture(post)) {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-brand-secondary">
-        <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Đã lên lịch</span>
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-brand-primary">
-      Đã xuất bản
-    </span>
-  );
-}
 
 export default function AdminPostsPage() {
   usePageTitle('Bài viết');
@@ -86,89 +45,101 @@ export default function AdminPostsPage() {
   const [posts, setPosts] = useState<PostWithRelations[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+  const [statusFilter, setStatusFilter] = useState<WorkflowTabKey>('ALL');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [previewTarget, setPreviewTarget] = useState<PostWithRelations | null>(null);
   const [reviewTarget, setReviewTarget] = useState<PostWithRelations | null>(null);
+  const [submitTarget, setSubmitTarget] = useState<SubmitReviewTarget | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PostWithRelations | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [unpublishingId, setUnpublishingId] = useState<string | null>(null);
+  const [togglingVisibilityId, setTogglingVisibilityId] = useState<string | null>(null);
+
+  const loadData = useCallback(async (): Promise<void> => {
+    try {
+      const list = await apiFetch<PostWithRelations[]>('/admin/posts');
+      setPosts(list);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        router.replace('/login');
+        return;
+      }
+      setErrorMessage(
+        error instanceof ApiError ? error.message : 'Không thể tải danh sách bài viết.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [router]);
 
   useEffect(() => {
     let active = true;
-
-    async function loadData(): Promise<void> {
+    async function init() {
       try {
         const list = await apiFetch<PostWithRelations[]>('/admin/posts');
         if (active) {
           setPosts(list);
         }
       } catch (error) {
-        if (!active) {
-          return;
-        }
         if (error instanceof ApiError && error.status === 401) {
           router.replace('/login');
           return;
         }
-        setErrorMessage(
-          error instanceof ApiError ? error.message : 'Không thể tải danh sách bài viết.'
-        );
+        if (active) {
+          setErrorMessage(
+            error instanceof ApiError ? error.message : 'Không thể tải danh sách bài viết.'
+          );
+        }
       } finally {
         if (active) {
           setLoading(false);
         }
       }
     }
-
-    void loadData();
+    void init();
     return () => {
       active = false;
     };
   }, [router]);
 
-  const counts = useMemo(() => {
-    return {
+  const counts = useMemo<Record<WorkflowTabKey, number>>(() => {
+    const result: Record<WorkflowTabKey, number> = {
       ALL: posts.length,
-      DRAFT: posts.filter((p) => p.status === 'DRAFT').length,
-      PENDING_REVIEW: posts.filter(
-        (p) => p.status === 'PENDING_REVIEW' || p.draft?.status === 'PENDING_REVIEW'
-      ).length,
-      REJECTED: posts.filter((p) => p.status === 'REJECTED' || p.draft?.status === 'REJECTED')
-        .length,
-      PUBLISHED: posts.filter((p) => p.status === 'PUBLISHED' && !isScheduledInFuture(p)).length,
-      SCHEDULED: posts.filter((p) => isScheduledInFuture(p)).length,
+      VISIBLE: 0,
+      SCHEDULED: 0,
+      PENDING_REVIEW: 0,
+      DRAFT: 0,
+      REJECTED: 0,
+      HIDDEN: 0,
+      EXPIRED: 0,
     };
+    for (const post of posts) {
+      const cat = classifyWorkflowItem(post);
+      result[cat] += 1;
+      if (cat !== 'PENDING_REVIEW' && post.draft?.status === 'PENDING_REVIEW') {
+        result.PENDING_REVIEW += 1;
+      }
+      if (cat !== 'REJECTED' && post.draft?.status === 'REJECTED') {
+        result.REJECTED += 1;
+      }
+    }
+    return result;
   }, [posts]);
 
   const filteredPosts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return posts.filter((post) => {
-      if (statusFilter === 'DRAFT' && post.status !== 'DRAFT') {
-        return false;
-      }
-      if (
-        statusFilter === 'PENDING_REVIEW' &&
-        post.status !== 'PENDING_REVIEW' &&
-        post.draft?.status !== 'PENDING_REVIEW'
-      ) {
-        return false;
-      }
-      if (
-        statusFilter === 'REJECTED' &&
-        post.status !== 'REJECTED' &&
-        post.draft?.status !== 'REJECTED'
-      ) {
-        return false;
-      }
-      if (
-        statusFilter === 'PUBLISHED' &&
-        (post.status !== 'PUBLISHED' || isScheduledInFuture(post))
-      ) {
-        return false;
-      }
-      if (statusFilter === 'SCHEDULED' && !isScheduledInFuture(post)) {
+      const cat = classifyWorkflowItem(post);
+      if (statusFilter === 'PENDING_REVIEW') {
+        if (cat !== 'PENDING_REVIEW' && post.draft?.status !== 'PENDING_REVIEW') {
+          return false;
+        }
+      } else if (statusFilter === 'REJECTED') {
+        if (cat !== 'REJECTED' && post.draft?.status !== 'REJECTED') {
+          return false;
+        }
+      } else if (statusFilter !== 'ALL' && cat !== statusFilter) {
         return false;
       }
       if (!q) {
@@ -195,11 +166,35 @@ export default function AdminPostsPage() {
         body: JSON.stringify({}),
       });
       handlePostUpdated(updated);
-      toast.success(`Đã gỡ bài viết "${post.titleVi}" về Nháp.`);
+      toast.success(
+        isAdmin
+          ? `Đã đưa bài viết "${post.titleVi}" về Nháp.`
+          : `Đã thu hồi "${post.titleVi}" về Nháp.`
+      );
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : 'Không thể gỡ bài viết.');
+      toast.error(error instanceof ApiError ? error.message : 'Không thể chuyển về Nháp.');
     } finally {
       setUnpublishingId(null);
+    }
+  }
+
+  async function handleToggleVisibility(post: PostWithRelations): Promise<void> {
+    setTogglingVisibilityId(post.id);
+    try {
+      const updated = await apiFetch<PostWithRelations>(`/admin/posts/${post.id}/visibility`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isActive: !post.isActive }),
+      });
+      handlePostUpdated(updated);
+      toast.success(
+        updated.isActive
+          ? `Đã bật hiển thị "${updated.titleVi}".`
+          : `Đã tạm ẩn "${updated.titleVi}".`
+      );
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : 'Không thể đổi trạng thái hiển thị.');
+    } finally {
+      setTogglingVisibilityId(null);
     }
   }
 
@@ -224,15 +219,6 @@ export default function AdminPostsPage() {
 
   const isAdmin = user.role === 'ADMIN';
 
-  const filterTabs: Array<{ value: StatusFilter; label: string; count: number }> = [
-    { value: 'ALL', label: 'Tất cả', count: counts.ALL },
-    { value: 'DRAFT', label: 'Nháp', count: counts.DRAFT },
-    { value: 'PENDING_REVIEW', label: 'Chờ duyệt', count: counts.PENDING_REVIEW },
-    { value: 'REJECTED', label: 'Bị từ chối', count: counts.REJECTED },
-    { value: 'PUBLISHED', label: 'Đã xuất bản', count: counts.PUBLISHED },
-    { value: 'SCHEDULED', label: 'Lên lịch', count: counts.SCHEDULED },
-  ];
-
   return (
     <>
       <div className="space-y-6">
@@ -254,31 +240,11 @@ export default function AdminPostsPage() {
         </div>
 
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
-            {filterTabs.map((tab) => (
-              <button
-                key={tab.value}
-                type="button"
-                onClick={() => setStatusFilter(tab.value)}
-                className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors ${
-                  statusFilter === tab.value
-                    ? 'bg-brand-primary text-white'
-                    : 'border border-brand-primary/15 bg-surface text-text-main hover:bg-surface-soft'
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] ${
-                    statusFilter === tab.value
-                      ? 'bg-white/20 text-white'
-                      : 'bg-surface-soft text-text-main/70'
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              </button>
-            ))}
-          </div>
+          <WorkflowFilterTabs
+            activeTab={statusFilter}
+            onChange={setStatusFilter}
+            counts={counts}
+          />
 
           <div className="relative w-full xl:max-w-xs">
             <Search
@@ -314,7 +280,16 @@ export default function AdminPostsPage() {
             {/* Mobile Card View (< 768px) */}
             <div className="grid gap-3 md:hidden">
               {filteredPosts.map((post) => {
-                const canDelete = isAdmin || post.authorId === user.id;
+                const canDelete =
+                  isAdmin ||
+                  (post.authorId === user.id &&
+                    (post.status === 'DRAFT' || post.status === 'REJECTED'));
+                const canWithdraw =
+                  !isAdmin &&
+                  ((post.status === 'PENDING_REVIEW' &&
+                    (!post.authorId || post.authorId === user.id)) ||
+                    (post.draft?.status === 'PENDING_REVIEW' &&
+                      (!post.draft.createdById || post.draft.createdById === user.id)));
                 const brandText = post.brand
                   ? post.brand.deletedAt
                     ? `${post.brand.nameVi} (Đơn vị đã xóa)`
@@ -350,7 +325,7 @@ export default function AdminPostsPage() {
                     </button>
 
                     <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                      <StatusBadge post={post} />
+                      <WorkflowStatusBadge item={post} reviewExpiresAt={post.reviewExpiresAt} />
                       {post.draft ? (
                         <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 ring-1 ring-amber-200">
                           {post.draft.status === 'REJECTED'
@@ -358,6 +333,11 @@ export default function AdminPostsPage() {
                             : post.draft.status === 'DRAFT'
                               ? 'Đang có bản sửa nháp'
                               : 'Đang có thay đổi chờ duyệt'}
+                        </span>
+                      ) : null}
+                      {post.status === 'DRAFT' && post.autoReturnedReason ? (
+                        <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-950">
+                          Tự trả về nháp (quá hạn)
                         </span>
                       ) : null}
                     </div>
@@ -397,7 +377,7 @@ export default function AdminPostsPage() {
                         </a>
                       ) : null}
 
-                      {isAdmin ? (
+                      {isAdmin && (post.status === 'PENDING_REVIEW' || post.draft?.status === 'PENDING_REVIEW') ? (
                         <button
                           type="button"
                           onClick={() => setReviewTarget(post)}
@@ -408,7 +388,51 @@ export default function AdminPostsPage() {
                         </button>
                       ) : null}
 
+                      {post.status === 'DRAFT' || post.status === 'REJECTED' ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSubmitTarget({
+                              resourceType: 'POST',
+                              id: post.id,
+                              titleVi: post.titleVi,
+                              proposedAt: post.scheduledAt,
+                            })
+                          }
+                          className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-amber-100 px-3 text-xs font-semibold text-amber-950 hover:bg-amber-200"
+                        >
+                          <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Gửi duyệt</span>
+                        </button>
+                      ) : null}
+
                       {isAdmin && post.status === 'PUBLISHED' ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={togglingVisibilityId === post.id}
+                            onClick={() => void handleToggleVisibility(post)}
+                            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-brand-primary/20 px-3 text-xs font-semibold text-brand-primary hover:bg-surface-soft disabled:opacity-50"
+                          >
+                            {post.isActive ? (
+                              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                            ) : (
+                              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                            <span>{post.isActive ? 'Ẩn' : 'Hiện'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={unpublishingId === post.id}
+                            onClick={() => void handleUnpublish(post)}
+                            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                          >
+                            <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Gỡ về nháp</span>
+                          </button>
+                        </>
+                      ) : canWithdraw ? (
                         <button
                           type="button"
                           disabled={unpublishingId === post.id}
@@ -416,7 +440,7 @@ export default function AdminPostsPage() {
                           className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
                         >
                           <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Gỡ bài</span>
+                          <span>Thu hồi</span>
                         </button>
                       ) : null}
 
@@ -458,7 +482,16 @@ export default function AdminPostsPage() {
                 </thead>
                 <tbody className="divide-y divide-brand-primary/10">
                   {filteredPosts.map((post) => {
-                    const canDelete = isAdmin || post.authorId === user.id;
+                    const canDelete =
+                      isAdmin ||
+                      (post.authorId === user.id &&
+                        (post.status === 'DRAFT' || post.status === 'REJECTED'));
+                    const canWithdraw =
+                      !isAdmin &&
+                      ((post.status === 'PENDING_REVIEW' &&
+                        (!post.authorId || post.authorId === user.id)) ||
+                        (post.draft?.status === 'PENDING_REVIEW' &&
+                          (!post.draft.createdById || post.draft.createdById === user.id)));
 
                     return (
                       <tr key={post.id} className="transition-colors hover:bg-surface-soft/45">
@@ -502,8 +535,11 @@ export default function AdminPostsPage() {
                         </td>
 
                         <td className="px-4 py-3.5 align-middle">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <StatusBadge post={post} />
+                          <div className="flex flex-col items-start gap-1.5">
+                            <WorkflowStatusBadge
+                              item={post}
+                              reviewExpiresAt={post.reviewExpiresAt}
+                            />
                             {post.draft ? (
                               <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900 ring-1 ring-amber-200">
                                 {post.draft.status === 'REJECTED'
@@ -511,6 +547,11 @@ export default function AdminPostsPage() {
                                   : post.draft.status === 'DRAFT'
                                     ? 'Đang có bản sửa nháp'
                                     : 'Đang có thay đổi chờ duyệt'}
+                              </span>
+                            ) : null}
+                            {post.status === 'DRAFT' && post.autoReturnedReason ? (
+                              <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-950">
+                                Tự trả về nháp (quá hạn)
                               </span>
                             ) : null}
                           </div>
@@ -535,7 +576,7 @@ export default function AdminPostsPage() {
                               </a>
                             ) : null}
 
-                            {isAdmin ? (
+                            {isAdmin && (post.status === 'PENDING_REVIEW' || post.draft?.status === 'PENDING_REVIEW') ? (
                               <button
                                 type="button"
                                 onClick={() => setReviewTarget(post)}
@@ -546,7 +587,51 @@ export default function AdminPostsPage() {
                               </button>
                             ) : null}
 
+                            {post.status === 'DRAFT' || post.status === 'REJECTED' ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSubmitTarget({
+                                    resourceType: 'POST',
+                                    id: post.id,
+                                    titleVi: post.titleVi,
+                                    proposedAt: post.scheduledAt,
+                                  })
+                                }
+                                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-amber-100 px-3 text-xs font-semibold text-amber-950 hover:bg-amber-200"
+                              >
+                                <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Gửi duyệt</span>
+                              </button>
+                            ) : null}
+
                             {isAdmin && post.status === 'PUBLISHED' ? (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={togglingVisibilityId === post.id}
+                                  onClick={() => void handleToggleVisibility(post)}
+                                  className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-brand-primary/20 px-3 text-xs font-semibold text-brand-primary hover:bg-surface-soft disabled:opacity-50"
+                                >
+                                  {post.isActive ? (
+                                    <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                                  ) : (
+                                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                  )}
+                                  <span>{post.isActive ? 'Ẩn' : 'Hiện'}</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  disabled={unpublishingId === post.id}
+                                  onClick={() => void handleUnpublish(post)}
+                                  className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                                >
+                                  <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Gỡ về nháp</span>
+                                </button>
+                              </>
+                            ) : canWithdraw ? (
                               <button
                                 type="button"
                                 disabled={unpublishingId === post.id}
@@ -554,7 +639,7 @@ export default function AdminPostsPage() {
                                 className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
                               >
                                 <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>Gỡ bài</span>
+                                <span>Thu hồi</span>
                               </button>
                             ) : null}
 
@@ -603,6 +688,14 @@ export default function AdminPostsPage() {
           onPostUpdated={handlePostUpdated}
         />
       ) : null}
+
+      <SubmitReviewModal
+        target={submitTarget}
+        onClose={() => setSubmitTarget(null)}
+        onSubmitted={() => {
+          void loadData();
+        }}
+      />
 
       {deleteTarget ? (
         <div
