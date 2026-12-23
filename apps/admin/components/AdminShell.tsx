@@ -3,6 +3,7 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import {
+  Briefcase,
   Building2,
   ChevronDown,
   FileText,
@@ -140,6 +141,12 @@ export function AdminShell({ user, children }: AdminShellProps) {
           href: '/posts',
           label: 'Bài viết',
           icon: FileText,
+          visible: true,
+        },
+        {
+          href: '/careers',
+          label: 'Tuyển dụng',
+          icon: Briefcase,
           visible: true,
         },
         {

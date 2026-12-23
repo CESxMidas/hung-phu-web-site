@@ -7,6 +7,12 @@
   --color-surface: #ffffff;
   --color-text-main: #343b3a;
 
+  /* Sắc bổ trợ Xứ Dừa hài hòa với hệ màu gốc */
+  --color-brand-leaf: #1e6b52;
+  --color-brand-jade: #e4f1eb;
+  --color-brand-gold-soft: #e8d5b0;
+  --color-brand-sand: #faf7f0;
+
   /* Font chữ hỗ trợ tiếng Việt */
 }
 

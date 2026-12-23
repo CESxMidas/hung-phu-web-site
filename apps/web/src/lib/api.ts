@@ -5,6 +5,7 @@ import {
   type Brand,
   DEFAULT_ABOUT_PAGE,
   DEFAULT_SITE_SETTINGS,
+  type JobPosting,
   type PaginatedPostsResponse,
   type PostWithRelations,
   type SiteSettings,
@@ -179,6 +180,28 @@ export async function fetchPublicSettings(): Promise<SiteSettings> {
     };
   } catch {
     return DEFAULT_SITE_SETTINGS;
+  }
+}
+
+export interface JobsFetchResult {
+  jobs: JobPosting[];
+  unavailable: boolean;
+}
+
+export async function fetchPublicJobs(): Promise<JobsFetchResult> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/careers/jobs`, {
+      cache: 'no-store',
+    });
+
+    if (!response.ok) {
+      return { jobs: [], unavailable: true };
+    }
+
+    const data = (await response.json()) as JobPosting[];
+    return { jobs: Array.isArray(data) ? data : [], unavailable: false };
+  } catch {
+    return { jobs: [], unavailable: true };
   }
 }
 

@@ -128,14 +128,54 @@ export function Footer({
     'inline-flex min-h-11 items-center text-sm text-text-main/85 transition-colors hover:text-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary';
 
   return (
-    <footer className="mt-auto border-t border-brand-primary/15 bg-surface-soft text-text-main">
-      {/* Dải nhấn 2 màu Emerald + Champagne Gold tách khối Footer khỏi thân trang */}
+    <footer className="relative mt-auto overflow-hidden border-t border-brand-primary/15 bg-surface-soft text-text-main">
+      {/* Dải nhấn 3 sắc Emerald + Xanh lá dừa + Champagne Gold tách khối Footer khỏi thân trang */}
       <div
-        className="h-1 w-full bg-gradient-to-r from-brand-primary via-brand-accent to-brand-primary"
+        className="h-1.5 w-full bg-gradient-to-r from-brand-primary via-brand-accent to-brand-leaf"
         aria-hidden="true"
       />
 
-      <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8">
+      {/* Họa tiết bóng cây dừa Xứ Dừa tinh tế ở góc phải Footer */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 260 260"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className="pointer-events-none absolute right-0 bottom-12 h-56 w-56 text-brand-primary/[0.06] select-none sm:h-64 sm:w-64"
+      >
+        <path
+          d="M222 260 C210 214 198 174 182 134 C174 114 168 98 162 86"
+          stroke="currentColor"
+          strokeWidth="8"
+          strokeLinecap="round"
+        />
+        <path
+          d="M162 86 C126 56 84 48 38 60 C76 64 112 74 150 95"
+          fill="currentColor"
+        />
+        <path
+          d="M161 88 C122 72 74 78 26 106 C70 94 112 92 154 98"
+          fill="currentColor"
+        />
+        <path
+          d="M160 92 C128 98 94 118 68 152 C98 128 128 112 158 102"
+          fill="currentColor"
+        />
+        <path
+          d="M164 84 C154 50 134 24 106 10 C130 32 144 56 154 84"
+          fill="currentColor"
+        />
+        <path
+          d="M166 84 C174 48 192 24 222 14 C198 36 184 58 172 86"
+          fill="currentColor"
+        />
+        <path
+          d="M168 88 C200 68 230 66 258 78 C228 80 200 86 170 98"
+          fill="currentColor"
+        />
+      </svg>
+
+      <div className="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8">
         {/* Cột 1: Nhận diện & CTA Liên hệ */}
         <div className="min-w-0 space-y-4 lg:col-span-4">
           <div className="flex items-center gap-3.5">

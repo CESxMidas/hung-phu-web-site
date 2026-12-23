@@ -78,12 +78,14 @@ function ResponsiveBannerImage({
   alt,
   priority,
   containDesktopFallbackOnMobile = false,
+  containOnDesktop = false,
 }: {
   desktopSrc: string;
   mobileSrc: string;
   alt: string;
   priority: boolean;
   containDesktopFallbackOnMobile?: boolean;
+  containOnDesktop?: boolean;
 }) {
   if (mobileSrc) {
     return (
@@ -95,7 +97,7 @@ function ResponsiveBannerImage({
             alt={alt}
             priority={priority}
             sizes="100vw"
-            className="object-cover"
+            className={containOnDesktop ? 'object-cover lg:object-contain' : 'object-cover'}
           />
         </div>
         <div className="relative h-full w-full md:hidden">
@@ -119,7 +121,15 @@ function ResponsiveBannerImage({
       alt={alt}
       priority={priority}
       sizes="100vw"
-      className={containDesktopFallbackOnMobile ? 'object-contain md:object-cover' : 'object-cover'}
+      className={
+        containDesktopFallbackOnMobile
+          ? containOnDesktop
+            ? 'object-contain md:object-cover lg:object-contain'
+            : 'object-contain md:object-cover'
+          : containOnDesktop
+            ? 'object-cover lg:object-contain'
+            : 'object-cover'
+      }
     />
   );
 }
@@ -226,8 +236,8 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
   // Fallback an toàn khi chưa có banner nào hoặc API đang tạm ngưng
   if (banners.length === 0) {
     return (
-      <section className="relative overflow-hidden bg-brand-primary">
-        <div className="relative min-h-[460px] w-full sm:min-h-[540px] lg:min-h-[600px]">
+      <section className="relative overflow-hidden bg-brand-primary lg:h-[calc(100svh-var(--site-header-height))] lg:min-h-[500px] lg:max-h-[900px]">
+        <div className="relative min-h-[460px] w-full sm:min-h-[540px] lg:h-full lg:min-h-0">
           <Image
             src={FALLBACK_HERO_IMAGE}
             alt={dict.imageAlt}
@@ -242,7 +252,7 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
             aria-hidden="true"
           />
 
-          <div className="relative z-10 mx-auto flex min-h-[460px] w-full max-w-7xl flex-col justify-end px-4 py-12 sm:min-h-[540px] sm:px-6 sm:py-16 lg:min-h-[600px] lg:px-8 lg:py-20">
+          <div className="relative z-10 mx-auto flex min-h-[460px] w-full max-w-7xl flex-col justify-end px-4 py-12 sm:min-h-[540px] sm:px-6 sm:py-16 lg:h-full lg:min-h-0 lg:px-8 lg:py-12 xl:py-16">
             <div className="max-w-2xl">
               <span className="inline-flex items-center rounded-full bg-brand-accent px-3.5 py-1 text-xs font-semibold text-brand-primary">
                 {dict.badge}
@@ -291,15 +301,15 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
       aria-label={sliderAriaLabel}
       onFocus={handleCarouselFocus}
       onBlur={handleCarouselBlur}
-      className="relative overflow-hidden bg-surface-soft"
+      className="relative overflow-hidden bg-surface-soft lg:h-[calc(100svh-var(--site-header-height))] lg:min-h-[500px] lg:max-h-[900px]"
     >
       {/* Bảo đảm luôn có đúng 1 thẻ h1 duy nhất khi slide đầu tiên dùng chế độ IMAGE_ONLY */}
       {firstIsImageOnly && firstBannerTitle ? (
         <h1 className="sr-only">{firstBannerTitle}</h1>
       ) : null}
 
-      <div ref={emblaRef} className="overflow-hidden">
-        <div className="flex items-stretch">
+      <div ref={emblaRef} className="overflow-hidden lg:h-full">
+        <div className="flex items-stretch lg:h-full">
           {banners.map((banner, index) => {
             const title = locale === 'vi' ? banner.titleVi : banner.titleEn;
             const desktopSrc =
@@ -314,12 +324,13 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
             if (banner.displayMode === 'IMAGE_ONLY') {
               const imageContent = (
                 <div className="flex h-full w-full items-center justify-center bg-surface-soft">
-                  <div className="relative aspect-[4/3] w-full md:aspect-video">
+                  <div className="relative aspect-[4/3] w-full md:aspect-video lg:aspect-auto lg:h-full">
                     <ResponsiveBannerImage
                       desktopSrc={desktopSrc}
                       mobileSrc={mobileSrc}
                       alt={title}
                       priority={index === 0}
+                      containOnDesktop
                       containDesktopFallbackOnMobile={!mobileSrc}
                     />
                   </div>
@@ -327,7 +338,7 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
               );
 
               return (
-                <div key={banner.id} className="min-w-0 flex-[0_0_100%] bg-surface-soft">
+                <div key={banner.id} className="min-w-0 flex-[0_0_100%] bg-surface-soft lg:h-full">
                   {banner.ctaHref?.trim() && isSafeHref(banner.ctaHref) ? (
                     renderBannerLink(
                       banner.ctaHref,
@@ -357,8 +368,8 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
             const isPrimaryHeading = index === 0 && !firstIsImageOnly;
 
             return (
-              <div key={banner.id} className="min-w-0 flex-[0_0_100%] bg-surface-soft">
-                <div className="relative h-full min-h-[460px] w-full sm:min-h-[540px] lg:min-h-[600px]">
+              <div key={banner.id} className="min-w-0 flex-[0_0_100%] bg-surface-soft lg:h-full">
+                <div className="relative h-full min-h-[460px] w-full sm:min-h-[540px] lg:min-h-0">
                   <ResponsiveBannerImage
                     desktopSrc={desktopSrc}
                     mobileSrc={mobileSrc}
@@ -371,9 +382,9 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
                   />
 
                   <div
-                    className={`relative z-10 mx-auto flex h-full min-h-[460px] w-full max-w-7xl flex-col justify-end py-14 sm:min-h-[540px] sm:py-16 lg:min-h-[600px] lg:py-20 ${
+                    className={`relative z-10 mx-auto flex h-full min-h-[460px] w-full max-w-7xl flex-col justify-end py-14 sm:min-h-[540px] sm:py-16 lg:min-h-0 lg:py-12 xl:py-16 ${
                       hasMultiple
-                        ? 'px-4 sm:px-18 lg:px-20 2xl:px-8'
+                        ? 'px-4 pb-16 sm:px-18 lg:px-20 lg:pb-16 2xl:px-8'
                         : 'px-4 sm:px-6 lg:px-8'
                     } ${
                       isCenter ? 'items-center text-center' : 'items-start text-left'

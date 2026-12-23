@@ -46,6 +46,20 @@ enum BannerTextAlign {
   CENTER
 }
 
+enum JobEmploymentType {
+  FULL_TIME
+  PART_TIME
+  INTERNSHIP
+}
+
+enum JobApplicationStatus {
+  NEW
+  REVIEWING
+  INTERVIEW
+  HIRED
+  REJECTED
+}
+
 model User {
   id               String    @id @default(uuid()) @db.Uuid
   slug             String    @unique
@@ -295,4 +309,64 @@ model Banner {
 
   @@index([placement, deletedAt, isActive, startAt, endAt, sortOrder])
   @@map("banners")
+}
+
+model JobPosting {
+  id             String            @id @default(uuid()) @db.Uuid
+  slug           String            @unique
+  titleVi        String            @map("title_vi")
+  titleEn        String            @map("title_en")
+  departmentVi   String            @map("department_vi")
+  departmentEn   String            @map("department_en")
+  employmentType JobEmploymentType @default(FULL_TIME) @map("employment_type")
+  locationVi     String            @map("location_vi")
+  locationEn     String            @map("location_en")
+  salaryRangeVi  String?           @map("salary_range_vi")
+  salaryRangeEn  String?           @map("salary_range_en")
+  quantity       Int               @default(1)
+  deadline       DateTime?
+  summaryVi      String            @map("summary_vi") @db.Text
+  summaryEn      String            @map("summary_en") @db.Text
+  descriptionVi  String            @map("description_vi") @db.Text
+  descriptionEn  String            @map("description_en") @db.Text
+  requirementsVi String            @map("requirements_vi") @db.Text
+  requirementsEn String            @map("requirements_en") @db.Text
+  benefitsVi     String            @map("benefits_vi") @db.Text
+  benefitsEn     String            @map("benefits_en") @db.Text
+  thumbnailUrl   String?           @map("thumbnail_url")
+  isActive       Boolean           @default(true) @map("is_active")
+  sortOrder      Int               @default(1) @map("sort_order")
+  deletedAt      DateTime?         @map("deleted_at")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  applications JobApplication[]
+
+  @@index([deletedAt, isActive, deadline, sortOrder])
+  @@map("job_postings")
+}
+
+model JobApplication {
+  id              String               @id @default(uuid()) @db.Uuid
+  jobId           String               @map("job_id") @db.Uuid
+  fullName        String               @map("full_name")
+  phone           String
+  email           String
+  dateOfBirth     DateTime?            @map("date_of_birth")
+  coverNote       String?              @map("cover_note") @db.Text
+  cvFileUrl       String?              @map("cv_file_url")
+  cvFileName      String?              @map("cv_file_name")
+  cvLinkUrl       String?              @map("cv_link_url")
+  consentAccepted Boolean              @map("consent_accepted")
+  status          JobApplicationStatus @default(NEW)
+  adminNote       String?              @map("admin_note") @db.Text
+  ipAddress       String?              @map("ip_address")
+  createdAt       DateTime             @default(now()) @map("created_at")
+  updatedAt       DateTime             @updatedAt @map("updated_at")
+
+  job JobPosting @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, status, createdAt])
+  @@index([status, createdAt])
+  @@map("job_applications")
 }

@@ -408,7 +408,7 @@ async function main(): Promise<void> {
   // 4. Kiểm tra & bảo đảm site_settings và about_page có bản ghi mặc định nếu DB đang trống
   const existingSettings = await prisma.siteSetting.findUnique({ where: { id: 'default' } });
   if (!existingSettings) {
-    await prisma.siteSetting.create({
+      await prisma.siteSetting.create({
       data: {
         id: 'default',
         hotline: DEFAULT_SITE_SETTINGS.hotline,
@@ -427,6 +427,23 @@ async function main(): Promise<void> {
         facebookUrl: DEFAULT_SITE_SETTINGS.facebookUrl,
         hotelWebsiteUrl: DEFAULT_SITE_SETTINGS.hotelWebsiteUrl,
         updatedById: adminUser?.id ?? null,
+      },
+    });
+  } else if (
+    !existingSettings.registeredAddressVi ||
+    !existingSettings.businessLicenseVi ||
+    existingSettings.businessLicenseVi === 'Giấy CNĐKDN số 1301037083, cấp ngày 05/09/2017'
+  ) {
+    await prisma.siteSetting.update({
+      where: { id: 'default' },
+      data: {
+        taxCode: existingSettings.taxCode || DEFAULT_SITE_SETTINGS.taxCode,
+        businessLicenseVi: DEFAULT_SITE_SETTINGS.businessLicenseVi,
+        businessLicenseEn: DEFAULT_SITE_SETTINGS.businessLicenseEn,
+        registeredAddressVi:
+          existingSettings.registeredAddressVi || DEFAULT_SITE_SETTINGS.registeredAddressVi,
+        registeredAddressEn:
+          existingSettings.registeredAddressEn || DEFAULT_SITE_SETTINGS.registeredAddressEn,
       },
     });
   }
@@ -462,8 +479,149 @@ async function main(): Promise<void> {
     });
   }
 
+  // 5. Nạp 3 vị trí tuyển dụng mẫu song ngữ (idempotent theo slug, giữ nguyên thumbnailUrl nếu đã chỉnh)
+  const sampleJobs = [
+    {
+      slug: 'tuyen-nhan-vien-pha-che-phuc-vu-lomora-coffee',
+      titleVi: 'Nhân viên Pha chế & Phục vụ — Cà phê Lomora',
+      titleEn: 'Barista & Service Crew — Lomora Coffee',
+      departmentVi: 'Cà phê Lomora',
+      departmentEn: 'Lomora Coffee',
+      employmentType: 'FULL_TIME' as const,
+      locationVi: 'Khu đô thị Hưng Phú, đường Nguyễn Thị Định, TP. Bến Tre',
+      locationEn: 'Hung Phu Urban Area, Nguyen Thi Dinh Street, Ben Tre City',
+      salaryRangeVi: '6 – 8,5 triệu + thưởng doanh số ca',
+      salaryRangeEn: '6 – 8.5M VND + shift performance bonus',
+      quantity: 3,
+      summaryVi:
+        'Pha chế các dòng cà phê máy, trà trái cây, đón tiếp cư dân và giữ không gian quầy sạch đẹp suốt ca làm.',
+      summaryEn:
+        'Prepare espresso and tea beverages, greet guests warmly, and maintain a clean bar station throughout the shift.',
+      descriptionVi:
+        '• Thực hiện pha chế cà phê máy, trà sữa, nước ép đúng công thức chuẩn của Lomora.\n• Tư vấn đồ uống thân thiện, nhận order và thanh toán chính xác tại quầy.\n• Vệ sinh dụng cụ, máy pha và khu vực bàn khách theo ca sáng/chiều.',
+      descriptionEn:
+        '• Prepare specialty coffee, tea, and fresh juices following Lomora recipes.\n• Greet guests, recommend menu items, and handle counter POS orders accurately.\n• Maintain bar equipment hygiene and dining area cleanliness across morning/afternoon shifts.',
+      requirementsVi:
+        '• Giao tiếp niềm nở, gọn gàng, đúng giờ và có tinh thần hỗ trợ đồng đội.\n• Ưu tiên ứng viên có kinh nghiệm pha chế hoặc F&B; chưa có kinh nghiệm sẽ được đào tạo bài bản.',
+      requirementsEn:
+        '• Friendly communication, punctuality, and teamwork mindset.\n• Prior barista or hospitality experience is a plus; full hands-on training provided.',
+      benefitsVi:
+        '• Thu nhập ổn định, phụ cấp ca và thưởng doanh số rõ ràng.\n• Được đào tạo kỹ năng pha chế bài bản, sắp xếp ca linh hoạt giữa 08:00 – 22:00.',
+      benefitsEn:
+        '• Competitive monthly pay, shift allowance, and clear sales incentives.\n• Structured barista training and flexible shift scheduling between 08:00 – 22:00.',
+      thumbnailUrl: isCloudinaryUrl(lomora?.logoUrl) ? lomora!.logoUrl : null,
+      sortOrder: 1,
+    },
+    {
+      slug: 'tuyen-nhan-vien-ban-hang-thu-ngan-ecomax',
+      titleVi: 'Nhân viên Bán hàng & Thu ngân — Siêu thị EcoMax',
+      titleEn: 'Retail Associate & Cashier — EcoMax Supermarket',
+      departmentVi: 'Siêu thị EcoMax',
+      departmentEn: 'EcoMax Supermarket',
+      employmentType: 'FULL_TIME' as const,
+      locationVi: 'Tòa nhà Thương mại Hưng Phú, TP. Bến Tre',
+      locationEn: 'Hung Phu Commercial Building, Ben Tre City',
+      salaryRangeVi: '6,5 – 9 triệu + phụ cấp chuyên cần',
+      salaryRangeEn: '6.5 – 9M VND + attendance allowance',
+      quantity: 4,
+      summaryVi:
+        'Kiểm hàng tươi mới hằng ngày, trưng bày quầy kệ gọn gàng, hỗ trợ cư dân tìm sản phẩm và thanh toán nhanh.',
+      summaryEn:
+        'Check daily fresh produce, keep shelves neatly stocked, assist residents in-aisle, and process quick checkouts.',
+      descriptionVi:
+        '• Tiếp nhận hàng hóa, kiểm tra hạn sử dụng và trưng bày quầy thực phẩm – tiêu dùng theo đúng chuẩn.\n• Hỗ trợ khách hàng tìm kiếm sản phẩm, cân đo rau củ quả và thanh toán tại quầy thu ngân.\n• Kiểm kê tồn kho cuối ca cùng quản lý cửa hàng.',
+      descriptionEn:
+        '• Receive merchandise, check expiry dates, and merchandise fresh produce and household aisles.\n• Assist shoppers, weigh produce, and operate POS checkout smoothly.\n• Participate in end-of-shift inventory handovers with the store supervisor.',
+      requirementsVi:
+        '• Cẩn thận, trung thực với tiền mặt/hàng hóa và nhanh nhẹn với thao tác tính tiền.\n• Có thể xoay ca linh hoạt theo lịch cửa hàng.',
+      requirementsEn:
+        '• Detail-oriented, trustworthy with cash handling, and comfortable using POS.\n• Able to work rotating store shifts.',
+      benefitsVi:
+        '• Lương cố định đúng hạn, phụ cấp chuyên cần và tham gia BHXH đầy đủ.\n• Ưu đãi mua sắm thực phẩm, nhu yếu phẩm dành riêng cho nhân viên EcoMax.',
+      benefitsEn:
+        '• On-time fixed salary, attendance allowance, and statutory social insurance.\n• Employee shopping discounts at EcoMax Supermarket.',
+      thumbnailUrl: isCloudinaryUrl(ecomax?.galleryUrls?.[0]) ? ecomax!.galleryUrls[0]! : null,
+      sortOrder: 2,
+    },
+    {
+      slug: 'tuyen-nhan-vien-bep-phuc-vu-five-star',
+      titleVi: 'Nhân viên Bếp & Phục vụ — Gà rán Five Star',
+      titleEn: 'Kitchen & Counter Crew — Five Star Chicken',
+      departmentVi: 'Gà rán Five Star',
+      departmentEn: 'Five Star Chicken',
+      employmentType: 'PART_TIME' as const,
+      locationVi: 'Khu đô thị Hưng Phú, đường Nguyễn Thị Định, TP. Bến Tre',
+      locationEn: 'Hung Phu Urban Area, Nguyen Thi Dinh Street, Ben Tre City',
+      salaryRangeVi: '25.000 – 32.000đ/giờ + hỗ trợ bữa ca',
+      salaryRangeEn: '25,000 – 32,000 VND/hour + shift meal',
+      quantity: 3,
+      summaryVi:
+        'Chế biến gà rán giòn nóng theo quy trình vệ sinh an toàn thực phẩm, đóng gói đơn mang đi và phục vụ gia đình.',
+      summaryEn:
+        'Prepare crispy fried chicken under strict food-safety standards, pack takeaway orders, and serve dine-in families.',
+      descriptionVi:
+        '• Chiên rán, bảo quản nhiệt và ra món theo đúng quy trình chuẩn Five Star.\n• Chuẩn bị combo ăn nhanh, nhận đơn tại quầy và giữ khu vực bếp luôn sạch sẽ.\n• Tuân thủ nghiêm quy định vệ sinh an toàn thực phẩm.',
+      descriptionEn:
+        '• Fry, hold temperature, and plate menu items per Five Star operating standards.\n• Pack combo orders, take counter requests, and keep kitchen surfaces spotless.\n• Strictly follow food safety and hygiene procedures.',
+      requirementsVi:
+        '• Nhanh nhẹn, sạch sẽ, chịu khó; phù hợp sinh viên hoặc ứng viên tìm việc bán thời gian.\n• Không yêu cầu kinh nghiệm trước, được hướng dẫn trực tiếp tại bếp.',
+      requirementsEn:
+        '• Energetic, clean, and reliable; great fit for students or part-time applicants.\n• No prior experience required; on-site kitchen coaching included.',
+      benefitsVi:
+        '• Xoay ca linh hoạt 4–6 tiếng theo lịch cá nhân, thưởng doanh số cuối tuần.\n• Hỗ trợ bữa ăn theo ca và môi trường làm việc thân thiện.',
+      benefitsEn:
+        '• Flexible 4–6 hour shifts plus weekend sales bonuses.\n• Complimentary shift meals in a supportive team environment.',
+      thumbnailUrl: isCloudinaryUrl(fiveStar?.logoUrl) ? fiveStar!.logoUrl : null,
+      sortOrder: 3,
+    },
+  ];
+
+  for (const job of sampleJobs) {
+    const existingJob = await prisma.jobPosting.findUnique({
+      where: { slug: job.slug },
+      select: { id: true, thumbnailUrl: true },
+    });
+
+    if (existingJob) {
+      await prisma.jobPosting.update({
+        where: { id: existingJob.id },
+        data: {
+          titleVi: job.titleVi,
+          titleEn: job.titleEn,
+          departmentVi: job.departmentVi,
+          departmentEn: job.departmentEn,
+          employmentType: job.employmentType,
+          locationVi: job.locationVi,
+          locationEn: job.locationEn,
+          salaryRangeVi: job.salaryRangeVi,
+          salaryRangeEn: job.salaryRangeEn,
+          quantity: job.quantity,
+          summaryVi: job.summaryVi,
+          summaryEn: job.summaryEn,
+          descriptionVi: job.descriptionVi,
+          descriptionEn: job.descriptionEn,
+          requirementsVi: job.requirementsVi,
+          requirementsEn: job.requirementsEn,
+          benefitsVi: job.benefitsVi,
+          benefitsEn: job.benefitsEn,
+          thumbnailUrl: existingJob.thumbnailUrl || job.thumbnailUrl,
+          sortOrder: job.sortOrder,
+          isActive: true,
+          deletedAt: null,
+        },
+      });
+    } else {
+      await prisma.jobPosting.create({
+        data: {
+          ...job,
+          isActive: true,
+        },
+      });
+    }
+  }
+
   console.log(
-    `[seed-demo] Done: ${DEMO_BRANDS.length} brands, ${bannerCount} banners, ${demoPosts.length} posts (3 PUBLISHED + 1 PENDING_REVIEW), settings & about checked.`
+    `[seed-demo] Done: ${DEMO_BRANDS.length} brands, ${bannerCount} banners, ${demoPosts.length} posts (3 PUBLISHED + 1 PENDING_REVIEW), ${sampleJobs.length} careers jobs, settings & about checked.`
   );
 }
 
