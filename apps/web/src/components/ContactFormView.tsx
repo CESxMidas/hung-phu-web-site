@@ -184,8 +184,8 @@ export function ContactFormView({ locale, settings }: ContactFormViewProps) {
         </p>
       </div>
 
-      <div className="mt-8 grid gap-6 sm:mt-10 sm:gap-8 lg:grid-cols-12 lg:items-start">
-        <aside className="min-w-0 rounded-2xl bg-brand-primary p-5 text-white shadow-sm sm:p-8 lg:col-span-5">
+      <div className="mt-8 grid gap-6 sm:mt-10 sm:gap-8 lg:grid-cols-12 lg:items-stretch">
+        <aside className="flex min-w-0 flex-col rounded-2xl bg-brand-primary p-5 text-white shadow-sm sm:p-8 lg:col-span-5">
           <h2 className="text-xl font-bold tracking-tight">{dict.infoTitle}</h2>
           <p className="mt-1.5 text-sm text-white/80">{companyName}</p>
           <p className="mt-3 text-sm leading-relaxed text-white/85">{dict.infoSubtitle}</p>
@@ -290,23 +290,25 @@ export function ContactFormView({ locale, settings }: ContactFormViewProps) {
             </li>
           </ul>
 
-          <div className="mt-7 rounded-xl border border-white/15 bg-white/8 p-4 text-xs leading-relaxed text-white/85">
-            <div className="flex items-start gap-2.5">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-accent" aria-hidden="true" />
-              <div>
-                <p>{dict.privacyCommitment}</p>
-                <Link
-                  href={getPrivacyPath(locale)}
-                  className="mt-2 inline-flex min-h-11 items-center font-semibold text-white underline underline-offset-4 hover:text-white/85"
-                >
-                  {dict.privacyLinkLabel}
-                </Link>
+          <div className="mt-auto pt-7">
+            <div className="rounded-xl border border-white/15 bg-white/8 p-4 text-xs leading-relaxed text-white/85">
+              <div className="flex items-start gap-2.5">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-accent" aria-hidden="true" />
+                <div>
+                  <p>{dict.privacyCommitment}</p>
+                  <Link
+                    href={getPrivacyPath(locale)}
+                    className="mt-2 inline-flex min-h-11 items-center font-semibold text-white underline underline-offset-4 hover:text-white/85"
+                  >
+                    {dict.privacyLinkLabel}
+                  </Link>
+                </div>
               </div>
             </div>
           </div>
         </aside>
 
-        <section className="min-w-0 rounded-2xl border border-brand-primary/15 bg-surface p-4 shadow-sm sm:p-8 lg:col-span-7">
+        <section className="flex min-w-0 flex-col rounded-2xl border border-brand-primary/15 bg-surface p-4 shadow-sm sm:p-8 lg:col-span-7">
           <h2 className="text-xl font-bold text-brand-primary">{dict.formTitle}</h2>
 
           {successMessage ? (
@@ -332,7 +334,7 @@ export function ContactFormView({ locale, settings }: ContactFormViewProps) {
             </div>
           ) : null}
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-5" noValidate>
+          <form onSubmit={handleSubmit} className="mt-6 flex flex-1 flex-col gap-5" noValidate>
             {/* Trường honeypot ẩn chống bot tự động */}
             <div className="sr-only" aria-hidden="true">
               <label htmlFor="contact-website">Website</label>
@@ -432,7 +434,7 @@ export function ContactFormView({ locale, settings }: ContactFormViewProps) {
               </div>
             </div>
 
-            <div>
+            <div className="flex flex-1 flex-col">
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="contact-message"
@@ -450,7 +452,7 @@ export function ContactFormView({ locale, settings }: ContactFormViewProps) {
                 onChange={(event) => setMessage(event.target.value)}
                 placeholder={dict.messagePlaceholder}
                 aria-invalid={Boolean(fieldErrors.message)}
-                className="mt-1.5 w-full rounded-xl border border-brand-primary/20 bg-surface px-3.5 py-3 text-sm text-text-main placeholder:text-text-main/45 focus:border-brand-primary focus:outline-2 focus:outline-offset-0 focus:outline-brand-primary/40"
+                className="mt-1.5 min-h-[120px] w-full flex-1 resize-y rounded-xl border border-brand-primary/20 bg-surface px-3.5 py-3 text-sm text-text-main placeholder:text-text-main/45 focus:border-brand-primary focus:outline-2 focus:outline-offset-0 focus:outline-brand-primary/40"
               />
               {fieldErrors.message ? (
                 <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.message}</p>
@@ -514,7 +516,7 @@ export function ContactFormView({ locale, settings }: ContactFormViewProps) {
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand-primary px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+              className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand-primary px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:self-start"
             >
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
               <span>{submitting ? dict.submittingButton : dict.submitButton}</span>
