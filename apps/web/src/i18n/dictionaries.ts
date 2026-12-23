@@ -202,9 +202,20 @@ export interface WebDictionary {
     mapFacadeHint: string;
     legalTitle: string;
     companyNameLabel: string;
+    shortNameLabel: string;
+    legalFormLabel: string;
     taxCodeLabel: string;
+    establishedLabel: string;
     licenseLabel: string;
+    charterCapitalLabel: string;
+    representativeLabel: string;
+    statusLabel: string;
     registeredAddressLabel: string;
+    industriesTitle: string;
+    industriesSubtitle: string;
+    allIndustriesToggleLabel: string;
+    industryCodeCol: string;
+    industryNameCol: string;
   };
 }
 
@@ -455,9 +466,21 @@ export function getDictionary(locale: Locale): WebDictionary {
         mapFacadeHint: 'Click to load interactive Google Maps right here or open in a new tab.',
         legalTitle: 'Corporate Registration',
         companyNameLabel: 'Company Name',
-        taxCodeLabel: 'Enterprise / Tax Code',
-        licenseLabel: 'Registration Certificate',
-        registeredAddressLabel: 'Registered Office',
+        shortNameLabel: 'Short Name',
+        legalFormLabel: 'Legal Form',
+        taxCodeLabel: 'Enterprise Code (MSDN)',
+        establishedLabel: 'Established',
+        licenseLabel: 'Registration & Authority',
+        charterCapitalLabel: 'Charter Capital',
+        representativeLabel: 'Legal Representative',
+        statusLabel: 'Operating Status',
+        registeredAddressLabel: 'Registered Head Office',
+        industriesTitle: 'Registered Business Lines',
+        industriesSubtitle:
+          'Four core operational pillars aligned with 22 official Vietnam Standard Industrial Classification (VSIC) codes.',
+        allIndustriesToggleLabel: 'View all 22 registered business lines (VSIC)',
+        industryCodeCol: 'VSIC Code',
+        industryNameCol: 'Registered Business Activity',
       },
     };
   }
@@ -707,9 +730,21 @@ export function getDictionary(locale: Locale): WebDictionary {
       mapFacadeHint: 'Bấm để tải bản đồ Google Maps trực tiếp tại đây hoặc mở sang tab mới.',
       legalTitle: 'Thông tin pháp lý doanh nghiệp',
       companyNameLabel: 'Tên doanh nghiệp',
-      taxCodeLabel: 'Mã số doanh nghiệp / MST',
-      licenseLabel: 'Giấy CNĐKDN',
-      registeredAddressLabel: 'Địa chỉ trụ sở ĐKKD',
+      shortNameLabel: 'Tên viết tắt',
+      legalFormLabel: 'Loại hình pháp lý',
+      taxCodeLabel: 'Mã số doanh nghiệp',
+      establishedLabel: 'Thành lập',
+      licenseLabel: 'Giấy CNĐKDN & Nơi cấp',
+      charterCapitalLabel: 'Vốn điều lệ',
+      representativeLabel: 'Người đại diện pháp luật',
+      statusLabel: 'Tình trạng hoạt động',
+      registeredAddressLabel: 'Địa chỉ trụ sở chính',
+      industriesTitle: 'Lĩnh vực hoạt động',
+      industriesSubtitle:
+        'Bốn nhóm ngành trụ cột bám sát danh mục 22 ngành, nghề kinh tế Việt Nam (VSIC) theo Giấy chứng nhận đăng ký doanh nghiệp.',
+      allIndustriesToggleLabel: 'Xem đầy đủ 22 ngành, nghề đăng ký kinh doanh (VSIC)',
+      industryCodeCol: 'Mã ngành',
+      industryNameCol: 'Tên ngành, nghề kinh doanh',
     },
   };
 }

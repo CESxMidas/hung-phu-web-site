@@ -690,10 +690,40 @@ export interface PaginatedContactsResponse {
   totalPages: number;
 }
 
+// Thông tin pháp lý chính thức trích từ Giấy CNĐKDN (MSDN 1301037083)
+export const CORPORATE_LEGAL_INFO = {
+  fullNameVi: 'CÔNG TY TRÁCH NHIỆM HỮU HẠN ĐẦU TƯ - DỊCH VỤ - DU LỊCH HƯNG PHÚ',
+  fullNameEn: 'Hung Phu Investment – Service – Tourism Co., Ltd',
+  shortNameVi: 'CÔNG TY TNHH ĐT - DV - DL HƯNG PHÚ',
+  shortNameEn: 'HUNG PHU IST CO., LTD',
+  legalFormVi:
+    'Công ty trách nhiệm hữu hạn hai thành viên trở lên (chuyển đổi từ Công ty TNHH Một thành viên Trung tâm Hội nghị Tiệc cưới Hưng Phú)',
+  legalFormEn:
+    'Multi-member Limited Liability Company (converted from Hung Phu Wedding Convention Center One-Member Co., Ltd)',
+  taxCode: '1301037083',
+  establishedDate: '05/09/2017',
+  issuingAuthorityVi: 'Phòng Đăng ký kinh doanh – Sở Kế hoạch và Đầu tư tỉnh Bến Tre',
+  issuingAuthorityEn:
+    'Business Registration Office – Department of Planning and Investment of Ben Tre Province',
+  charterCapitalVi: '10.000.000.000 đồng',
+  charterCapitalCompactVi: '10 tỷ đồng',
+  charterCapitalEn: '10,000,000,000 VND',
+  charterCapitalCompactEn: '10B VND',
+  legalRepresentative: 'TRẦN HỮU NGHỊ',
+  legalRepresentativeTitleVi: 'Ông Trần Hữu Nghị',
+  legalRepresentativeTitleEn: 'Mr. Tran Huu Nghi',
+  statusVi: 'Đang hoạt động',
+  statusEn: 'Active',
+  registeredAddressVi:
+    '(Thửa đất số 01, tờ bản đồ số 14), đường Nguyễn Thị Định, khu phố 2, Phường Phú Tân, Tỉnh Vĩnh Long, Việt Nam',
+  registeredAddressEn:
+    '(Parcel No. 01, Map Sheet No. 14), Nguyen Thi Dinh Street, Quarter 2, Phu Tan Ward, Vinh Long Province, Vietnam',
+} as const;
+
 // Giá trị tạm cho các mục chưa chốt (AGENTS.md mục 9)
 export const SITE_PLACEHOLDER_CONFIG = {
   companyNameVi: 'Công ty TNHH Đầu tư – Dịch vụ – Du lịch Hưng Phú',
-  companyNameEn: 'Hung Phu Investment – Service – Tourism Co., Ltd',
+  companyNameEn: CORPORATE_LEGAL_INFO.fullNameEn,
   sloganVi: 'Cuộc sống thăng hoa',
   hotline: '0xxx xxx xxx',
   zalo: '0xxx xxx xxx',
@@ -707,11 +737,13 @@ export const SITE_PLACEHOLDER_CONFIG = {
     'https://www.google.com/maps?cid=11799216466722268098&g_mp=CiVnb29nbGUubWFwcy5wbGFjZXMudjEuUGxhY2VzLkdldFBsYWNlEAMYASAF',
   workingHoursVi: '08:00 – 17:00 (Thứ 2 – Thứ 7)',
   workingHoursEn: '08:00 – 17:00 (Mon – Sat)',
-  taxCode: '1301037083',
-  businessLicenseVi: 'Giấy CNĐKDN số 1301037083, cấp ngày 05/09/2017',
-  businessLicenseEn: 'Business Registration No. 1301037083, issued 05/09/2017',
-  registeredAddressVi: null as string | null,
-  registeredAddressEn: null as string | null,
+  taxCode: CORPORATE_LEGAL_INFO.taxCode,
+  businessLicenseVi:
+    'Giấy CNĐKDN số 1301037083, cấp ngày 05/09/2017 – Phòng ĐKKD – Sở KH&ĐT tỉnh Bến Tre',
+  businessLicenseEn:
+    'Business Registration No. 1301037083, issued 05/09/2017 – Business Registration Office – Ben Tre DPI',
+  registeredAddressVi: CORPORATE_LEGAL_INFO.registeredAddressVi as string | null,
+  registeredAddressEn: CORPORATE_LEGAL_INFO.registeredAddressEn as string | null,
   facebookUrl: '',
   hotelWebsiteUrl: '',
 } as const;

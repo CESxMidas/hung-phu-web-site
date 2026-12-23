@@ -10,12 +10,14 @@ import Link from 'next/link';
 import {
   type AboutPage,
   type Brand,
+  CORPORATE_LEGAL_INFO,
   DEFAULT_SITE_SETTINGS,
   type Locale,
   type SiteSettings,
   isRealContactNumber,
   isSafeHref,
 } from '@hungphu/shared';
+import { BusinessLinesSection } from '@/src/components/BusinessLinesSection';
 import { FadeInSection } from '@/src/components/FadeInSection';
 import { LazyGoogleMap } from '@/src/components/LazyGoogleMap';
 import { SafeBrandImage } from '@/src/components/SafeBrandImage';
@@ -92,7 +94,7 @@ export function AboutPageView({ locale, about, brands, settings }: AboutPageView
 
   const addressValue = locale === 'vi' ? settings.addressVi : settings.addressEn;
   const workingHoursValue = locale === 'vi' ? settings.workingHoursVi : settings.workingHoursEn;
-  const taxCodeValue = settings.taxCode?.trim() || DEFAULT_SITE_SETTINGS.taxCode;
+  const taxCodeValue = settings.taxCode?.trim() || CORPORATE_LEGAL_INFO.taxCode;
   const licenseValue =
     (locale === 'vi' ? settings.businessLicenseVi : settings.businessLicenseEn)?.trim() ||
     (locale === 'vi'
@@ -100,40 +102,103 @@ export function AboutPageView({ locale, about, brands, settings }: AboutPageView
       : DEFAULT_SITE_SETTINGS.businessLicenseEn);
   const registeredAddressValue =
     (locale === 'vi' ? settings.registeredAddressVi : settings.registeredAddressEn)?.trim() ||
-    addressValue;
+    (locale === 'vi'
+      ? CORPORATE_LEGAL_INFO.registeredAddressVi
+      : CORPORATE_LEGAL_INFO.registeredAddressEn);
+  const companyLegalName =
+    locale === 'vi' ? CORPORATE_LEGAL_INFO.fullNameVi : CORPORATE_LEGAL_INFO.fullNameEn;
+  const companyShortName =
+    locale === 'vi' ? CORPORATE_LEGAL_INFO.shortNameVi : CORPORATE_LEGAL_INFO.shortNameEn;
+  const legalFormValue =
+    locale === 'vi' ? CORPORATE_LEGAL_INFO.legalFormVi : CORPORATE_LEGAL_INFO.legalFormEn;
+  const charterCapitalCompact =
+    locale === 'vi'
+      ? CORPORATE_LEGAL_INFO.charterCapitalCompactVi
+      : CORPORATE_LEGAL_INFO.charterCapitalCompactEn;
+  const charterCapitalFull =
+    locale === 'vi' ? CORPORATE_LEGAL_INFO.charterCapitalVi : CORPORATE_LEGAL_INFO.charterCapitalEn;
+  const representativeTitle =
+    locale === 'vi'
+      ? CORPORATE_LEGAL_INFO.legalRepresentativeTitleVi
+      : CORPORATE_LEGAL_INFO.legalRepresentativeTitleEn;
+  const legalStatusValue =
+    locale === 'vi' ? CORPORATE_LEGAL_INFO.statusVi : CORPORATE_LEGAL_INFO.statusEn;
   const safeMapUrl = getSafeExternalUrl(settings.mapUrl);
   const safeHotelUrl = getSafeExternalUrl(settings.hotelWebsiteUrl);
   const embedMapUrl = buildGoogleMapsEmbedUrl(settings.mapUrl, addressValue, locale);
 
   return (
     <main className="bg-surface text-text-main">
-      {/* Khối 1: Editorial Hero */}
-      <section className="relative overflow-hidden bg-brand-primary">
-        <div className="relative min-h-[380px] w-full sm:min-h-[440px] lg:min-h-[500px]">
-          <SafeBrandImage
-            src={about.heroImageUrl}
-            fallbackSrc="/images/hung-phu-urban.webp"
-            alt={heroTitle}
-            priority
-            sizes="100vw"
-            className="object-cover"
-          />
-          <div
-            className="absolute inset-0 bg-gradient-to-t from-brand-primary/90 via-brand-primary/65 to-brand-primary/35"
-            aria-hidden="true"
-          />
+      {/* Khối 1: Editorial Corporate Profile Header (tách biệt hoàn toàn khỏi Hero Trang chủ) */}
+      <section className="border-b border-brand-primary/12 bg-surface-soft py-10 sm:py-14 lg:py-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-12">
+            <div className="min-w-0 lg:col-span-7">
+              <div className="flex items-center gap-3">
+                <span className="h-1 w-12 rounded-full bg-brand-accent" aria-hidden="true" />
+                <span className="text-sm font-semibold text-brand-primary">{dict.heroSlogan}</span>
+              </div>
 
-          <div className="relative z-10 mx-auto flex min-h-[380px] w-full max-w-7xl flex-col justify-end px-4 py-12 sm:min-h-[440px] sm:px-6 sm:py-16 lg:min-h-[500px] lg:px-8 lg:py-20">
-            <div className="max-w-2xl">
-              <span className="inline-flex items-center rounded-full bg-brand-accent px-3.5 py-1 text-xs font-semibold text-brand-primary">
-                {dict.heroSlogan}
-              </span>
-              <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl">
+              <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-brand-primary sm:text-4xl lg:text-5xl">
                 {heroTitle}
               </h1>
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/90 sm:text-base">
+              <p className="mt-4 max-w-2xl text-sm leading-relaxed text-text-main/85 sm:text-base">
                 {heroSubtitle}
               </p>
+
+              <div className="mt-7 grid grid-cols-2 gap-3 sm:gap-4">
+                <div className="rounded-xl border border-brand-primary/15 bg-surface px-4 py-3.5 shadow-2xs">
+                  <p className="text-xs font-medium text-text-main/70">{dict.taxCodeLabel}</p>
+                  <p className="mt-1 font-mono text-base font-bold text-brand-primary sm:text-lg">
+                    {taxCodeValue}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-brand-primary/15 bg-surface px-4 py-3.5 shadow-2xs">
+                  <p className="text-xs font-medium text-text-main/70">{dict.establishedLabel}</p>
+                  <p className="mt-1 text-base font-bold text-brand-primary sm:text-lg">
+                    {CORPORATE_LEGAL_INFO.establishedDate}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-brand-primary/15 bg-surface px-4 py-3.5 shadow-2xs">
+                  <p className="text-xs font-medium text-text-main/70">{dict.charterCapitalLabel}</p>
+                  <p className="mt-1 text-base font-bold text-brand-primary sm:text-lg">
+                    {charterCapitalCompact}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-brand-primary/15 bg-surface px-4 py-3.5 shadow-2xs">
+                  <p className="text-xs font-medium text-text-main/70">
+                    {dict.representativeLabel}
+                  </p>
+                  <p className="mt-1 text-base font-bold text-brand-primary sm:text-lg">
+                    {representativeTitle}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="min-w-0 lg:col-span-5">
+              <div className="overflow-hidden rounded-2xl border border-brand-primary/15 bg-surface p-2 shadow-sm">
+                <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-surface-soft">
+                  <SafeBrandImage
+                    src={about.heroImageUrl}
+                    fallbackSrc="/images/hung-phu-urban.webp"
+                    alt={heroTitle}
+                    priority
+                    sizes="(max-width: 1024px) 100vw, 42vw"
+                    className="object-cover"
+                  />
+                </div>
+                <div className="flex items-start gap-2 px-2 pt-3 pb-1 text-xs leading-relaxed text-text-main/80">
+                  <MapPin
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-primary"
+                    aria-hidden="true"
+                  />
+                  <span>{registeredAddressValue}</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -227,9 +292,12 @@ export function AboutPageView({ locale, about, brands, settings }: AboutPageView
         </FadeInSection>
       </section>
 
-      {/* Khối 4: Hệ sinh thái hiện tại & Định hướng mở rộng */}
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
-        <FadeInSection className="space-y-12">
+      {/* Khối 4: Lĩnh vực hoạt động (4 trụ cột + 22 ngành VSIC theo ĐKDN) */}
+      <BusinessLinesSection locale={locale} />
+
+      {/* Khối 5: Hệ sinh thái hiện tại & Định hướng mở rộng */}
+      <section className="border-t border-brand-primary/10 bg-surface-soft/35 py-14 sm:py-16">
+        <FadeInSection className="mx-auto max-w-7xl space-y-12 px-4 sm:px-6 lg:px-8">
           <div>
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
@@ -417,11 +485,16 @@ export function AboutPageView({ locale, about, brands, settings }: AboutPageView
                 </li>
               </ul>
 
-              <div className="rounded-xl border border-brand-primary/15 bg-surface p-4 text-xs sm:text-sm space-y-1.5">
+              <div className="space-y-2 rounded-xl border border-brand-primary/15 bg-surface p-4 text-xs sm:text-sm">
                 <p className="font-semibold text-brand-primary">{dict.legalTitle}</p>
                 <p className="text-text-main">
-                  <span className="font-medium">{dict.companyNameLabel}:</span>{' '}
-                  {fullDict.footer.companyName}
+                  <span className="font-medium">{dict.companyNameLabel}:</span> {companyLegalName}
+                </p>
+                <p className="text-text-main">
+                  <span className="font-medium">{dict.shortNameLabel}:</span> {companyShortName}
+                </p>
+                <p className="text-text-main">
+                  <span className="font-medium">{dict.legalFormLabel}:</span> {legalFormValue}
                 </p>
                 {taxCodeValue ? (
                   <p className="text-text-main">
@@ -436,6 +509,17 @@ export function AboutPageView({ locale, about, brands, settings }: AboutPageView
                     <span className="font-medium">{dict.licenseLabel}:</span> {licenseValue}
                   </p>
                 ) : null}
+                <p className="text-text-main">
+                  <span className="font-medium">{dict.charterCapitalLabel}:</span>{' '}
+                  {charterCapitalFull}
+                </p>
+                <p className="text-text-main">
+                  <span className="font-medium">{dict.representativeLabel}:</span>{' '}
+                  {CORPORATE_LEGAL_INFO.legalRepresentative}
+                </p>
+                <p className="text-text-main">
+                  <span className="font-medium">{dict.statusLabel}:</span> {legalStatusValue}
+                </p>
                 <p className="text-text-main">
                   <span className="font-medium">{dict.registeredAddressLabel}:</span>{' '}
                   {registeredAddressValue}
