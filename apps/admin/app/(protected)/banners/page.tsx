@@ -1,10 +1,10 @@
 'use client';
 
 import {
+  ArchiveRestore,
   ArrowDown,
   ArrowUp,
-  CalendarClock,
-  Clock3,
+  ClipboardCheck,
   ExternalLink,
   Eye,
   EyeOff,
@@ -12,76 +12,37 @@ import {
   Pencil,
   Plus,
   Search,
+  Send,
   Trash2,
   X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { Banner } from '@hungphu/shared';
+import { useAdminSession } from '@/components/AdminSessionProvider';
 import { TableSkeleton } from '@/components/ui/Skeletons';
+import {
+  ContentReviewModal,
+  type ContentReviewTarget,
+} from '@/components/workflow/ContentReviewModal';
+import {
+  SubmitReviewModal,
+  type SubmitReviewTarget,
+} from '@/components/workflow/SubmitReviewModal';
+import {
+  WorkflowAlertBanner,
+  WorkflowFilterTabs,
+  WorkflowStatusBadge,
+  type WorkflowTabKey,
+  classifyWorkflowItem,
+  computeWorkflowTabCounts,
+} from '@/components/workflow/workflow-ui';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { usePageTitle } from '@/lib/use-page-title';
-import { formatVnDateTime, formatVnShortDateTime } from '@/lib/vn-datetime';
-
-type BannerComputedStatus = 'VISIBLE' | 'SCHEDULED' | 'EXPIRED' | 'HIDDEN';
-type StatusFilter = 'ALL' | BannerComputedStatus;
-
-function getBannerStatus(item: Banner): BannerComputedStatus {
-  if (!item.isActive) {
-    return 'HIDDEN';
-  }
-  const now = Date.now();
-  if (item.startAt) {
-    const startMs = new Date(item.startAt).getTime();
-    if (!Number.isNaN(startMs) && startMs > now) {
-      return 'SCHEDULED';
-    }
-  }
-  if (item.endAt) {
-    const endMs = new Date(item.endAt).getTime();
-    if (!Number.isNaN(endMs) && endMs <= now) {
-      return 'EXPIRED';
-    }
-  }
-  return 'VISIBLE';
-}
-
-function StatusBadge({ item }: { item: Banner }) {
-  const status = getBannerStatus(item);
-  if (status === 'VISIBLE') {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-brand-primary/10 px-2.5 py-1 text-xs font-semibold text-brand-primary">
-        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-        Đang hiển thị
-      </span>
-    );
-  }
-  if (status === 'SCHEDULED') {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">
-        <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
-        Hẹn lịch ({formatVnShortDateTime(item.startAt)})
-      </span>
-    );
-  }
-  if (status === 'EXPIRED') {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-800">
-        <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
-        Đã hết hạn
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-text-main/10 px-2.5 py-1 text-xs font-semibold text-text-main/75">
-      <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-      Đang ẩn
-    </span>
-  );
-}
+import { formatVnDateTime } from '@/lib/vn-datetime';
 
 function ModeBadge({ displayMode }: { displayMode: Banner['displayMode'] }) {
   if (displayMode === 'IMAGE_ONLY') {
@@ -101,45 +62,64 @@ function ModeBadge({ displayMode }: { displayMode: Banner['displayMode'] }) {
 export default function BannersPage() {
   usePageTitle('Quản lý Banner');
   const router = useRouter();
+  const { user } = useAdminSession();
+  const isAdmin = user.role === 'ADMIN';
+
   const [items, setItems] = useState<Banner[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+  const [statusFilter, setStatusFilter] = useState<WorkflowTabKey>('ALL');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [reordering, setReordering] = useState(false);
   const [previewTarget, setPreviewTarget] = useState<Banner | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<ContentReviewTarget | null>(null);
+  const [submitTarget, setSubmitTarget] = useState<SubmitReviewTarget | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Banner | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const loadData = useCallback(async (): Promise<void> => {
+    try {
+      const data = await apiFetch<Banner[]>('/admin/banners');
+      setItems(data);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        router.replace('/login');
+        return;
+      }
+      setErrorMessage(
+        error instanceof ApiError ? error.message : 'Không thể tải danh sách Banner.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [router]);
+
   useEffect(() => {
     let active = true;
-
-    async function loadData(): Promise<void> {
+    async function init() {
       try {
         const data = await apiFetch<Banner[]>('/admin/banners');
         if (active) {
           setItems(data);
         }
       } catch (error) {
-        if (!active) {
-          return;
-        }
         if (error instanceof ApiError && error.status === 401) {
           router.replace('/login');
           return;
         }
-        setErrorMessage(
-          error instanceof ApiError ? error.message : 'Không thể tải danh sách Banner.'
-        );
+        if (active) {
+          setErrorMessage(
+            error instanceof ApiError ? error.message : 'Không thể tải danh sách Banner.'
+          );
+        }
       } finally {
         if (active) {
           setLoading(false);
         }
       }
     }
-
-    void loadData();
+    void init();
     return () => {
       active = false;
     };
@@ -161,20 +141,12 @@ export default function BannersPage() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [deleteTarget, deleting, previewTarget]);
 
-  const counts = useMemo(() => {
-    return {
-      ALL: items.length,
-      VISIBLE: items.filter((b) => getBannerStatus(b) === 'VISIBLE').length,
-      SCHEDULED: items.filter((b) => getBannerStatus(b) === 'SCHEDULED').length,
-      EXPIRED: items.filter((b) => getBannerStatus(b) === 'EXPIRED').length,
-      HIDDEN: items.filter((b) => getBannerStatus(b) === 'HIDDEN').length,
-    };
-  }, [items]);
+  const counts = useMemo(() => computeWorkflowTabCounts(items), [items]);
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return items.filter((item) => {
-      if (statusFilter !== 'ALL' && getBannerStatus(item) !== statusFilter) {
+      if (statusFilter !== 'ALL' && classifyWorkflowItem(item) !== statusFilter) {
         return false;
       }
       if (!q) {
@@ -188,10 +160,28 @@ export default function BannersPage() {
     });
   }, [items, searchQuery, statusFilter]);
 
+  function canEditItem(item: Banner): boolean {
+    if (isAdmin) return true;
+    if (item.status === 'PUBLISHED') return false;
+    return !item.createdById || item.createdById === user.id;
+  }
+
+  function canDeleteItem(item: Banner): boolean {
+    if (isAdmin) return true;
+    if (item.status !== 'DRAFT' && item.status !== 'REJECTED') return false;
+    return !item.createdById || item.createdById === user.id;
+  }
+
+  function canWithdrawItem(item: Banner): boolean {
+    if (isAdmin) return false;
+    if (item.status !== 'PENDING_REVIEW') return false;
+    return !item.createdById || item.createdById === user.id;
+  }
+
   async function handleQuickToggle(item: Banner): Promise<void> {
     setBusyId(item.id);
     try {
-      const updated = await apiFetch<Banner>(`/admin/banners/${item.id}`, {
+      const updated = await apiFetch<Banner>(`/admin/banners/${item.id}/visibility`, {
         method: 'PATCH',
         body: JSON.stringify({ isActive: !item.isActive }),
       });
@@ -203,6 +193,26 @@ export default function BannersPage() {
       );
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : 'Không thể đổi trạng thái Banner.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleUnpublish(item: Banner): Promise<void> {
+    setBusyId(item.id);
+    try {
+      const updated = await apiFetch<Banner>(`/admin/banners/${item.id}/unpublish`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      setItems((prev) => prev.map((entry) => (entry.id === updated.id ? updated : entry)));
+      toast.success(
+        isAdmin
+          ? `Đã gỡ Banner "${item.titleVi}" về Nháp.`
+          : `Đã thu hồi Banner "${item.titleVi}" về Nháp.`
+      );
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : 'Không thể chuyển về Nháp.');
     } finally {
       setBusyId(null);
     }
@@ -266,15 +276,7 @@ export default function BannersPage() {
     }
   }
 
-  const tabs: Array<{ value: StatusFilter; label: string }> = [
-    { value: 'ALL', label: `Tất cả (${counts.ALL})` },
-    { value: 'VISIBLE', label: `Đang hiển thị (${counts.VISIBLE})` },
-    { value: 'SCHEDULED', label: `Hẹn lịch (${counts.SCHEDULED})` },
-    { value: 'EXPIRED', label: `Đã hết hạn (${counts.EXPIRED})` },
-    { value: 'HIDDEN', label: `Đang ẩn (${counts.HIDDEN})` },
-  ];
-
-  const canReorder = statusFilter === 'ALL' && searchQuery.trim() === '';
+  const canReorder = isAdmin && statusFilter === 'ALL' && searchQuery.trim() === '';
 
   return (
     <div className="space-y-6">
@@ -295,30 +297,15 @@ export default function BannersPage() {
         </Link>
       </div>
 
-      <div className="flex flex-col gap-3 rounded-2xl border border-brand-primary/12 bg-surface p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Lọc trạng thái Banner">
-          {tabs.map((tab) => {
-            const active = statusFilter === tab.value;
-            return (
-              <button
-                key={tab.value}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setStatusFilter(tab.value)}
-                className={`min-h-11 cursor-pointer rounded-xl px-3.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? 'bg-brand-primary text-white shadow-sm'
-                    : 'bg-surface-soft text-text-main/80 hover:bg-brand-primary/10 hover:text-brand-primary'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+      <div className="flex flex-col gap-3 rounded-2xl border border-brand-primary/12 bg-surface p-4 shadow-sm xl:flex-row xl:items-center xl:justify-between">
+        <WorkflowFilterTabs
+          activeTab={statusFilter}
+          onChange={setStatusFilter}
+          counts={counts}
+          includeExpired
+        />
 
-        <div className="relative w-full lg:max-w-xs">
+        <div className="relative w-full xl:max-w-xs">
           <Search
             className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-text-main/50"
             aria-hidden="true"
@@ -368,7 +355,7 @@ export default function BannersPage() {
         </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-brand-primary/12 bg-surface shadow-sm">
-          <table className="w-full min-w-[920px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[960px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-brand-primary/10 bg-surface-soft/75 text-xs font-semibold uppercase tracking-wide text-text-main/70">
                 <th className="px-4 py-3.5">Thứ tự</th>
@@ -382,6 +369,7 @@ export default function BannersPage() {
             <tbody className="divide-y divide-brand-primary/10">
               {filteredItems.map((item, idx) => {
                 const isBusy = busyId === item.id;
+                const isEditable = canEditItem(item);
                 return (
                   <motion.tr
                     key={item.id}
@@ -454,16 +442,16 @@ export default function BannersPage() {
                     </td>
 
                     <td className="px-4 py-3 align-middle">
-                      <div className="flex flex-col items-start gap-2">
-                        <StatusBadge item={item} />
-                        <button
-                          type="button"
-                          onClick={() => void handleQuickToggle(item)}
-                          disabled={isBusy}
-                          className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-brand-primary/20 px-2.5 text-xs font-semibold text-brand-primary hover:bg-brand-primary/10 disabled:cursor-not-allowed disabled:opacity-60"
-                        >
-                          {item.isActive ? 'Tắt nhanh' : 'Bật hiển thị'}
-                        </button>
+                      <div className="flex flex-col items-start gap-1">
+                        <WorkflowStatusBadge
+                          item={item}
+                          reviewExpiresAt={item.reviewExpiresAt}
+                        />
+                        {item.status === 'DRAFT' && item.autoReturnedReason ? (
+                          <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-950">
+                            Tự trả về nháp
+                          </span>
+                        ) : null}
                       </div>
                     </td>
 
@@ -489,22 +477,113 @@ export default function BannersPage() {
                     </td>
 
                     <td className="px-4 py-3 text-right align-middle">
-                      <div className="inline-flex items-center justify-end gap-2">
-                        <Link
-                          href={`/banners/${item.id}`}
-                          className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-brand-primary/20 px-3.5 text-xs font-semibold text-brand-primary hover:bg-brand-primary/10"
-                        >
-                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Sửa</span>
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(item)}
-                          aria-label={`Xóa Banner ${item.titleVi}`}
-                          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-red-200 px-3 text-xs font-semibold text-red-700 hover:bg-red-50"
-                        >
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        </button>
+                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                        {isAdmin && item.status === 'PENDING_REVIEW' ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setReviewTarget({
+                                resourceType: 'BANNER',
+                                id: item.id,
+                                titleVi: item.titleVi,
+                                titleEn: item.titleEn,
+                                authorName: item.createdBy?.fullName,
+                                proposedAt: item.startAt,
+                                reviewExpiresAt: item.reviewExpiresAt,
+                              })
+                            }
+                            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-brand-secondary/10 px-3 text-xs font-semibold text-brand-secondary hover:bg-brand-secondary/20"
+                          >
+                            <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Duyệt</span>
+                          </button>
+                        ) : null}
+
+                        {isEditable && (item.status === 'DRAFT' || item.status === 'REJECTED') ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSubmitTarget({
+                                resourceType: 'BANNER',
+                                id: item.id,
+                                titleVi: item.titleVi,
+                                proposedAt: item.startAt,
+                              })
+                            }
+                            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-amber-100 px-3 text-xs font-semibold text-amber-950 hover:bg-amber-200"
+                          >
+                            <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Gửi duyệt</span>
+                          </button>
+                        ) : null}
+
+                        {isAdmin && item.status === 'PUBLISHED' ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => void handleQuickToggle(item)}
+                              disabled={isBusy}
+                              className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-xl border border-brand-primary/20 px-3 text-xs font-semibold text-brand-primary hover:bg-brand-primary/10 disabled:opacity-60"
+                            >
+                              {item.isActive ? (
+                                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                              ) : (
+                                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                              <span>{item.isActive ? 'Ẩn' : 'Hiện'}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleUnpublish(item)}
+                              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                            >
+                              <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Gỡ về nháp</span>
+                            </button>
+                          </>
+                        ) : canWithdrawItem(item) ? (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleUnpublish(item)}
+                            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                          >
+                            <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Thu hồi</span>
+                          </button>
+                        ) : null}
+
+                        {isEditable ? (
+                          <Link
+                            href={`/banners/${item.id}`}
+                            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-brand-primary/20 px-3 text-xs font-semibold text-brand-primary hover:bg-brand-primary/10"
+                          >
+                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Sửa</span>
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewTarget(item)}
+                            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-brand-primary/20 px-3 text-xs font-semibold text-brand-primary hover:bg-surface-soft"
+                          >
+                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Xem</span>
+                          </button>
+                        )}
+
+                        {canDeleteItem(item) ? (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(item)}
+                            aria-label={`Xóa Banner ${item.titleVi}`}
+                            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-red-200 px-3 text-xs font-semibold text-red-700 hover:bg-red-50"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        ) : null}
                       </div>
                     </td>
                   </motion.tr>
@@ -528,7 +607,10 @@ export default function BannersPage() {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <ModeBadge displayMode={previewTarget.displayMode} />
-                  <StatusBadge item={previewTarget} />
+                  <WorkflowStatusBadge
+                    item={previewTarget}
+                    reviewExpiresAt={previewTarget.reviewExpiresAt}
+                  />
                 </div>
                 <h2
                   id="banner-preview-title"
@@ -549,6 +631,14 @@ export default function BannersPage() {
             </div>
 
             <div className="mt-5 space-y-5">
+              <WorkflowAlertBanner
+                status={previewTarget.status}
+                rejectionReason={previewTarget.rejectionReason}
+                autoReturnedReason={previewTarget.autoReturnedReason}
+                reviewExpiresAt={previewTarget.reviewExpiresAt}
+                proposedAt={previewTarget.startAt}
+              />
+
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-text-main/60">
@@ -643,17 +733,35 @@ export default function BannersPage() {
               >
                 Đóng
               </button>
-              <Link
-                href={`/banners/${previewTarget.id}`}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-primary px-5 text-sm font-semibold text-white hover:bg-brand-primary/90"
-              >
-                <Pencil className="h-4 w-4" aria-hidden="true" />
-                <span>Chỉnh sửa Banner</span>
-              </Link>
+              {canEditItem(previewTarget) ? (
+                <Link
+                  href={`/banners/${previewTarget.id}`}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-primary px-5 text-sm font-semibold text-white hover:bg-brand-primary/90"
+                >
+                  <Pencil className="h-4 w-4" aria-hidden="true" />
+                  <span>Chỉnh sửa Banner</span>
+                </Link>
+              ) : null}
             </div>
           </div>
         </div>
       ) : null}
+
+      <ContentReviewModal
+        target={reviewTarget}
+        onClose={() => setReviewTarget(null)}
+        onCompleted={() => {
+          void loadData();
+        }}
+      />
+
+      <SubmitReviewModal
+        target={submitTarget}
+        onClose={() => setSubmitTarget(null)}
+        onSubmitted={() => {
+          void loadData();
+        }}
+      />
 
       {/* Modal xác nhận xóa mềm */}
       {deleteTarget ? (

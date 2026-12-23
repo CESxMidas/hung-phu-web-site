@@ -38,7 +38,10 @@ const ACTION_LABELS: Record<string, string> = {
   REJECT: 'Từ chối',
   REJECT_DRAFT: 'Từ chối bản sửa',
   RETURN_TO_DRAFT: 'Trả về nháp',
-  UNPUBLISH: 'Gỡ bài',
+  AUTO_EXPIRE_TO_DRAFT: 'Hệ thống tự trả về nháp (quá hạn)',
+  UNPUBLISH: 'Gỡ bài / Thu hồi',
+  HIDE: 'Tạm ẩn trên web',
+  SHOW: 'Hiển thị lại trên web',
   RESTORE: 'Khôi phục phiên bản',
   SOFT_DELETE: 'Xóa mềm',
 };

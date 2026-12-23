@@ -1,127 +1,192 @@
 'use client';
 
 import {
+  ArchiveRestore,
   ArrowDown,
   ArrowUp,
   CalendarClock,
+  ClipboardCheck,
   ExternalLink,
   Eye,
+  EyeOff,
   Globe,
   Pencil,
   Plus,
   Search,
+  Send,
   Trash2,
   X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { Brand } from '@hungphu/shared';
+import { useAdminSession } from '@/components/AdminSessionProvider';
 import { TableSkeleton } from '@/components/ui/Skeletons';
+import {
+  ContentReviewModal,
+  type ContentReviewTarget,
+} from '@/components/workflow/ContentReviewModal';
+import {
+  SubmitReviewModal,
+  type SubmitReviewTarget,
+} from '@/components/workflow/SubmitReviewModal';
+import {
+  WorkflowAlertBanner,
+  WorkflowFilterTabs,
+  WorkflowStatusBadge,
+  type WorkflowTabKey,
+  classifyWorkflowItem,
+  computeWorkflowTabCounts,
+} from '@/components/workflow/workflow-ui';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { usePageTitle } from '@/lib/use-page-title';
-import {
-  formatVnDateTime,
-  formatVnShortDateTime,
-  isFutureDate,
-} from '@/lib/vn-datetime';
+import { formatVnDateTime } from '@/lib/vn-datetime';
 
 const WEB_BASE_URL = (process.env.NEXT_PUBLIC_WEB_URL ?? 'http://localhost:3000').replace(
   /\/+$/,
   ''
 );
 
-function getEcosystemStatus(item: Brand): 'VISIBLE' | 'SCHEDULED' | 'HIDDEN' {
-  if (!item.isActive) {
-    return 'HIDDEN';
-  }
-  if (isFutureDate(item.scheduledAt)) {
-    return 'SCHEDULED';
-  }
-  return 'VISIBLE';
-}
-
 export default function EcosystemsPage() {
   usePageTitle('Hệ sinh thái');
   const router = useRouter();
+  const { user } = useAdminSession();
+  const isAdmin = user.role === 'ADMIN';
+
   const [items, setItems] = useState<Brand[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<WorkflowTabKey>('ALL');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [reordering, setReordering] = useState(false);
   const [previewTarget, setPreviewTarget] = useState<Brand | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<ContentReviewTarget | null>(null);
+  const [submitTarget, setSubmitTarget] = useState<SubmitReviewTarget | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Brand | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const loadData = useCallback(async (): Promise<void> => {
+    try {
+      const data = await apiFetch<Brand[]>('/admin/brands');
+      setItems(data);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        router.replace('/login');
+        return;
+      }
+      setErrorMessage(
+        error instanceof ApiError ? error.message : 'Không thể tải danh sách Hệ sinh thái.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [router]);
+
   useEffect(() => {
     let active = true;
-
-    async function loadData(): Promise<void> {
+    async function init() {
       try {
         const data = await apiFetch<Brand[]>('/admin/brands');
         if (active) {
           setItems(data);
         }
       } catch (error) {
-        if (!active) {
-          return;
-        }
         if (error instanceof ApiError && error.status === 401) {
           router.replace('/login');
           return;
         }
-        setErrorMessage(
-          error instanceof ApiError ? error.message : 'Không thể tải danh sách Hệ sinh thái.'
-        );
+        if (active) {
+          setErrorMessage(
+            error instanceof ApiError ? error.message : 'Không thể tải danh sách Hệ sinh thái.'
+          );
+        }
       } finally {
         if (active) {
           setLoading(false);
         }
       }
     }
-
-    void loadData();
-
+    void init();
     return () => {
       active = false;
     };
   }, [router]);
 
+  const counts = useMemo(() => computeWorkflowTabCounts(items), [items]);
+
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) {
-      return items;
-    }
-    return items.filter(
-      (item) =>
+    return items.filter((item) => {
+      if (statusFilter !== 'ALL' && classifyWorkflowItem(item) !== statusFilter) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      return (
         item.nameVi.toLowerCase().includes(q) ||
         item.nameEn.toLowerCase().includes(q) ||
         item.slug.toLowerCase().includes(q)
-    );
-  }, [items, searchQuery]);
+      );
+    });
+  }, [items, searchQuery, statusFilter]);
+
+  function canEditItem(item: Brand): boolean {
+    if (isAdmin) return true;
+    if (item.status === 'PUBLISHED') return false;
+    return !item.createdById || item.createdById === user.id;
+  }
+
+  function canDeleteItem(item: Brand): boolean {
+    if (isAdmin) return true;
+    if (item.status !== 'DRAFT' && item.status !== 'REJECTED') return false;
+    return !item.createdById || item.createdById === user.id;
+  }
+
+  function canWithdrawItem(item: Brand): boolean {
+    if (isAdmin) return false;
+    if (item.status !== 'PENDING_REVIEW') return false;
+    return !item.createdById || item.createdById === user.id;
+  }
 
   async function handleToggleActive(item: Brand): Promise<void> {
     setBusyId(item.id);
-    const currentStatus = getEcosystemStatus(item);
-    const nextIsActive = currentStatus === 'HIDDEN';
-
+    const nextIsActive = !item.isActive;
     try {
-      const updated = await apiFetch<Brand>(`/admin/brands/${item.id}`, {
+      const updated = await apiFetch<Brand>(`/admin/brands/${item.id}/visibility`, {
         method: 'PATCH',
-        body: JSON.stringify({
-          isActive: nextIsActive,
-          scheduledAt: null,
-        }),
+        body: JSON.stringify({ isActive: nextIsActive }),
       });
       setItems((prev) => prev.map((entry) => (entry.id === item.id ? updated : entry)));
       toast.success(
-        nextIsActive ? `Đã hiển thị "${item.nameVi}" ngay trên website.` : `Đã ẩn "${item.nameVi}".`
+        nextIsActive ? `Đã hiển thị "${item.nameVi}" trên website.` : `Đã tạm ẩn "${item.nameVi}".`
       );
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : 'Không thể đổi trạng thái hiển thị.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleUnpublish(item: Brand): Promise<void> {
+    setBusyId(item.id);
+    try {
+      const updated = await apiFetch<Brand>(`/admin/brands/${item.id}/unpublish`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      setItems((prev) => prev.map((entry) => (entry.id === item.id ? updated : entry)));
+      toast.success(
+        isAdmin
+          ? `Đã gỡ "${item.nameVi}" về Nháp.`
+          : `Đã thu hồi "${item.nameVi}" về Nháp.`
+      );
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : 'Không thể chuyển về Nháp.');
     } finally {
       setBusyId(null);
     }
@@ -186,56 +251,120 @@ export default function EcosystemsPage() {
     }
   }
 
-  const isFiltered = searchQuery.trim().length > 0;
+  const isFiltered = searchQuery.trim().length > 0 || statusFilter !== 'ALL';
 
-  function renderStatusButton(item: Brand) {
-    const status = getEcosystemStatus(item);
-
-    if (status === 'SCHEDULED') {
-      return (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={true}
-          disabled={busyId === item.id}
-          onClick={() => void handleToggleActive(item)}
-          title="Bấm để chuyển sang Đang ẩn"
-          className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-blue-50 px-3 text-xs font-semibold text-brand-secondary transition-colors hover:bg-blue-100"
-        >
-          <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>Hẹn giờ ({formatVnShortDateTime(item.scheduledAt)} VN)</span>
-        </button>
-      );
-    }
-
-    if (status === 'VISIBLE') {
-      return (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={true}
-          disabled={busyId === item.id}
-          onClick={() => void handleToggleActive(item)}
-          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-emerald-50 px-3 text-xs font-semibold text-brand-primary transition-colors hover:bg-emerald-100"
-        >
-          <span className="h-2.5 w-2.5 rounded-full bg-brand-primary" />
-          <span>Đang hiển thị</span>
-        </button>
-      );
-    }
-
+  function renderActionButtons(item: Brand) {
+    const isBusy = busyId === item.id;
+    const isOwnEditable = canEditItem(item);
     return (
-      <button
-        type="button"
-        role="switch"
-        aria-checked={false}
-        disabled={busyId === item.id}
-        onClick={() => void handleToggleActive(item)}
-        className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-surface-soft px-3 text-xs font-semibold text-text-main/70 transition-colors hover:bg-brand-primary/10"
-      >
-        <span className="h-2.5 w-2.5 rounded-full bg-text-main/40" />
-        <span>Đang ẩn</span>
-      </button>
+      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+        {isAdmin && item.status === 'PENDING_REVIEW' ? (
+          <button
+            type="button"
+            onClick={() =>
+              setReviewTarget({
+                resourceType: 'BRAND',
+                id: item.id,
+                titleVi: item.nameVi,
+                titleEn: item.nameEn,
+                authorName: item.createdBy?.fullName,
+                proposedAt: item.scheduledAt,
+                reviewExpiresAt: item.reviewExpiresAt,
+              })
+            }
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-brand-secondary/10 px-3 text-xs font-semibold text-brand-secondary hover:bg-brand-secondary/20"
+          >
+            <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Duyệt</span>
+          </button>
+        ) : null}
+
+        {isOwnEditable && (item.status === 'DRAFT' || item.status === 'REJECTED') ? (
+          <button
+            type="button"
+            onClick={() =>
+              setSubmitTarget({
+                resourceType: 'BRAND',
+                id: item.id,
+                titleVi: item.nameVi,
+                proposedAt: item.scheduledAt,
+              })
+            }
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-amber-100 px-3 text-xs font-semibold text-amber-950 hover:bg-amber-200"
+          >
+            <Send className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Gửi duyệt</span>
+          </button>
+        ) : null}
+
+        {isAdmin && item.status === 'PUBLISHED' ? (
+          <>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => void handleToggleActive(item)}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-brand-primary/20 px-3 text-xs font-semibold text-brand-primary hover:bg-surface-soft disabled:opacity-50"
+            >
+              {item.isActive ? (
+                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{item.isActive ? 'Ẩn' : 'Hiện'}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => void handleUnpublish(item)}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+            >
+              <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Gỡ về nháp</span>
+            </button>
+          </>
+        ) : canWithdrawItem(item) ? (
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => void handleUnpublish(item)}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+          >
+            <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Thu hồi</span>
+          </button>
+        ) : null}
+
+        {isOwnEditable ? (
+          <Link
+            href={`/ecosystems/${item.id}`}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-brand-primary/20 px-3 text-xs font-semibold text-brand-primary transition-colors hover:bg-surface-soft"
+          >
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Sửa</span>
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setPreviewTarget(item)}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-brand-primary/20 px-3 text-xs font-semibold text-brand-primary hover:bg-surface-soft"
+          >
+            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Xem</span>
+          </button>
+        )}
+
+        {canDeleteItem(item) ? (
+          <button
+            type="button"
+            onClick={() => setDeleteTarget(item)}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-red-200 px-3 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Xóa</span>
+          </button>
+        ) : null}
+      </div>
     );
   }
 
@@ -259,8 +388,14 @@ export default function EcosystemsPage() {
           </Link>
         </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative w-full sm:max-w-sm">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <WorkflowFilterTabs
+            activeTab={statusFilter}
+            onChange={setStatusFilter}
+            counts={counts}
+          />
+
+          <div className="relative w-full xl:max-w-xs">
             <Search
               className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-main/50"
               aria-hidden="true"
@@ -273,9 +408,6 @@ export default function EcosystemsPage() {
               className="min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface pl-10 pr-3.5 text-sm text-text-main focus:border-brand-primary focus:outline-none"
             />
           </div>
-          <p className="text-xs text-text-main/65">
-            Tổng cộng: <strong className="text-brand-primary">{items.length}</strong> đơn vị
-          </p>
         </div>
 
         {errorMessage ? (
@@ -291,7 +423,7 @@ export default function EcosystemsPage() {
           <div className="rounded-2xl border border-brand-primary/12 bg-surface p-10 text-center">
             <p className="text-sm font-medium text-text-main">
               {isFiltered
-                ? 'Không tìm thấy Hệ sinh thái nào khớp từ khóa.'
+                ? 'Không tìm thấy Hệ sinh thái nào khớp bộ lọc.'
                 : 'Chưa có Hệ sinh thái nào.'}
             </p>
           </div>
@@ -329,48 +461,33 @@ export default function EcosystemsPage() {
                   </button>
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-brand-primary/10 pt-3">
-                    {renderStatusButton(item)}
+                    <WorkflowStatusBadge item={item} reviewExpiresAt={item.reviewExpiresAt} />
+                    {isAdmin && !isFiltered ? (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={idx === 0 || reordering}
+                          onClick={() => void handleMove(idx, -1)}
+                          aria-label={`Đưa ${item.nameVi} lên`}
+                          className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-brand-primary/15 text-text-main/75 hover:bg-surface-soft disabled:opacity-35"
+                        >
+                          <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === items.length - 1 || reordering}
+                          onClick={() => void handleMove(idx, 1)}
+                          aria-label={`Đưa ${item.nameVi} xuống`}
+                          className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-brand-primary/15 text-text-main/75 hover:bg-surface-soft disabled:opacity-35"
+                        >
+                          <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
 
-                    <div className="flex items-center gap-1.5">
-                      {!isFiltered ? (
-                        <>
-                          <button
-                            type="button"
-                            disabled={idx === 0 || reordering}
-                            onClick={() => void handleMove(idx, -1)}
-                            aria-label={`Đưa ${item.nameVi} lên`}
-                            className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-brand-primary/15 text-text-main/75 hover:bg-surface-soft disabled:opacity-35"
-                          >
-                            <ArrowUp className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={idx === items.length - 1 || reordering}
-                            onClick={() => void handleMove(idx, 1)}
-                            aria-label={`Đưa ${item.nameVi} xuống`}
-                            className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-brand-primary/15 text-text-main/75 hover:bg-surface-soft disabled:opacity-35"
-                          >
-                            <ArrowDown className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        </>
-                      ) : null}
-
-                      <Link
-                        href={`/ecosystems/${item.id}`}
-                        className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-brand-primary/20 px-3 text-xs font-semibold text-brand-primary hover:bg-surface-soft"
-                      >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Sửa</span>
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTarget(item)}
-                        className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-red-200 px-3 text-xs font-semibold text-red-700 hover:bg-red-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Xóa</span>
-                      </button>
-                    </div>
+                  <div className="mt-3 flex flex-wrap justify-end gap-1.5 border-t border-brand-primary/10 pt-3">
+                    {renderActionButtons(item)}
                   </div>
                 </motion.article>
               ))}
@@ -378,12 +495,12 @@ export default function EcosystemsPage() {
 
             {/* Desktop Table View (>= 768px) */}
             <div className="hidden overflow-x-auto rounded-2xl border border-brand-primary/12 bg-surface shadow-sm md:block">
-              <table className="w-full min-w-[780px] border-collapse text-left text-sm">
+              <table className="w-full min-w-[900px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-brand-primary/10 bg-surface-soft/75 text-xs font-semibold text-text-main/70">
                     <th className="px-4 py-3.5">Thứ tự</th>
                     <th className="px-4 py-3.5">Hệ sinh thái (bấm xem nhanh)</th>
-                    <th className="px-4 py-3.5">Slug & Liên kết</th>
+                    <th className="px-4 py-3.5">Slug &amp; Liên kết</th>
                     <th className="px-4 py-3.5">Trạng thái</th>
                     <th className="px-4 py-3.5 text-right">Thao tác</th>
                   </tr>
@@ -401,7 +518,7 @@ export default function EcosystemsPage() {
                           <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-surface-soft font-mono text-xs font-semibold text-brand-primary">
                             {item.sortOrder}
                           </span>
-                          {!isFiltered ? (
+                          {isAdmin && !isFiltered ? (
                             <div className="flex items-center gap-1">
                               <button
                                 type="button"
@@ -449,6 +566,11 @@ export default function EcosystemsPage() {
                               />
                             </p>
                             <p className="truncate text-xs text-text-main/70">{item.nameEn}</p>
+                            {item.createdBy ? (
+                              <p className="mt-0.5 truncate text-[11px] text-text-main/55">
+                                Tạo bởi: {item.createdBy.fullName}
+                              </p>
+                            ) : null}
                           </div>
                         </button>
                       </td>
@@ -470,26 +592,22 @@ export default function EcosystemsPage() {
                         )}
                       </td>
 
-                      <td className="px-4 py-3.5 align-middle">{renderStatusButton(item)}</td>
+                      <td className="px-4 py-3.5 align-middle">
+                        <div className="flex flex-col items-start gap-1">
+                          <WorkflowStatusBadge
+                            item={item}
+                            reviewExpiresAt={item.reviewExpiresAt}
+                          />
+                          {item.status === 'DRAFT' && item.autoReturnedReason ? (
+                            <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-950">
+                              Tự trả về nháp
+                            </span>
+                          ) : null}
+                        </div>
+                      </td>
 
                       <td className="px-4 py-3.5 text-right align-middle">
-                        <div className="inline-flex items-center gap-2">
-                          <Link
-                            href={`/ecosystems/${item.id}`}
-                            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-brand-primary/20 px-3 text-xs font-semibold text-brand-primary transition-colors hover:bg-surface-soft"
-                          >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Sửa</span>
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget(item)}
-                            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-red-200 px-3 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Xóa</span>
-                          </button>
-                        </div>
+                        {renderActionButtons(item)}
                       </td>
                     </motion.tr>
                   ))}
@@ -528,6 +646,14 @@ export default function EcosystemsPage() {
             </div>
 
             <div className="space-y-5 p-6">
+              <WorkflowAlertBanner
+                status={previewTarget.status}
+                rejectionReason={previewTarget.rejectionReason}
+                autoReturnedReason={previewTarget.autoReturnedReason}
+                reviewExpiresAt={previewTarget.reviewExpiresAt}
+                proposedAt={previewTarget.scheduledAt}
+              />
+
               <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-brand-primary/12 bg-surface-soft">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -561,21 +687,16 @@ export default function EcosystemsPage() {
               ) : null}
 
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                {getEcosystemStatus(previewTarget) === 'VISIBLE' ? (
-                  <span className="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 font-semibold text-brand-primary">
-                    Đang hiển thị công khai
-                  </span>
-                ) : getEcosystemStatus(previewTarget) === 'SCHEDULED' ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-3 py-1 font-semibold text-brand-secondary">
+                <WorkflowStatusBadge
+                  item={previewTarget}
+                  reviewExpiresAt={previewTarget.reviewExpiresAt}
+                />
+                {previewTarget.scheduledAt ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-surface-soft px-3 py-1 font-medium text-text-main/80">
                     <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Hẹn giờ: {formatVnDateTime(previewTarget.scheduledAt)} (UTC+7)</span>
+                    <span>Lịch: {formatVnDateTime(previewTarget.scheduledAt)} (UTC+7)</span>
                   </span>
-                ) : (
-                  <span className="inline-flex items-center rounded-full bg-surface-soft px-3 py-1 font-semibold text-text-main/75">
-                    Đang ẩn / Nháp
-                  </span>
-                )}
-
+                ) : null}
                 <span className="rounded-full bg-surface-soft px-3 py-1 font-mono text-text-main/75">
                   Thứ tự #{previewTarget.sortOrder}
                 </span>
@@ -653,22 +774,28 @@ export default function EcosystemsPage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-brand-primary/10 px-6 py-4">
-              <a
-                href={`${WEB_BASE_URL}/vi/he-sinh-thai/${previewTarget.slug}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-brand-secondary/30 bg-surface px-4 text-sm font-semibold text-brand-secondary hover:bg-surface-soft"
-              >
-                <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                <span>Xem trên Web</span>
-              </a>
-              <Link
-                href={`/ecosystems/${previewTarget.id}`}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-primary/90"
-              >
-                <Pencil className="h-4 w-4" aria-hidden="true" />
-                <span>Chỉnh sửa</span>
-              </Link>
+              {previewTarget.isPubliclyVisible ? (
+                <a
+                  href={`${WEB_BASE_URL}/vi/he-sinh-thai/${previewTarget.slug}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-brand-secondary/30 bg-surface px-4 text-sm font-semibold text-brand-secondary hover:bg-surface-soft"
+                >
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                  <span>Xem trên Web</span>
+                </a>
+              ) : null}
+
+              {canEditItem(previewTarget) ? (
+                <Link
+                  href={`/ecosystems/${previewTarget.id}`}
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-primary/90"
+                >
+                  <Pencil className="h-4 w-4" aria-hidden="true" />
+                  <span>Chỉnh sửa</span>
+                </Link>
+              ) : null}
+
               <button
                 type="button"
                 onClick={() => setPreviewTarget(null)}
@@ -680,6 +807,22 @@ export default function EcosystemsPage() {
           </div>
         </div>
       ) : null}
+
+      <ContentReviewModal
+        target={reviewTarget}
+        onClose={() => setReviewTarget(null)}
+        onCompleted={() => {
+          void loadData();
+        }}
+      />
+
+      <SubmitReviewModal
+        target={submitTarget}
+        onClose={() => setSubmitTarget(null)}
+        onSubmitted={() => {
+          void loadData();
+        }}
+      />
 
       {/* Modal xác nhận xóa */}
       {deleteTarget ? (

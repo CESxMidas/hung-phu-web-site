@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  AlertTriangle,
   ArrowRight,
   Building2,
   ClipboardCheck,
@@ -17,14 +18,60 @@ import {
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import type { DashboardSummaryResponse, PostWithRelations } from '@hungphu/shared';
+import type {
+  DashboardPendingItem,
+  DashboardPendingKind,
+  DashboardSummaryResponse,
+  PostWithRelations,
+} from '@hungphu/shared';
 import { useAdminSession } from '@/components/AdminSessionProvider';
 import { PostQuickViewModal } from '@/components/posts/PostQuickViewModal';
 import { PostReviewDiffModal } from '@/components/posts/PostReviewDiffModal';
 import { CardSkeleton } from '@/components/ui/Skeletons';
+import {
+  ContentReviewModal,
+  type ContentReviewTarget,
+  type ReviewResourceType,
+} from '@/components/workflow/ContentReviewModal';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { usePageTitle } from '@/lib/use-page-title';
 import { formatVnShortDateTime } from '@/lib/vn-datetime';
+
+const PENDING_KIND_BADGE: Record<
+  DashboardPendingKind,
+  { label: string; className: string; href: string }
+> = {
+  POST: {
+    label: 'Bài viết mới',
+    className: 'bg-amber-100 text-amber-900',
+    href: '/posts',
+  },
+  DRAFT: {
+    label: 'Bản sửa bài viết',
+    className: 'bg-blue-100 text-brand-secondary',
+    href: '/posts',
+  },
+  BRAND: {
+    label: 'Hệ sinh thái',
+    className: 'bg-emerald-100 text-brand-primary',
+    href: '/ecosystems',
+  },
+  BANNER: {
+    label: 'Banner Trang chủ',
+    className: 'bg-purple-100 text-purple-900',
+    href: '/banners',
+  },
+  JOB: {
+    label: 'Tuyển dụng',
+    className: 'bg-cyan-100 text-cyan-900',
+    href: '/careers',
+  },
+  ABOUT_DRAFT: {
+    label: 'Trang Giới thiệu',
+    className: 'bg-indigo-100 text-indigo-900',
+    href: '/about',
+  },
+};
 
 export default function AdminDashboardPage() {
   usePageTitle('Tổng quan');
@@ -34,6 +81,8 @@ export default function AdminDashboardPage() {
   const [loadingPostId, setLoadingPostId] = useState<string | null>(null);
   const [previewTarget, setPreviewTarget] = useState<PostWithRelations | null>(null);
   const [reviewTarget, setReviewTarget] = useState<PostWithRelations | null>(null);
+  const [contentReviewTarget, setContentReviewTarget] =
+    useState<ContentReviewTarget | null>(null);
 
   const refreshSummary = useCallback(async (): Promise<void> => {
     try {
@@ -86,6 +135,31 @@ export default function AdminDashboardPage() {
     } finally {
       setLoadingPostId(null);
     }
+  }
+
+  function openGenericReview(item: DashboardPendingItem): void {
+    if (item.kind === 'POST' || item.kind === 'DRAFT') {
+      void openPendingPost(item.postId, 'REVIEW');
+      return;
+    }
+    const map: Record<
+      Exclude<DashboardPendingKind, 'POST' | 'DRAFT'>,
+      ReviewResourceType
+    > = {
+      BRAND: 'BRAND',
+      BANNER: 'BANNER',
+      JOB: 'JOB',
+      ABOUT_DRAFT: 'ABOUT_DRAFT',
+    };
+    setContentReviewTarget({
+      resourceType: map[item.kind],
+      id: item.entityId,
+      titleVi: item.titleVi,
+      titleEn: item.titleEn,
+      authorName: item.authorName,
+      proposedAt: item.scheduledAt,
+      reviewExpiresAt: item.reviewExpiresAt,
+    });
   }
 
   function handlePostUpdated(updated: PostWithRelations): void {
@@ -204,8 +278,13 @@ export default function AdminDashboardPage() {
                     {summary.pendingReview?.total ?? 0}
                   </p>
                   <p className="mt-1.5 text-xs text-text-main/75">
-                    {summary.pendingReview?.pendingPosts ?? 0} bài mới ·{' '}
-                    {summary.pendingReview?.pendingDrafts ?? 0} bản sửa chờ duyệt
+                    {summary.pendingReview?.pendingPosts ?? 0} bài ·{' '}
+                    {summary.pendingReview?.pendingDrafts ?? 0} sửa bài ·{' '}
+                    {(summary.pendingReview?.pendingBrands ?? 0) +
+                      (summary.pendingReview?.pendingBanners ?? 0) +
+                      (summary.pendingReview?.pendingJobs ?? 0) +
+                      (summary.pendingReview?.pendingAboutDraft ?? 0)}{' '}
+                    mục khác
                   </p>
                 </div>
 
@@ -285,6 +364,20 @@ export default function AdminDashboardPage() {
                         Bài hoặc bản sửa bị từ chối
                       </p>
                     </div>
+                    <div className="rounded-2xl border border-amber-300 bg-amber-50/60 p-5 shadow-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold uppercase tracking-wide text-amber-900/85">
+                          Quá hạn trả về Nháp
+                        </span>
+                        <AlertTriangle className="h-4 w-4 text-amber-700" aria-hidden="true" />
+                      </div>
+                      <p className="mt-3 text-3xl font-bold text-amber-900">
+                        {summary.myPosts.autoReturnedCount}
+                      </p>
+                      <p className="mt-1.5 text-xs text-text-main/75">
+                        Mục chờ duyệt quá giờ hoặc quá 72 giờ
+                      </p>
+                    </div>
                   </>
                 ) : null}
 
@@ -343,79 +436,97 @@ export default function AdminDashboardPage() {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-primary/10 pb-4">
                   <div>
                     <h2 className="text-lg font-bold text-brand-primary">
-                      Hàng đợi bài viết chờ duyệt
+                      Hàng đợi nội dung chờ duyệt
                     </h2>
                     <p className="mt-0.5 text-xs text-text-main/70">
-                      10 bài viết hoặc bản sửa song song mới gửi gần nhất cần Quản trị viên xử lý.
+                      Các mục từ Bài viết, Hệ sinh thái, Banner, Tuyển dụng và Trang Giới thiệu cần Quản lý duyệt.
                     </p>
                   </div>
                   <Link
                     href="/posts"
                     className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-brand-primary/20 px-3.5 text-xs font-semibold text-brand-primary hover:bg-surface-soft"
                   >
-                    <span>Xem tất cả bài viết</span>
+                    <span>Mở quản lý bài viết</span>
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                 </div>
 
                 {summary.pendingItems.length === 0 ? (
                   <p className="py-8 text-center text-sm text-text-main/70">
-                    Hiện không có bài viết hay bản sửa nào đang chờ duyệt.
+                    Hiện không có nội dung hay bản sửa nào đang chờ duyệt.
                   </p>
                 ) : (
                   <div className="divide-y divide-brand-primary/10">
                     {summary.pendingItems.map((item) => {
-                      const isLoadingRow = loadingPostId === item.postId;
+                      const isPost = item.kind === 'POST' || item.kind === 'DRAFT';
+                      const isLoadingRow = isPost && loadingPostId === item.postId;
+                      const badge = PENDING_KIND_BADGE[item.kind];
                       return (
                         <div
-                          key={`${item.kind}-${item.postId}`}
+                          key={`${item.kind}-${item.entityId}`}
                           className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
                         >
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span
-                                className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                                  item.kind === 'DRAFT'
-                                    ? 'bg-blue-100 text-brand-secondary'
-                                    : 'bg-amber-100 text-amber-900'
-                                }`}
+                                className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.className}`}
                               >
-                                {item.kind === 'DRAFT' ? 'Bản sửa chờ duyệt' : 'Bài mới chờ duyệt'}
+                                {badge.label}
                               </span>
-                              <span className="text-xs text-text-main/65">
-                                {item.brandNameVi ?? 'Tin chung Hưng Phú'}
-                              </span>
+                              {item.brandNameVi ? (
+                                <span className="text-xs text-text-main/65">
+                                  {item.brandNameVi}
+                                </span>
+                              ) : null}
                               <span className="text-xs text-text-main/60">
                                 · {item.authorName ?? 'Nhân sự CMS'}
                               </span>
+                              {item.scheduledAt ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-brand-secondary">
+                                  Đề xuất: {formatVnShortDateTime(item.scheduledAt)} VN
+                                </span>
+                              ) : null}
                             </div>
                             <p className="truncate text-sm font-semibold text-brand-primary">
                               {item.titleVi}
                             </p>
                             <p className="text-xs text-text-main/60">
-                              Cập nhật: {formatVnShortDateTime(item.updatedAt)} VN · /{item.slug}
+                              Cập nhật: {formatVnShortDateTime(item.updatedAt)} VN
+                              {item.reviewExpiresAt
+                                ? ` · Hạn duyệt: ${formatVnShortDateTime(item.reviewExpiresAt)} VN`
+                                : ''}
                             </p>
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={isLoadingRow}
-                              onClick={() => void openPendingPost(item.postId, 'PREVIEW')}
-                              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-brand-primary/20 px-3 text-xs font-semibold text-brand-primary hover:bg-surface-soft disabled:opacity-50"
-                            >
-                              {isLoadingRow ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                              ) : (
+                            {isPost ? (
+                              <button
+                                type="button"
+                                disabled={isLoadingRow}
+                                onClick={() => void openPendingPost(item.postId, 'PREVIEW')}
+                                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-brand-primary/20 px-3 text-xs font-semibold text-brand-primary hover:bg-surface-soft disabled:opacity-50"
+                              >
+                                {isLoadingRow ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                ) : (
+                                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                )}
+                                <span>Xem nhanh</span>
+                              </button>
+                            ) : (
+                              <Link
+                                href={badge.href}
+                                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-brand-primary/20 px-3 text-xs font-semibold text-brand-primary hover:bg-surface-soft"
+                              >
                                 <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                              )}
-                              <span>Xem nhanh</span>
-                            </button>
+                                <span>Mở trang</span>
+                              </Link>
+                            )}
 
                             <button
                               type="button"
                               disabled={isLoadingRow}
-                              onClick={() => void openPendingPost(item.postId, 'REVIEW')}
+                              onClick={() => openGenericReview(item)}
                               className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-brand-secondary px-3.5 text-xs font-semibold text-white hover:bg-brand-secondary/90 disabled:opacity-50"
                             >
                               <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -475,11 +586,20 @@ export default function AdminDashboardPage() {
       />
 
       {isAdmin ? (
-        <PostReviewDiffModal
-          post={reviewTarget}
-          onClose={() => setReviewTarget(null)}
-          onPostUpdated={handlePostUpdated}
-        />
+        <>
+          <PostReviewDiffModal
+            post={reviewTarget}
+            onClose={() => setReviewTarget(null)}
+            onPostUpdated={handlePostUpdated}
+          />
+          <ContentReviewModal
+            target={contentReviewTarget}
+            onClose={() => setContentReviewTarget(null)}
+            onCompleted={() => {
+              void refreshSummary();
+            }}
+          />
+        </>
       ) : null}
     </>
   );

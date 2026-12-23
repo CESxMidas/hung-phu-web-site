@@ -14,6 +14,7 @@ import {
   Loader2,
   Monitor,
   Save,
+  Send,
   Smartphone,
   Trash2,
 } from 'lucide-react';
@@ -29,6 +30,8 @@ import {
   UpdateBannerRequestSchema,
 } from '@hungphu/shared';
 import { Button } from '@hungphu/ui';
+import { useAdminSession } from '@/components/AdminSessionProvider';
+import { WorkflowAlertBanner } from '@/components/workflow/workflow-ui';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { uploadSingleImage } from '@/lib/cloudinary-upload';
 import {
@@ -37,7 +40,7 @@ import {
   toVnDatetimeLocal,
 } from '@/lib/vn-datetime';
 
-type VisibilityMode = 'VISIBLE_NOW' | 'HIDDEN' | 'SCHEDULED';
+type VisibilityMode = 'VISIBLE_NOW' | 'HIDDEN' | 'SCHEDULED' | 'DRAFT';
 type PreviewDevice = 'PC' | 'MOBILE';
 type PreviewLocale = 'vi' | 'en';
 type ImageSlot = 'imageUrlVi' | 'imageUrlEn' | 'mobileImageUrlVi' | 'mobileImageUrlEn';
@@ -50,6 +53,9 @@ interface BannerFormProps {
 function resolveInitialVisibility(data?: Banner): VisibilityMode {
   if (!data) {
     return 'VISIBLE_NOW';
+  }
+  if (data.status !== 'PUBLISHED') {
+    return 'DRAFT';
   }
   if (!data.isActive) {
     return 'HIDDEN';
@@ -68,6 +74,16 @@ const QUICK_HREFS = [
 
 export function BannerForm({ mode, initialData }: BannerFormProps) {
   const router = useRouter();
+  const { user } = useAdminSession();
+  const isAdmin = user.role === 'ADMIN';
+  const isLockedForEditor =
+    !isAdmin &&
+    mode === 'edit' &&
+    Boolean(
+      initialData &&
+        (initialData.status === 'PUBLISHED' ||
+          (initialData.createdById && initialData.createdById !== user.id))
+    );
 
   const [displayMode, setDisplayMode] = useState<BannerDisplayMode>(
     initialData?.displayMode ?? 'IMAGE_WITH_OVERLAY'
@@ -157,12 +173,65 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
   async function handleSubmit(event: FormEvent): Promise<void> {
     event.preventDefault();
     setErrorMessage(null);
+    if (isLockedForEditor) {
+      return;
+    }
 
+    const submitterAction =
+      ((event.nativeEvent as SubmitEvent | undefined)?.submitter as HTMLButtonElement | null)
+        ?.value ?? 'default';
+
+    let targetStatus: 'DRAFT' | 'PENDING_REVIEW' | 'PUBLISHED' = 'PUBLISHED';
     let isActive = true;
     let startAt: Date | null = null;
     let endAt: Date | null = null;
 
-    if (visibilityMode === 'HIDDEN') {
+    if (!isAdmin) {
+      targetStatus = submitterAction === 'submit_review' ? 'PENDING_REVIEW' : 'DRAFT';
+      isActive = true;
+      if (startLocal.trim()) {
+        const startIso = fromVnDatetimeLocalToIso(startLocal);
+        if (!startIso) {
+          const msg = 'Thời gian bắt đầu không hợp lệ.';
+          setErrorMessage(msg);
+          toast.error(msg);
+          return;
+        }
+        startAt = new Date(startIso);
+        if (startAt.getTime() <= Date.now()) {
+          const msg = 'Thời gian bắt đầu hiển thị phải nằm ở tương lai.';
+          setErrorMessage(msg);
+          toast.error(msg);
+          return;
+        }
+      }
+      if (endLocal.trim()) {
+        const endIso = fromVnDatetimeLocalToIso(endLocal);
+        if (!endIso) {
+          const msg = 'Thời gian kết thúc không hợp lệ.';
+          setErrorMessage(msg);
+          toast.error(msg);
+          return;
+        }
+        endAt = new Date(endIso);
+        if (endAt.getTime() <= Date.now()) {
+          const msg = 'Thời gian kết thúc hiển thị phải nằm ở tương lai.';
+          setErrorMessage(msg);
+          toast.error(msg);
+          return;
+        }
+      }
+      if (startAt && endAt && endAt.getTime() <= startAt.getTime()) {
+        const msg = 'Thời gian kết thúc phải sau thời gian bắt đầu.';
+        setErrorMessage(msg);
+        toast.error(msg);
+        return;
+      }
+    } else if (visibilityMode === 'DRAFT') {
+      targetStatus = 'DRAFT';
+      isActive = true;
+    } else if (visibilityMode === 'HIDDEN') {
+      targetStatus = 'PUBLISHED';
       isActive = false;
     } else if (visibilityMode === 'SCHEDULED') {
       if (!startLocal && !endLocal) {
@@ -226,7 +295,8 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
         displayMode === 'IMAGE_WITH_OVERLAY' ? secondaryCtaHref.trim() || null : null,
       openInNewTab,
       textAlign,
-      isActive,
+      ...(isAdmin || mode === 'create' ? { isActive } : {}),
+      status: targetStatus,
       startAt,
       endAt,
     };
@@ -247,13 +317,25 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
           method: 'POST',
           body: JSON.stringify(parsed.data),
         });
-        toast.success('Đã tạo Banner mới và đẩy lên đầu Trang chủ.');
+        toast.success(
+          targetStatus === 'PENDING_REVIEW'
+            ? 'Đã gửi Banner chờ Quản lý duyệt.'
+            : targetStatus === 'DRAFT'
+              ? 'Đã lưu nháp Banner.'
+              : 'Đã tạo Banner mới và đẩy lên đầu Trang chủ.'
+        );
       } else if (initialData) {
         await apiFetch<Banner>(`/admin/banners/${initialData.id}`, {
           method: 'PATCH',
           body: JSON.stringify(parsed.data),
         });
-        toast.success('Đã cập nhật Banner Trang chủ.');
+        toast.success(
+          targetStatus === 'PENDING_REVIEW'
+            ? 'Đã gửi Banner chờ Quản lý duyệt.'
+            : targetStatus === 'DRAFT'
+              ? 'Đã lưu bản nháp Banner.'
+              : 'Đã cập nhật Banner Trang chủ.'
+        );
       }
       router.push('/banners');
       router.refresh();
@@ -797,65 +879,138 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
 
         {/* Bước 4: Lịch hiển thị giờ Việt Nam (UTC+7) */}
         <section className="rounded-2xl border border-brand-primary/12 bg-surface p-5 shadow-sm sm:p-6">
+          {mode === 'edit' && initialData ? (
+            <div className="mb-4 space-y-3">
+              <WorkflowAlertBanner
+                status={initialData.status}
+                rejectionReason={initialData.rejectionReason}
+                autoReturnedReason={initialData.autoReturnedReason}
+                reviewExpiresAt={initialData.reviewExpiresAt}
+                proposedAt={initialData.startAt}
+              />
+            </div>
+          ) : null}
+
+          {isLockedForEditor ? (
+            <div
+              role="alert"
+              className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950"
+            >
+              Chỉ Quản lý (ADMIN) mới có quyền chỉnh sửa Banner đã xuất bản hoặc do người khác tạo.
+            </div>
+          ) : null}
+
           <h2 className="text-base font-bold text-brand-primary">
             4. Lịch hiển thị (Giờ Việt Nam UTC+7)
           </h2>
-          <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
-            <button
-              type="button"
-              onClick={() => setVisibilityMode('VISIBLE_NOW')}
-              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
-                visibilityMode === 'VISIBLE_NOW'
-                  ? 'border-brand-primary bg-brand-primary text-white'
-                  : 'border-brand-primary/20 bg-surface text-text-main hover:bg-surface-soft'
-              }`}
-            >
-              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Hiển thị ngay</span>
-            </button>
 
-            <button
-              type="button"
-              onClick={() => setVisibilityMode('HIDDEN')}
-              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
-                visibilityMode === 'HIDDEN'
-                  ? 'border-brand-primary bg-brand-primary text-white'
-                  : 'border-brand-primary/20 bg-surface text-text-main hover:bg-surface-soft'
-              }`}
-            >
-              <EyeOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Ẩn / Nháp</span>
-            </button>
+          {isAdmin ? (
+            <>
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                <button
+                  type="button"
+                  onClick={() => setVisibilityMode('VISIBLE_NOW')}
+                  className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
+                    visibilityMode === 'VISIBLE_NOW'
+                      ? 'border-brand-primary bg-brand-primary text-white'
+                      : 'border-brand-primary/20 bg-surface text-text-main hover:bg-surface-soft'
+                  }`}
+                >
+                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Hiển thị ngay</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => setVisibilityMode('SCHEDULED')}
-              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
-                visibilityMode === 'SCHEDULED'
-                  ? 'border-brand-primary bg-brand-primary text-white'
-                  : 'border-brand-primary/20 bg-surface text-text-main hover:bg-surface-soft'
-              }`}
-            >
-              <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Hẹn lịch sự kiện</span>
-            </button>
-          </div>
+                <button
+                  type="button"
+                  onClick={() => setVisibilityMode('SCHEDULED')}
+                  className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
+                    visibilityMode === 'SCHEDULED'
+                      ? 'border-brand-primary bg-brand-primary text-white'
+                      : 'border-brand-primary/20 bg-surface text-text-main hover:bg-surface-soft'
+                  }`}
+                >
+                  <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Hẹn lịch sự kiện</span>
+                </button>
 
-          {visibilityMode === 'SCHEDULED' ? (
-            <div className="mt-4 grid gap-4 rounded-xl border border-amber-200 bg-amber-50/60 p-4 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setVisibilityMode('HIDDEN')}
+                  className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
+                    visibilityMode === 'HIDDEN'
+                      ? 'border-brand-primary bg-brand-primary text-white'
+                      : 'border-brand-primary/20 bg-surface text-text-main hover:bg-surface-soft'
+                  }`}
+                >
+                  <EyeOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Đang ẩn</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setVisibilityMode('DRAFT')}
+                  className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
+                    visibilityMode === 'DRAFT'
+                      ? 'border-brand-primary bg-brand-primary text-white'
+                      : 'border-brand-primary/20 bg-surface text-text-main hover:bg-surface-soft'
+                  }`}
+                >
+                  <Save className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Lưu nháp</span>
+                </button>
+              </div>
+
+              {visibilityMode === 'SCHEDULED' ? (
+                <div className="mt-4 grid gap-4 rounded-xl border border-amber-200 bg-amber-50/60 p-4 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="banner-startAt"
+                      className="block text-xs font-semibold text-text-main"
+                    >
+                      Thời gian bắt đầu (UTC+7)
+                    </label>
+                    <input
+                      id="banner-startAt"
+                      type="datetime-local"
+                      value={startLocal}
+                      onChange={(event) => setStartLocal(event.target.value)}
+                      className="mt-1.5 min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="banner-endAt"
+                      className="block text-xs font-semibold text-text-main"
+                    >
+                      Thời gian kết thúc (Tùy chọn)
+                    </label>
+                    <input
+                      id="banner-endAt"
+                      type="datetime-local"
+                      value={endLocal}
+                      onChange={(event) => setEndLocal(event.target.value)}
+                      className="mt-1.5 min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3 text-sm"
+                    />
+                  </div>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <div className="mt-3 grid gap-4 rounded-xl border border-brand-primary/15 bg-surface-soft/55 p-4 sm:grid-cols-2">
               <div>
                 <label
                   htmlFor="banner-startAt"
                   className="block text-xs font-semibold text-text-main"
                 >
-                  Thời gian bắt đầu (UTC+7)
+                  Đề xuất thời gian bắt đầu (Tùy chọn — UTC+7)
                 </label>
                 <input
                   id="banner-startAt"
                   type="datetime-local"
+                  disabled={isLockedForEditor}
                   value={startLocal}
                   onChange={(event) => setStartLocal(event.target.value)}
-                  className="mt-1.5 min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3 text-sm"
+                  className="mt-1.5 min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3 text-sm disabled:opacity-60"
                 />
               </div>
               <div>
@@ -863,18 +1018,19 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
                   htmlFor="banner-endAt"
                   className="block text-xs font-semibold text-text-main"
                 >
-                  Thời gian kết thúc (Tùy chọn)
+                  Thời gian kết thúc dự kiến (Tùy chọn — UTC+7)
                 </label>
                 <input
                   id="banner-endAt"
                   type="datetime-local"
+                  disabled={isLockedForEditor}
                   value={endLocal}
                   onChange={(event) => setEndLocal(event.target.value)}
-                  className="mt-1.5 min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3 text-sm"
+                  className="mt-1.5 min-h-11 w-full rounded-xl border border-brand-primary/20 bg-surface px-3 text-sm disabled:opacity-60"
                 />
               </div>
             </div>
-          ) : null}
+          )}
         </section>
 
         <div className="flex flex-wrap items-center justify-end gap-3">
@@ -884,24 +1040,53 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
           >
             Hủy
           </Link>
-          <Button
-            type="submit"
-            disabled={saving || Boolean(uploadingSlot)}
-            className="min-h-11 gap-2 px-6"
-          >
-            {saving ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Save className="h-4 w-4" aria-hidden="true" />
-            )}
-            <span>
-              {saving
-                ? 'Đang lưu...'
-                : mode === 'create'
-                  ? 'Lưu & Hiển thị Banner'
-                  : 'Cập nhật Banner'}
-            </span>
-          </Button>
+          {isAdmin ? (
+            <Button
+              type="submit"
+              disabled={saving || Boolean(uploadingSlot)}
+              className="min-h-11 gap-2 px-6"
+            >
+              {saving ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Save className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>
+                {saving
+                  ? 'Đang lưu...'
+                  : mode === 'create'
+                    ? 'Lưu & Hiển thị Banner'
+                    : 'Cập nhật Banner'}
+              </span>
+            </Button>
+          ) : !isLockedForEditor ? (
+            <>
+              <button
+                type="submit"
+                name="intent"
+                value="draft"
+                disabled={saving || Boolean(uploadingSlot)}
+                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-brand-primary/25 bg-surface px-4 text-sm font-semibold text-brand-primary hover:bg-surface-soft disabled:opacity-60"
+              >
+                <Save className="h-4 w-4" aria-hidden="true" />
+                <span>Lưu nháp</span>
+              </button>
+              <Button
+                type="submit"
+                name="intent"
+                value="submit_review"
+                disabled={saving || Boolean(uploadingSlot)}
+                className="min-h-11 gap-2 px-6"
+              >
+                {saving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>{saving ? 'Đang gửi...' : 'Gửi chờ duyệt'}</span>
+              </Button>
+            </>
+          ) : null}
         </div>
       </div>
 
