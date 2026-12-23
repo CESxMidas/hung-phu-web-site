@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Be_Vietnam_Pro } from 'next/font/google';
 import { SITE_PLACEHOLDER_CONFIG } from '@hungphu/shared';
+import { getSiteUrl } from '@/src/lib/seo';
 import './globals.css';
 
 const beVietnamPro = Be_Vietnam_Pro({
@@ -12,6 +13,7 @@ const beVietnamPro = Be_Vietnam_Pro({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(getSiteUrl()),
   title: SITE_PLACEHOLDER_CONFIG.companyNameVi,
   description: SITE_PLACEHOLDER_CONFIG.sloganVi,
 };

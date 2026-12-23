@@ -20,7 +20,7 @@ import {
 interface SiteFooterProps {
   locale: Locale;
   settings: SiteSettings;
-  brands: Brand[];
+  brands: Pick<Brand, 'id' | 'slug' | 'nameVi' | 'nameEn'>[];
 }
 
 export function SiteFooter({ locale, settings, brands }: SiteFooterProps) {

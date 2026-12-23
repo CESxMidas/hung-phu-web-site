@@ -98,32 +98,32 @@ export function BrandDetailView({
             {description || dict.statusUpdating}
           </p>
 
-          <dl className="space-y-2.5 rounded-xl border border-brand-primary/15 bg-surface-soft/75 p-4 text-sm">
-            <div className="flex items-start gap-2.5">
+          <ul className="space-y-2.5 rounded-xl border border-brand-primary/15 bg-surface-soft/75 p-4 text-sm">
+            <li className="flex items-start gap-2.5">
               <Clock className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
               <div className="min-w-0">
-                <dt className="inline font-semibold text-brand-primary">
+                <span className="inline font-semibold text-brand-primary">
                   {dict.openingHoursLabel}:{' '}
-                </dt>
-                <dd className="inline text-text-main">
+                </span>
+                <span className="inline text-text-main">
                   {openingHours ? (
                     openingHours
                   ) : (
-                    <span className="italic text-text-main/65">{updatingLabel}</span>
+                    <span className="italic text-text-main/80">{updatingLabel}</span>
                   )}
-                </dd>
+                </span>
               </div>
-            </div>
+            </li>
 
-            <div className="flex items-start gap-2.5">
+            <li className="flex items-start gap-2.5">
               <Phone className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
               <div className="min-w-0">
-                <dt className="inline font-semibold text-brand-primary">{dict.phoneLabel}: </dt>
-                <dd className="inline">
+                <span className="inline font-semibold text-brand-primary">{dict.phoneLabel}: </span>
+                <span className="inline">
                   {contactPhones.length > 0 ? (
                     contactPhones.map((phoneNumber, idx) => (
                       <span key={phoneNumber} className="inline-flex items-center">
-                        {idx > 0 ? <span className="mx-1.5 text-text-main/50">/</span> : null}
+                        {idx > 0 ? <span className="mx-1.5 text-text-main/60">/</span> : null}
                         <a
                           href={`tel:${extractDigits(phoneNumber)}`}
                           className="inline-flex min-h-9 items-center font-semibold text-brand-primary hover:underline"
@@ -133,26 +133,26 @@ export function BrandDetailView({
                       </span>
                     ))
                   ) : (
-                    <span className="italic text-text-main/65">{updatingLabel}</span>
+                    <span className="italic text-text-main/80">{updatingLabel}</span>
                   )}
-                </dd>
+                </span>
               </div>
-            </div>
+            </li>
 
-            <div className="flex items-start gap-2.5">
+            <li className="flex items-start gap-2.5">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
               <div className="min-w-0">
-                <dt className="inline font-semibold text-brand-primary">{dict.addressLabel}: </dt>
-                <dd className="inline break-words text-text-main">
+                <span className="inline font-semibold text-brand-primary">{dict.addressLabel}: </span>
+                <span className="inline break-words text-text-main">
                   {venueAddress ? (
                     venueAddress
                   ) : (
-                    <span className="italic text-text-main/65">{updatingLabel}</span>
+                    <span className="italic text-text-main/80">{updatingLabel}</span>
                   )}
-                </dd>
+                </span>
               </div>
-            </div>
-          </dl>
+            </li>
+          </ul>
 
           {brand.externalUrl ? (
             <div className="pt-3">

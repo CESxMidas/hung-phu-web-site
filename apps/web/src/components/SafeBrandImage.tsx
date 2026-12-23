@@ -37,6 +37,7 @@ export function SafeBrandImage({
         alt={alt}
         fill
         priority={priority}
+        fetchPriority={priority ? 'high' : undefined}
         sizes={sizes}
         onError={() => {
           if (activeSrc !== fallbackSrc) {
@@ -53,7 +54,10 @@ export function SafeBrandImage({
     <img
       src={activeSrc}
       alt={alt}
+      width={1200}
+      height={900}
       loading={priority ? 'eager' : 'lazy'}
+      fetchPriority={priority ? 'high' : undefined}
       onError={() => {
         if (activeSrc !== fallbackSrc) {
           setFailedUrl(candidateSrc);

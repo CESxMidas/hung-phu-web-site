@@ -17,6 +17,7 @@ import {
   isSafeHref,
 } from '@hungphu/shared';
 import { FadeInSection } from '@/src/components/FadeInSection';
+import { LazyGoogleMap } from '@/src/components/LazyGoogleMap';
 import { SafeBrandImage } from '@/src/components/SafeBrandImage';
 import { WebBrandCard } from '@/src/components/WebBrandCard';
 import { getDictionary } from '@/src/i18n/dictionaries';
@@ -105,7 +106,7 @@ export function AboutPageView({ locale, about, brands, settings }: AboutPageView
   const embedMapUrl = buildGoogleMapsEmbedUrl(settings.mapUrl, addressValue, locale);
 
   return (
-    <div className="bg-surface text-text-main">
+    <main className="bg-surface text-text-main">
       {/* Khối 1: Editorial Hero */}
       <section className="relative overflow-hidden bg-brand-primary">
         <div className="relative min-h-[380px] w-full sm:min-h-[440px] lg:min-h-[500px]">
@@ -356,65 +357,65 @@ export function AboutPageView({ locale, about, brands, settings }: AboutPageView
                 </p>
               </div>
 
-              <dl className="space-y-3 text-sm text-text-main">
-                <div className="flex items-start gap-3">
+              <ul className="space-y-3 text-sm text-text-main">
+                <li className="flex items-start gap-3">
                   <MapPin
                     className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary"
                     aria-hidden="true"
                   />
                   <div>
-                    <dt className="text-xs font-semibold text-brand-primary">
+                    <span className="block text-xs font-semibold text-brand-primary">
                       {dict.addressLabel}
-                    </dt>
-                    <dd className="mt-0.5 leading-relaxed">{addressValue}</dd>
+                    </span>
+                    <p className="mt-0.5 leading-relaxed">{addressValue}</p>
                   </div>
-                </div>
+                </li>
 
                 {workingHoursValue ? (
-                  <div className="flex items-start gap-3">
+                  <li className="flex items-start gap-3">
                     <Clock
                       className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary"
                       aria-hidden="true"
                     />
                     <div>
-                      <dt className="text-xs font-semibold text-brand-primary">
+                      <span className="block text-xs font-semibold text-brand-primary">
                         {dict.officeHoursLabel}
-                      </dt>
-                      <dd className="mt-0.5">{workingHoursValue}</dd>
+                      </span>
+                      <p className="mt-0.5">{workingHoursValue}</p>
                     </div>
-                  </div>
+                  </li>
                 ) : null}
 
-                <div className="flex items-start gap-3">
+                <li className="flex items-start gap-3">
                   <Phone
                     className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary"
                     aria-hidden="true"
                   />
                   <div>
-                    <dt className="text-xs font-semibold text-brand-primary">
+                    <span className="block text-xs font-semibold text-brand-primary">
                       {dict.hotlineLabel}
-                    </dt>
-                    <dd className="mt-0.5">
+                    </span>
+                    <p className="mt-0.5">
                       {isRealContactNumber(settings.hotline) ? settings.hotline : dict.updatingLabel}
-                    </dd>
+                    </p>
                   </div>
-                </div>
+                </li>
 
-                <div className="flex items-start gap-3">
+                <li className="flex items-start gap-3">
                   <MessageCircle
                     className="mt-0.5 h-4 w-4 shrink-0 text-brand-secondary"
                     aria-hidden="true"
                   />
                   <div>
-                    <dt className="text-xs font-semibold text-brand-primary">
+                    <span className="block text-xs font-semibold text-brand-primary">
                       {dict.zaloLabel}
-                    </dt>
-                    <dd className="mt-0.5">
+                    </span>
+                    <p className="mt-0.5">
                       {isRealContactNumber(settings.zalo) ? settings.zalo : dict.updatingLabel}
-                    </dd>
+                    </p>
                   </div>
-                </div>
-              </dl>
+                </li>
+              </ul>
 
               <div className="rounded-xl border border-brand-primary/15 bg-surface p-4 text-xs sm:text-sm space-y-1.5">
                 <p className="font-semibold text-brand-primary">{dict.legalTitle}</p>
@@ -465,19 +466,19 @@ export function AboutPageView({ locale, about, brands, settings }: AboutPageView
             </div>
 
             <div className="min-w-0 lg:col-span-7">
-              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-brand-primary/15 bg-surface-soft sm:aspect-[16/10]">
-                <iframe
-                  src={embedMapUrl}
-                  title={dict.mapIframeTitle}
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                  className="h-full w-full border-0"
-                />
-              </div>
+              <LazyGoogleMap
+                embedUrl={embedMapUrl}
+                iframeTitle={dict.mapIframeTitle}
+                address={addressValue}
+                loadButtonLabel={dict.loadMapLabel}
+                facadeHint={dict.mapFacadeHint}
+                directionsCta={dict.directionsCta}
+                externalMapUrl={safeMapUrl}
+              />
             </div>
           </div>
         </FadeInSection>
       </section>
-    </div>
+    </main>
   );
 }

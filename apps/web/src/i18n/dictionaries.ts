@@ -198,6 +198,8 @@ export interface WebDictionary {
     contactButton: string;
     directionsCta: string;
     mapIframeTitle: string;
+    loadMapLabel: string;
+    mapFacadeHint: string;
     legalTitle: string;
     companyNameLabel: string;
     taxCodeLabel: string;
@@ -449,6 +451,8 @@ export function getDictionary(locale: Locale): WebDictionary {
         contactButton: 'Contact & Partnership',
         directionsCta: 'Open Google Maps',
         mapIframeTitle: 'Map of Hung Phu Urban Area on Google Maps',
+        loadMapLabel: 'Load interactive map',
+        mapFacadeHint: 'Click to load interactive Google Maps right here or open in a new tab.',
         legalTitle: 'Corporate Registration',
         companyNameLabel: 'Company Name',
         taxCodeLabel: 'Enterprise / Tax Code',
@@ -699,6 +703,8 @@ export function getDictionary(locale: Locale): WebDictionary {
       contactButton: 'Liên hệ & Hợp tác',
       directionsCta: 'Mở Google Maps',
       mapIframeTitle: 'Bản đồ Khu đô thị Hưng Phú trên Google Maps',
+      loadMapLabel: 'Tải bản đồ tương tác',
+      mapFacadeHint: 'Bấm để tải bản đồ Google Maps trực tiếp tại đây hoặc mở sang tab mới.',
       legalTitle: 'Thông tin pháp lý doanh nghiệp',
       companyNameLabel: 'Tên doanh nghiệp',
       taxCodeLabel: 'Mã số doanh nghiệp / MST',

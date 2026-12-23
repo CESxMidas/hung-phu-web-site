@@ -84,7 +84,7 @@ export function NewsListView({
         </div>
 
         {!unavailable ? (
-          <p className="text-xs font-semibold text-text-main/70">
+          <p className="text-xs font-semibold text-text-main/80">
             {total} {dict.resultsSummaryUnit}
           </p>
         ) : null}
@@ -127,7 +127,7 @@ export function NewsListView({
       ) : (
         <>
           <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {posts.map((post) => {
+            {posts.map((post, index) => {
               const title = locale === 'vi' ? post.titleVi : post.titleEn;
               const excerpt =
                 (locale === 'vi' ? post.excerptVi : post.excerptEn) ||
@@ -152,13 +152,14 @@ export function NewsListView({
                       src={post.thumbnailUrl}
                       fallbackSrc={FALLBACK_COVER}
                       alt={title}
+                      priority={index === 0}
                       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                       className="object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                   </Link>
 
                   <div className="flex flex-1 flex-col p-5">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-text-main/70">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-text-main/80">
                       <span className="rounded-full bg-surface-soft px-2.5 py-0.5 font-semibold text-brand-primary">
                         {category}
                       </span>

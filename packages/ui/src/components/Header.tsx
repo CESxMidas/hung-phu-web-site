@@ -196,12 +196,12 @@ export function Header({
                 className={`min-h-11 cursor-pointer px-1.5 transition-colors motion-reduce:transition-none sm:px-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary ${
                   locale === 'vi'
                     ? 'text-brand-primary underline underline-offset-4'
-                    : 'text-text-main/70 hover:text-brand-primary'
+                    : 'text-text-main/85 hover:text-brand-primary'
                 }`}
               >
                 VI
               </button>
-              <span aria-hidden="true" className="text-text-main/40">
+              <span aria-hidden="true" className="text-text-main/50">
                 |
               </span>
               <button
@@ -211,7 +211,7 @@ export function Header({
                 className={`min-h-11 cursor-pointer px-1.5 transition-colors motion-reduce:transition-none sm:px-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary ${
                   locale === 'en'
                     ? 'text-brand-primary underline underline-offset-4'
-                    : 'text-text-main/70 hover:text-brand-primary'
+                    : 'text-text-main/85 hover:text-brand-primary'
                 }`}
               >
                 EN

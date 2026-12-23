@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const TURNSTILE_SCRIPT_SRC =
   'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
@@ -36,12 +36,54 @@ export function TurnstileWidget({ locale, resetNonce, onTokenChange }: Turnstile
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
   const onTokenChangeRef = useRef(onTokenChange);
+  const [shouldLoad, setShouldLoad] = useState(false);
 
   useEffect(() => {
     onTokenChangeRef.current = onTokenChange;
   }, [onTokenChange]);
 
+  // Chỉ tải script Turnstile khi khung xác thực vào gần viewport hoặc người dùng tương tác form
   useEffect(() => {
+    if (shouldLoad) {
+      return;
+    }
+
+    const node = containerRef.current;
+    const parentForm = node?.closest('form');
+    const triggerLoad = () => setShouldLoad(true);
+
+    let observer: IntersectionObserver | null = null;
+    if (node && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            triggerLoad();
+            observer?.disconnect();
+          }
+        },
+        { rootMargin: '250px' }
+      );
+      observer.observe(node);
+    } else {
+      const timer = window.setTimeout(triggerLoad, 0);
+      return () => window.clearTimeout(timer);
+    }
+
+    parentForm?.addEventListener('focusin', triggerLoad, { once: true });
+    parentForm?.addEventListener('pointerdown', triggerLoad, { once: true });
+
+    return () => {
+      observer?.disconnect();
+      parentForm?.removeEventListener('focusin', triggerLoad);
+      parentForm?.removeEventListener('pointerdown', triggerLoad);
+    };
+  }, [shouldLoad]);
+
+  useEffect(() => {
+    if (!shouldLoad) {
+      return;
+    }
+
     let active = true;
     const siteKey =
       process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || CLOUDFLARE_DEV_SITE_KEY;
@@ -91,7 +133,7 @@ export function TurnstileWidget({ locale, resetNonce, onTokenChange }: Turnstile
         widgetIdRef.current = null;
       }
     };
-  }, [locale]);
+  }, [locale, shouldLoad]);
 
   useEffect(() => {
     if (resetNonce > 0 && widgetIdRef.current && window.turnstile) {

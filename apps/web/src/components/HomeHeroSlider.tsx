@@ -5,7 +5,15 @@ import useEmblaCarousel from 'embla-carousel-react';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { type ReactNode, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  type FocusEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { type Banner, isSafeHref, type Locale } from '@hungphu/shared';
 import { SafeBrandImage } from '@/src/components/SafeBrandImage';
 import { getDictionary } from '@/src/i18n/dictionaries';
@@ -192,6 +200,29 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
     [emblaApi, resetAutoplay]
   );
 
+  const handleCarouselFocus = useCallback(() => {
+    const autoplay = emblaApi?.plugins()?.autoplay as
+      | { stop?: () => void }
+      | undefined;
+    autoplay?.stop?.();
+  }, [emblaApi]);
+
+  const handleCarouselBlur = useCallback(
+    (event: FocusEvent<HTMLElement>) => {
+      if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
+        return;
+      }
+      if (prefersReducedMotion) {
+        return;
+      }
+      const autoplay = emblaApi?.plugins()?.autoplay as
+        | { play?: () => void }
+        | undefined;
+      autoplay?.play?.();
+    },
+    [emblaApi, prefersReducedMotion]
+  );
+
   // Fallback an toàn khi chưa có banner nào hoặc API đang tạm ngưng
   if (banners.length === 0) {
     return (
@@ -202,6 +233,7 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
             alt={dict.imageAlt}
             fill
             priority
+            fetchPriority="high"
             sizes="100vw"
             className="object-cover"
           />
@@ -257,6 +289,8 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
     <section
       aria-roledescription="carousel"
       aria-label={sliderAriaLabel}
+      onFocus={handleCarouselFocus}
+      onBlur={handleCarouselBlur}
       className="relative overflow-hidden bg-surface-soft"
     >
       {/* Bảo đảm luôn có đúng 1 thẻ h1 duy nhất khi slide đầu tiên dùng chế độ IMAGE_ONLY */}
