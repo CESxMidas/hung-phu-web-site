@@ -72,7 +72,16 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
       <div className="flex min-h-screen min-w-0 flex-col">
         <SiteHeader locale={locale} />
         <div className="min-w-0 flex-1">{children}</div>
-        <SiteFooter locale={locale} settings={settings} brands={brandsResult.brands} />
+        <SiteFooter
+          locale={locale}
+          settings={settings}
+          brands={brandsResult.brands.map(({ id, slug, nameVi, nameEn }) => ({
+            id,
+            slug,
+            nameVi,
+            nameEn,
+          }))}
+        />
         <FloatingZaloButton locale={locale} zalo={settings.zalo} />
         <CookieBanner locale={locale} />
       </div>

@@ -225,7 +225,7 @@ export function Footer({
                     {hotlineValue}
                   </a>
                 ) : (
-                  <span className="italic text-text-main/65">{updatingLabel}</span>
+                  <span className="italic text-text-main/80">{updatingLabel}</span>
                 )}
               </div>
             </li>
@@ -244,7 +244,7 @@ export function Footer({
                     {zaloValue}
                   </a>
                 ) : (
-                  <span className="italic text-text-main/65">{updatingLabel}</span>
+                  <span className="italic text-text-main/80">{updatingLabel}</span>
                 )}
               </div>
             </li>
@@ -261,7 +261,7 @@ export function Footer({
                     {trimmedEmail}
                   </a>
                 ) : (
-                  <span className="italic text-text-main/65">{updatingLabel}</span>
+                  <span className="italic text-text-main/80">{updatingLabel}</span>
                 )}
               </div>
             </li>

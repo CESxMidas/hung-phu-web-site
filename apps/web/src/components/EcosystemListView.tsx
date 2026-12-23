@@ -95,7 +95,7 @@ export function EcosystemListView({
         </div>
       ) : (
         <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {filteredBrands.map((brand) => {
+          {filteredBrands.map((brand, index) => {
             const name = locale === 'vi' ? brand.nameVi : brand.nameEn;
             const description = locale === 'vi' ? brand.descriptionVi : brand.descriptionEn;
             const href = getEcosystemDetailPath(locale, brand.slug);
@@ -107,6 +107,8 @@ export function EcosystemListView({
                 name={name}
                 description={description}
                 imageUrl={brand.logoUrl}
+                priority={index === 0}
+                headingLevel="h2"
                 statusBadge={isUpdating ? dict.updatingBadge : undefined}
                 href={href}
                 ctaLabel={dict.cardCta}

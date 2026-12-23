@@ -26,10 +26,12 @@ export async function generateMetadata({ params }: EnEcosystemPageProps): Promis
   const dict = getDictionary('en');
   const baseUrl = SITE_PLACEHOLDER_CONFIG.domain.replace(/\/+$/, '');
   const title = `${brand.nameEn} | ${dict.meta.brandTitleSuffix}`;
+  const description =
+    brand.descriptionEn.trim() || `${brand.nameEn} – ${dict.ecosystem.subtitle}`;
 
   return {
     title,
-    description: brand.descriptionEn,
+    description,
     alternates: {
       canonical: `${baseUrl}${getEcosystemDetailPath('en', slug)}`,
       languages: {
@@ -39,7 +41,7 @@ export async function generateMetadata({ params }: EnEcosystemPageProps): Promis
     },
     openGraph: {
       title,
-      description: brand.descriptionEn,
+      description,
       type: 'article',
       locale: 'en_US',
       images: [brand.logoUrl || '/images/hung-phu-building.jpg'],

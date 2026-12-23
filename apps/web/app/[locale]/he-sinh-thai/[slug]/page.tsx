@@ -26,10 +26,12 @@ export async function generateMetadata({ params }: ViEcosystemPageProps): Promis
   const dict = getDictionary('vi');
   const baseUrl = SITE_PLACEHOLDER_CONFIG.domain.replace(/\/+$/, '');
   const title = `${brand.nameVi} | ${dict.meta.brandTitleSuffix}`;
+  const description =
+    brand.descriptionVi.trim() || `${brand.nameVi} – ${dict.ecosystem.subtitle}`;
 
   return {
     title,
-    description: brand.descriptionVi,
+    description,
     alternates: {
       canonical: `${baseUrl}${getEcosystemDetailPath('vi', slug)}`,
       languages: {
@@ -39,7 +41,7 @@ export async function generateMetadata({ params }: ViEcosystemPageProps): Promis
     },
     openGraph: {
       title,
-      description: brand.descriptionVi,
+      description,
       type: 'article',
       locale: 'vi_VN',
       images: [brand.logoUrl || '/images/hung-phu-building.jpg'],

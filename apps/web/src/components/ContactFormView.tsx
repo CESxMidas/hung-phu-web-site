@@ -190,14 +190,14 @@ export function ContactFormView({ locale, settings }: ContactFormViewProps) {
           <p className="mt-1.5 text-sm text-white/80">{companyName}</p>
           <p className="mt-3 text-sm leading-relaxed text-white/85">{dict.infoSubtitle}</p>
 
-          <dl className="mt-6 space-y-4 border-t border-white/15 pt-6 text-sm">
-            <div className="flex items-start gap-3">
+          <ul className="mt-6 space-y-4 border-t border-white/15 pt-6 text-sm">
+            <li className="flex items-start gap-3">
               <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/12 text-brand-accent">
                 <Phone className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
-                <dt className="text-xs text-white/70">{dict.hotlineLabel}</dt>
-                <dd className="mt-0.5 font-semibold text-white">
+                <span className="block text-xs text-white/80">{dict.hotlineLabel}</span>
+                <div className="mt-0.5 font-semibold text-white">
                   {isRealHotline ? (
                     <a
                       href={`tel:${extractDigits(settings.hotline)}`}
@@ -206,19 +206,19 @@ export function ContactFormView({ locale, settings }: ContactFormViewProps) {
                       {settings.hotline}
                     </a>
                   ) : (
-                    <span className="font-normal italic text-white/75">{dict.updatingLabel}</span>
+                    <span className="font-normal italic text-white/85">{dict.updatingLabel}</span>
                   )}
-                </dd>
+                </div>
               </div>
-            </div>
+            </li>
 
-            <div className="flex items-start gap-3">
+            <li className="flex items-start gap-3">
               <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/12 text-brand-accent">
                 <MessageSquare className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
-                <dt className="text-xs text-white/70">{dict.zaloLabel}</dt>
-                <dd className="mt-0.5 font-semibold text-white">
+                <span className="block text-xs text-white/80">{dict.zaloLabel}</span>
+                <div className="mt-0.5 font-semibold text-white">
                   {isRealZalo ? (
                     <a
                       href={`https://zalo.me/${extractDigits(settings.zalo)}`}
@@ -229,19 +229,19 @@ export function ContactFormView({ locale, settings }: ContactFormViewProps) {
                       {settings.zalo}
                     </a>
                   ) : (
-                    <span className="font-normal italic text-white/75">{dict.updatingLabel}</span>
+                    <span className="font-normal italic text-white/85">{dict.updatingLabel}</span>
                   )}
-                </dd>
+                </div>
               </div>
-            </div>
+            </li>
 
-            <div className="flex items-start gap-3">
+            <li className="flex items-start gap-3">
               <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/12 text-brand-accent">
                 <Mail className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
-                <dt className="text-xs text-white/70">{dict.emailLabel}</dt>
-                <dd className="mt-0.5 break-all font-semibold text-white">
+                <span className="block text-xs text-white/80">{dict.emailLabel}</span>
+                <div className="mt-0.5 break-all font-semibold text-white">
                   {trimmedEmail ? (
                     <a
                       href={`mailto:${trimmedEmail}`}
@@ -250,19 +250,19 @@ export function ContactFormView({ locale, settings }: ContactFormViewProps) {
                       {trimmedEmail}
                     </a>
                   ) : (
-                    <span className="font-normal italic text-white/75">{dict.updatingLabel}</span>
+                    <span className="font-normal italic text-white/85">{dict.updatingLabel}</span>
                   )}
-                </dd>
+                </div>
               </div>
-            </div>
+            </li>
 
-            <div className="flex items-start gap-3">
+            <li className="flex items-start gap-3">
               <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/12 text-brand-accent">
                 <MapPin className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
-                <dt className="text-xs text-white/70">{dict.addressLabel}</dt>
-                <dd className="mt-0.5 font-medium text-white/95">
+                <span className="block text-xs text-white/80">{dict.addressLabel}</span>
+                <div className="mt-0.5 font-medium text-white/95">
                   <p>{addressValue}</p>
                   {trimmedMapUrl ? (
                     <a
@@ -275,20 +275,20 @@ export function ContactFormView({ locale, settings }: ContactFormViewProps) {
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
                   ) : null}
-                </dd>
+                </div>
               </div>
-            </div>
+            </li>
 
-            <div className="flex items-start gap-3">
+            <li className="flex items-start gap-3">
               <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/12 text-brand-accent">
                 <Clock className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
-                <dt className="text-xs text-white/70">{dict.hoursLabel}</dt>
-                <dd className="mt-0.5 font-medium text-white/95">{hoursValue}</dd>
+                <span className="block text-xs text-white/80">{dict.hoursLabel}</span>
+                <div className="mt-0.5 font-medium text-white/95">{hoursValue}</div>
               </div>
-            </div>
-          </dl>
+            </li>
+          </ul>
 
           <div className="mt-7 rounded-xl border border-white/15 bg-white/8 p-4 text-xs leading-relaxed text-white/85">
             <div className="flex items-start gap-2.5">
@@ -440,7 +440,7 @@ export function ContactFormView({ locale, settings }: ContactFormViewProps) {
                 >
                   {dict.messageLabel} <span className="text-red-700">*</span>
                 </label>
-                <span className="text-xs text-text-main/60">{message.length}/2000</span>
+                <span className="text-xs text-text-main/80">{message.length}/2000</span>
               </div>
               <textarea
                 id="contact-message"
