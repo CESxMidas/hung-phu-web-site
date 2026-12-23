@@ -181,6 +181,84 @@ export type UpdateProfileRequest = z.infer<typeof UpdateProfileRequestSchema>;
 export const PostStatusSchema = z.enum(['DRAFT', 'PENDING_REVIEW', 'REJECTED', 'PUBLISHED']);
 export type PostStatus = z.infer<typeof PostStatusSchema>;
 
+export const ContentWorkflowStatusSchema = z.enum([
+  'DRAFT',
+  'PENDING_REVIEW',
+  'REJECTED',
+  'PUBLISHED',
+]);
+export type ContentWorkflowStatus = z.infer<typeof ContentWorkflowStatusSchema>;
+
+const IsoDateTimeOptionalSchema = z
+  .string()
+  .trim()
+  .refine((val) => !Number.isNaN(Date.parse(val)), 'Thời gian lên lịch không hợp lệ')
+  .nullable()
+  .optional();
+
+export const SubmitContentReviewRequestSchema = z
+  .object({
+    scheduledAt: IsoDateTimeOptionalSchema,
+  })
+  .strict()
+  .optional()
+  .default({});
+export type SubmitContentReviewRequest = z.infer<typeof SubmitContentReviewRequestSchema>;
+
+export const ReviewContentActionSchema = z.enum([
+  'PUBLISH_NOW',
+  'SCHEDULE',
+  'REJECT',
+  'RETURN_TO_DRAFT',
+]);
+export type ReviewContentAction = z.infer<typeof ReviewContentActionSchema>;
+
+export const ReviewContentRequestSchema = z
+  .object({
+    action: ReviewContentActionSchema,
+    scheduledAt: IsoDateTimeOptionalSchema,
+    rejectionReason: z.string().trim().max(500).nullable().optional(),
+    note: z.string().trim().max(500).nullable().optional(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.action === 'SCHEDULE') {
+      if (typeof data.scheduledAt !== 'string' || data.scheduledAt.trim().length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Vui lòng chọn thời gian hẹn lịch xuất bản',
+          path: ['scheduledAt'],
+        });
+      }
+    }
+    if (data.action === 'REJECT') {
+      if (!data.rejectionReason || data.rejectionReason.trim().length < 3) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Vui lòng nhập lý do từ chối (tối thiểu 3 ký tự)',
+          path: ['rejectionReason'],
+        });
+      }
+    }
+  });
+export type ReviewContentRequest = z.infer<typeof ReviewContentRequestSchema>;
+
+export const ToggleContentVisibilityRequestSchema = z
+  .object({
+    isActive: z.boolean(),
+  })
+  .strict();
+export type ToggleContentVisibilityRequest = z.infer<typeof ToggleContentVisibilityRequestSchema>;
+
+export const UnpublishContentRequestSchema = z
+  .object({
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict()
+  .optional()
+  .default({});
+export type UnpublishContentRequest = z.infer<typeof UnpublishContentRequestSchema>;
+
 export const ContactStatusSchema = z.enum(['NEW', 'EMAIL_FAILED', 'PROCESSED']);
 export type ContactStatus = z.infer<typeof ContactStatusSchema>;
 
@@ -217,7 +295,24 @@ export const BrandSchema = z.object({
   addressVi: z.string().nullable().optional(),
   addressEn: z.string().nullable().optional(),
   isActive: z.boolean().default(true),
+  status: ContentWorkflowStatusSchema.default('PUBLISHED'),
+  rejectionReason: z.string().nullable().optional(),
+  autoReturnedReason: z.string().nullable().optional(),
+  submittedAt: z.coerce.date().nullable().optional(),
+  reviewExpiresAt: z.coerce.date().nullable().optional(),
+  publishedAt: z.coerce.date().nullable().optional(),
   scheduledAt: z.coerce.date().nullable().optional(),
+  createdById: z.string().uuid().nullable().optional(),
+  updatedById: z.string().uuid().nullable().optional(),
+  createdBy: z
+    .object({
+      id: z.string().uuid(),
+      fullName: z.string(),
+      slug: z.string(),
+    })
+    .nullable()
+    .optional(),
+  isPubliclyVisible: z.boolean().optional(),
   sortOrder: z.number().int().default(0),
 });
 
@@ -229,6 +324,7 @@ export const BrandOptionSchema = z.object({
   nameVi: z.string().min(1),
   nameEn: z.string().min(1),
   isActive: z.boolean(),
+  status: ContentWorkflowStatusSchema.optional(),
   scheduledAt: z.coerce.date().nullable().optional(),
 });
 
@@ -262,6 +358,7 @@ export const CreateBrandRequestSchema = z
     addressVi: OptionalShortText(300, 'Địa chỉ cơ sở (VI)'),
     addressEn: OptionalShortText(300, 'Địa chỉ cơ sở (EN)'),
     isActive: z.boolean().default(true),
+    status: z.enum(['DRAFT', 'PENDING_REVIEW', 'PUBLISHED']).default('DRAFT'),
     scheduledAt: z.coerce.date().nullable().optional(),
     sortOrder: z.number().int().min(0).optional(),
   })
@@ -284,6 +381,7 @@ export const UpdateBrandRequestSchema = z
     addressVi: OptionalShortText(300, 'Địa chỉ cơ sở (VI)'),
     addressEn: OptionalShortText(300, 'Địa chỉ cơ sở (EN)'),
     isActive: z.boolean().optional(),
+    status: z.enum(['DRAFT', 'PENDING_REVIEW', 'PUBLISHED']).optional(),
     scheduledAt: z.coerce.date().nullable().optional(),
     sortOrder: z.number().int().min(0).optional(),
   })
@@ -337,7 +435,11 @@ export const PostSchema = z.object({
   contentEn: z.string().min(1),
   thumbnailUrl: z.string().url().nullable().optional(),
   status: PostStatusSchema,
+  isActive: z.boolean().default(true),
   rejectionReason: z.string().nullable().optional(),
+  autoReturnedReason: z.string().nullable().optional(),
+  submittedAt: z.coerce.date().nullable().optional(),
+  reviewExpiresAt: z.coerce.date().nullable().optional(),
   publishedAt: z.coerce.date().nullable().optional(),
   scheduledAt: z.coerce.date().nullable().optional(),
   authorId: z.string().uuid().nullable().optional(),
@@ -378,6 +480,10 @@ export interface PostDraftInfo {
   brandId: string | null;
   status: PostDraftStatus;
   rejectionReason: string | null;
+  autoReturnedReason: string | null;
+  scheduledAt: string | null;
+  submittedAt: string | null;
+  reviewExpiresAt: string | null;
   baseVersion: number;
   version: number;
   createdById: string | null;
@@ -410,7 +516,11 @@ export interface PostWithRelations {
   contentEn: string;
   thumbnailUrl: string | null;
   status: PostStatus;
+  isActive: boolean;
   rejectionReason: string | null;
+  autoReturnedReason: string | null;
+  submittedAt: string | null;
+  reviewExpiresAt: string | null;
   publishedAt: string | null;
   scheduledAt: string | null;
   authorId: string | null;
@@ -425,14 +535,19 @@ export interface PostWithRelations {
   isPubliclyVisible?: boolean;
 }
 
+export type DashboardPendingKind = 'POST' | 'DRAFT' | 'BRAND' | 'BANNER' | 'JOB' | 'ABOUT_DRAFT';
+
 export interface DashboardPendingItem {
-  kind: 'POST' | 'DRAFT';
+  kind: DashboardPendingKind;
+  entityId: string;
   postId: string;
   slug: string;
   titleVi: string;
   titleEn: string;
   authorName: string | null;
   brandNameVi: string | null;
+  scheduledAt: string | null;
+  reviewExpiresAt: string | null;
   updatedAt: string;
 }
 
@@ -442,6 +557,9 @@ export interface DashboardSummaryResponse {
     total: number;
     publicCount: number;
     scheduledCount: number;
+    pendingCount: number;
+    draftCount: number;
+    rejectedCount: number;
     hiddenCount: number;
   } | null;
   contacts: {
@@ -453,17 +571,40 @@ export interface DashboardSummaryResponse {
     total: number;
     publicCount: number;
     scheduledCount: number;
+    pendingCount: number;
+    draftCount: number;
+    rejectedCount: number;
     expiredCount: number;
     hiddenCount: number;
+  } | null;
+  jobs: {
+    total: number;
+    publicCount: number;
+    scheduledCount: number;
+    pendingCount: number;
+    draftCount: number;
+    rejectedCount: number;
+    hiddenCount: number;
+  } | null;
+  about: {
+    hasPendingDraft: boolean;
+    draftStatus: PostDraftStatus | null;
+    draftScheduledAt: string | null;
+    draftApprovedToApplyAt: string | null;
   } | null;
   pendingReview: {
     total: number;
     pendingPosts: number;
     pendingDrafts: number;
+    pendingBrands: number;
+    pendingBanners: number;
+    pendingJobs: number;
+    pendingAboutDraft: number;
   } | null;
   posts: {
     publishedCount: number;
     scheduledCount: number;
+    hiddenCount: number;
   } | null;
   staff: {
     total: number;
@@ -476,6 +617,7 @@ export interface DashboardSummaryResponse {
     pendingCount: number;
     rejectedCount: number;
     publishedCount: number;
+    autoReturnedCount: number;
   } | null;
   pendingItems: DashboardPendingItem[];
 }
@@ -490,13 +632,6 @@ export interface PaginatedPostsResponse<T = PostWithRelations> {
 
 export const UserStatusFilterSchema = z.enum(['PENDING_ACTIVATION', 'ACTIVE', 'LOCKED']);
 export type UserStatusFilter = z.infer<typeof UserStatusFilterSchema>;
-
-const IsoDateTimeOptionalSchema = z
-  .string()
-  .trim()
-  .refine((val) => !Number.isNaN(Date.parse(val)), 'Thời gian lên lịch không hợp lệ')
-  .nullable()
-  .optional();
 
 export const CreatePostRequestSchema = z
   .object({
@@ -529,6 +664,7 @@ export const UpdatePostRequestSchema = z
     contentEn: z.string().trim().min(10, 'Nội dung tiếng Anh tối thiểu 10 ký tự').optional(),
     thumbnailUrl: z.string().trim().url('URL ảnh đại diện không hợp lệ').nullable().optional(),
     brandId: z.string().uuid('Hệ sinh thái không hợp lệ').nullable().optional(),
+    scheduledAt: IsoDateTimeOptionalSchema,
   })
   .strict()
   .refine(
@@ -542,6 +678,7 @@ export const UpdatePostRequestSchema = z
         data.contentEn,
         data.thumbnailUrl,
         data.brandId,
+        data.scheduledAt,
       ].some((value) => value !== undefined),
     {
       message: 'Cần cung cấp ít nhất một trường nội dung để cập nhật',
@@ -553,6 +690,7 @@ export type UpdatePostRequest = z.infer<typeof UpdatePostRequestSchema>;
 export const SubmitPostReviewRequestSchema = z
   .object({
     target: z.enum(['POST', 'DRAFT']).optional(),
+    scheduledAt: IsoDateTimeOptionalSchema,
   })
   .strict()
   .optional()
@@ -913,9 +1051,26 @@ export const BannerSchema = z.object({
   openInNewTab: z.boolean().default(false),
   textAlign: BannerTextAlignSchema.default('LEFT'),
   isActive: z.boolean().default(true),
+  status: ContentWorkflowStatusSchema.default('PUBLISHED'),
+  rejectionReason: z.string().nullable().optional(),
+  autoReturnedReason: z.string().nullable().optional(),
+  submittedAt: z.coerce.date().nullable().optional(),
+  reviewExpiresAt: z.coerce.date().nullable().optional(),
+  publishedAt: z.coerce.date().nullable().optional(),
   startAt: z.coerce.date().nullable().optional(),
   endAt: z.coerce.date().nullable().optional(),
   sortOrder: z.number().int().default(1),
+  createdById: z.string().uuid().nullable().optional(),
+  updatedById: z.string().uuid().nullable().optional(),
+  createdBy: z
+    .object({
+      id: z.string().uuid(),
+      fullName: z.string(),
+      slug: z.string(),
+    })
+    .nullable()
+    .optional(),
+  isPubliclyVisible: z.boolean().optional(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
 });
@@ -945,6 +1100,7 @@ export const CreateBannerRequestSchema = z
     openInNewTab: z.boolean().default(false),
     textAlign: BannerTextAlignSchema.default('LEFT'),
     isActive: z.boolean().default(true),
+    status: z.enum(['DRAFT', 'PENDING_REVIEW', 'PUBLISHED']).default('DRAFT'),
     startAt: OptionalBannerDateSchema,
     endAt: OptionalBannerDateSchema,
   })
@@ -984,6 +1140,7 @@ export const UpdateBannerRequestSchema = z
     openInNewTab: z.boolean().optional(),
     textAlign: BannerTextAlignSchema.optional(),
     isActive: z.boolean().optional(),
+    status: z.enum(['DRAFT', 'PENDING_REVIEW', 'PUBLISHED']).optional(),
     startAt: OptionalBannerDateSchema,
     endAt: OptionalBannerDateSchema,
     sortOrder: z.number().int().min(0).optional(),
@@ -1090,17 +1247,43 @@ const AboutPageContentShape = {
     .max(4, 'Tối đa 4 định hướng mở rộng'),
 };
 
+export const AboutPageContentSchema = z.object(AboutPageContentShape).strict();
+export type AboutPageContent = z.infer<typeof AboutPageContentSchema>;
+
 export const AboutPageSchema = z.object({
   id: z.string().default('default'),
   ...AboutPageContentShape,
   updatedById: z.string().nullable().optional(),
   updatedAt: z.string().nullable().optional(),
+  pendingDraft: AboutPageContentSchema.nullable().optional(),
+  draftStatus: PostDraftStatusSchema.nullable().optional(),
+  draftScheduledAt: z.string().nullable().optional(),
+  draftSubmittedAt: z.string().nullable().optional(),
+  draftReviewExpiresAt: z.string().nullable().optional(),
+  draftRejectionReason: z.string().nullable().optional(),
+  draftAutoReturnedReason: z.string().nullable().optional(),
+  draftUpdatedById: z.string().nullable().optional(),
+  draftApprovedToApplyAt: z.string().nullable().optional(),
+  draftUpdatedBy: z
+    .object({
+      id: z.string(),
+      fullName: z.string(),
+      slug: z.string(),
+    })
+    .nullable()
+    .optional(),
 });
 
 export type AboutPage = z.infer<typeof AboutPageSchema>;
 
-export const UpdateAboutPageRequestSchema = z.object(AboutPageContentShape).strict();
+export const UpdateAboutPageRequestSchema = AboutPageContentSchema;
 export type UpdateAboutPageRequest = z.infer<typeof UpdateAboutPageRequestSchema>;
+
+export const SubmitAboutReviewRequestSchema = SubmitContentReviewRequestSchema;
+export type SubmitAboutReviewRequest = z.infer<typeof SubmitAboutReviewRequestSchema>;
+
+export const ReviewAboutRequestSchema = ReviewContentRequestSchema;
+export type ReviewAboutRequest = z.infer<typeof ReviewAboutRequestSchema>;
 
 export const DEFAULT_ABOUT_PAGE: AboutPage = {
   id: 'default',
@@ -1212,6 +1395,16 @@ export const DEFAULT_ABOUT_PAGE: AboutPage = {
   ],
   updatedById: null,
   updatedAt: null,
+  pendingDraft: null,
+  draftStatus: null,
+  draftScheduledAt: null,
+  draftSubmittedAt: null,
+  draftReviewExpiresAt: null,
+  draftRejectionReason: null,
+  draftAutoReturnedReason: null,
+  draftUpdatedById: null,
+  draftApprovedToApplyAt: null,
+  draftUpdatedBy: null,
 };
 
 export const JobEmploymentTypeSchema = z.enum(['FULL_TIME', 'PART_TIME', 'INTERNSHIP']);
@@ -1250,6 +1443,24 @@ export const JobPostingSchema = z.object({
   benefitsEn: z.string().min(1),
   thumbnailUrl: z.string().nullable().optional(),
   isActive: z.boolean().default(true),
+  status: ContentWorkflowStatusSchema.default('PUBLISHED'),
+  scheduledAt: z.coerce.date().nullable().optional(),
+  rejectionReason: z.string().nullable().optional(),
+  autoReturnedReason: z.string().nullable().optional(),
+  submittedAt: z.coerce.date().nullable().optional(),
+  reviewExpiresAt: z.coerce.date().nullable().optional(),
+  publishedAt: z.coerce.date().nullable().optional(),
+  createdById: z.string().uuid().nullable().optional(),
+  updatedById: z.string().uuid().nullable().optional(),
+  createdBy: z
+    .object({
+      id: z.string().uuid(),
+      fullName: z.string(),
+      slug: z.string(),
+    })
+    .nullable()
+    .optional(),
+  isPubliclyVisible: z.boolean().optional(),
   sortOrder: z.number().int().default(1),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
@@ -1284,6 +1495,8 @@ const CreateJobPostingObjectSchema = z.object({
   benefitsEn: z.string().trim().min(10, 'Quyền lợi (EN) tối thiểu 10 ký tự').max(5000),
   thumbnailUrl: OptionalImageUrlSchema,
   isActive: z.boolean().default(true),
+  status: z.enum(['DRAFT', 'PENDING_REVIEW', 'PUBLISHED']).default('DRAFT'),
+  scheduledAt: OptionalBannerDateSchema,
   sortOrder: z.coerce.number().int().min(0).optional(),
 });
 
