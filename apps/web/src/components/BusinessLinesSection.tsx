@@ -28,10 +28,7 @@ export function BusinessLinesSection({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale).about;
 
   return (
-    <section
-      aria-labelledby="business-lines-heading"
-      className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8"
-    >
+    <div>
       <div className="max-w-3xl">
         <div className="mb-3 h-1 w-10 rounded-full bg-brand-accent" aria-hidden="true" />
         <h2
@@ -46,7 +43,7 @@ export function BusinessLinesSection({ locale }: { locale: Locale }) {
       </div>
 
       {/* Lớp 1: 4 nhóm lĩnh vực trụ cột */}
-      <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:gap-6">
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:gap-5">
         {BUSINESS_PILLARS.map((pillar) => {
           const title = locale === 'vi' ? pillar.titleVi : pillar.titleEn;
           const summary = locale === 'vi' ? pillar.summaryVi : pillar.summaryEn;
@@ -76,7 +73,7 @@ export function BusinessLinesSection({ locale }: { locale: Locale }) {
       </div>
 
       {/* Lớp 2: Bảng tra cứu đủ 22 mã ngành VSIC theo ĐKDN */}
-      <div className="mt-8">
+      <div className="mt-6">
         <button
           type="button"
           onClick={() => setExpanded((prev) => !prev)}
@@ -149,6 +146,6 @@ export function BusinessLinesSection({ locale }: { locale: Locale }) {
           </div>
         ) : null}
       </div>
-    </section>
+    </div>
   );
 }

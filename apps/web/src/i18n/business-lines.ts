@@ -32,42 +32,42 @@ export const BUSINESS_PILLARS: readonly BusinessPillar[] = [
     titleVi: 'Ẩm thực, Hội nghị Tiệc cưới & Đồ uống',
     titleEn: 'Dining, Wedding Banquet & Beverages',
     summaryVi:
-      'Cung cấp dịch vụ ăn uống theo hợp đồng không thường xuyên (5621), nhà hàng & phục vụ lưu động (5610), dịch vụ ăn uống khác (5629), bán buôn đồ uống (4633) và chưng cất, pha chế đồ uống có cồn (1101 – không hoạt động tại trụ sở chính).',
+      'Vận hành không gian cà phê, ẩm thực nhanh, dịch vụ ăn uống và tổ chức hội nghị – tiệc cưới phục vụ cư dân và đối tác.',
     summaryEn:
-      'Occasional event & contract catering (5621), restaurant and mobile food services (5610), other food services (5629), beverage wholesaling (4633), and distilling/blending of spirits (1101 – not operating at head office).',
+      'Operating coffee spaces, quick-service dining, catering, and wedding banquet venues for residents and partners.',
     codes: ['5621', '5610', '5629', '4633', '1101'],
   },
   {
     id: 'tourism-hospitality-events',
     iconKey: 'compass',
-    titleVi: 'Du lịch, Lữ hành, Lưu trú & Giải trí – Sự kiện',
+    titleVi: 'Du lịch, Lữ hành, Lưu trú & Sự kiện',
     titleEn: 'Tourism, Accommodation & Events',
     summaryVi:
-      'Đại lý du lịch (7911), điều hành tua du lịch (7912), dịch vụ lưu trú ngắn ngày (5510), tổ chức giới thiệu & xúc tiến thương mại (8230), hoạt động sáng tác nghệ thuật – giải trí (9000) và vui chơi giải trí khác (9329).',
+      'Phát triển dịch vụ đại lý, điều hành tour du lịch, xúc tiến thương mại và hoạt động giải trí – sự kiện cộng đồng.',
     summaryEn:
-      'Travel agency (7911), tour operator services (7912), short-stay accommodation (5510), trade fairs & event promotion (8230), creative arts & entertainment (9000), and other amusement activities (9329).',
+      'Developing travel agency services, tour operations, trade promotion, and community entertainment events.',
     codes: ['7911', '7912', '5510', '8230', '9000', '9329'],
   },
   {
     id: 'construction-design',
     iconKey: 'building',
-    titleVi: 'Xây dựng, Hạ tầng & Thiết kế chuyên dụng',
-    titleEn: 'Construction, Infrastructure & Specialized Design',
+    titleVi: 'Xây dựng, Hoàn thiện & Thiết kế',
+    titleEn: 'Construction, Finishing & Design',
     summaryVi:
-      'Xây dựng nhà để ở (4101), xây dựng nhà không để ở (4102), phá dỡ (4311), chuẩn bị mặt bằng (4312), hoàn thiện công trình xây dựng (4330), hoạt động xây dựng chuyên dụng khác (4390) và thiết kế chuyên dụng (7410).',
+      'Triển khai xây dựng công trình dân dụng – thương mại, hoàn thiện nội ngoại thất và thiết kế chuyên dụng.',
     summaryEn:
-      'Residential building construction (4101), non-residential building construction (4102), demolition (4311), site preparation (4312), building completion & finishing (4330), specialized construction (4390), and specialized design (7410).',
+      'Delivering residential and commercial construction, interior–exterior finishing, and specialized design.',
     codes: ['4101', '4102', '4311', '4312', '4330', '4390', '7410'],
   },
   {
     id: 'trade-equipment-advertising',
     iconKey: 'briefcase',
-    titleVi: 'Thương mại Vật liệu, Thiết bị & Quảng cáo',
-    titleEn: 'Materials Trade, Equipment Leasing & Advertising',
+    titleVi: 'Thương mại Thiết bị & Quảng cáo',
+    titleEn: 'Equipment Trade & Advertising',
     summaryVi:
-      'Bán buôn vật liệu, thiết bị lắp đặt khác trong xây dựng (4663 – không hoạt động tại trụ sở chính), bán buôn kim loại và quặng kim loại (4662 – trừ bán buôn vàng), cho thuê máy móc, thiết bị & đồ dùng hữu hình (7730) và quảng cáo (7310).',
+      'Cung ứng vật liệu, cho thuê thiết bị phục vụ công trình – sự kiện và dịch vụ quảng cáo thương hiệu.',
     summaryEn:
-      'Wholesale of construction materials & fittings (4663 – not at head office), wholesale of metals & ores excluding gold (4662), machinery & tangible goods rental (7730), and advertising services (7310).',
+      'Supplying materials, renting equipment for projects and events, and delivering brand advertising services.',
     codes: ['4663', '4662', '7730', '7310'],
   },
 ] as const;
