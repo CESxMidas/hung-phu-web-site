@@ -1,9 +1,36 @@
-import { BadRequestException, HttpException, HttpStatus } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+} from '@nestjs/common';
+import type { AuthUser } from '@hungphu/shared';
 import { ContactRateLimitService } from '../contacts/contact-rate-limit.service';
 import { CareersService } from './careers.service';
 
 describe('CareersService', () => {
   const now = new Date('2026-12-23T08:00:00.000Z');
+  const adminActor: AuthUser = {
+    id: '00000000-0000-4000-8000-000000000001',
+    slug: 'admin',
+    email: 'admin@hungphu.vn',
+    fullName: 'Admin',
+    role: 'ADMIN',
+    permissions: [],
+    isActive: true,
+    profileCompleted: true,
+  };
+  const editorActor: AuthUser = {
+    id: '00000000-0000-4000-8000-000000000002',
+    slug: 'editor',
+    email: 'editor@hungphu.vn',
+    fullName: 'Editor',
+    role: 'EDITOR',
+    permissions: [],
+    isActive: true,
+    profileCompleted: true,
+  };
 
   function makeService() {
     const prisma = {
@@ -39,7 +66,7 @@ describe('CareersService', () => {
     return { service, prisma, contentEvents, turnstileService, rateLimitService };
   }
 
-  it('findPublicJobs filters out inactive, soft-deleted, and expired jobs', async () => {
+  it('findPublicJobs filters PUBLISHED, active, non-deleted, scheduled and non-expired jobs', async () => {
     const { service, prisma } = makeService();
 
     await service.findPublicJobs({ department: 'Cà phê Lomora', type: 'FULL_TIME' }, now);
@@ -47,11 +74,15 @@ describe('CareersService', () => {
     expect(prisma.jobPosting.findMany).toHaveBeenCalledWith({
       where: {
         deletedAt: null,
+        status: 'PUBLISHED',
         isActive: true,
         employmentType: 'FULL_TIME',
         AND: [
           {
-            OR: [{ deadline: null }, { deadline: { gte: now } }],
+            OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
+          },
+          {
+            OR: [{ deadline: null }, { deadline: { gte: expect.any(Date) } }],
           },
           {
             OR: [
@@ -109,7 +140,9 @@ describe('CareersService', () => {
     const { service, prisma } = makeService();
     prisma.jobPosting.findFirst.mockResolvedValue({
       id: '11111111-1111-4111-8111-111111111111',
+      status: 'PUBLISHED',
       isActive: true,
+      scheduledAt: null,
       deadline: null,
     });
     prisma.jobApplication.create.mockResolvedValue({
@@ -144,7 +177,9 @@ describe('CareersService', () => {
     const { service, prisma, turnstileService } = makeService();
     prisma.jobPosting.findFirst.mockResolvedValue({
       id: '11111111-1111-4111-8111-111111111111',
+      status: 'PUBLISHED',
       isActive: true,
+      scheduledAt: null,
       deadline: new Date('2026-12-31T00:00:00.000Z'),
     });
     prisma.jobApplication.create.mockResolvedValue({
@@ -225,5 +260,52 @@ describe('CareersService', () => {
         '127.0.0.1'
       )
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('enforces EDITOR vs ADMIN workflow on job postings (create, review expiry, visibility)', async () => {
+    const { service, prisma } = makeService();
+
+    await expect(
+      service.createJob(
+        {
+          titleVi: 'Nhân viên phục vụ',
+          titleEn: 'Service Staff',
+          departmentVi: 'Cà phê Lomora',
+          departmentEn: 'Lomora Coffee',
+          employmentType: 'FULL_TIME',
+          locationVi: 'Bến Tre',
+          locationEn: 'Ben Tre',
+          quantity: 1,
+          summaryVi: 'Tóm tắt công việc đủ dài.',
+          summaryEn: 'Summary long enough.',
+          descriptionVi: 'Mô tả công việc chi tiết hơn mười ký tự.',
+          descriptionEn: 'Job description longer than ten chars.',
+          requirementsVi: 'Yêu cầu ứng viên chi tiết hơn mười ký tự.',
+          requirementsEn: 'Job requirements longer than ten chars.',
+          benefitsVi: 'Quyền lợi ứng viên chi tiết hơn mười ký tự.',
+          benefitsEn: 'Job benefits longer than ten chars.',
+          isActive: true,
+          status: 'PUBLISHED',
+        },
+        editorActor
+      )
+    ).rejects.toThrow(ForbiddenException);
+
+    const past = new Date(Date.now() - 60_000);
+    prisma.jobPosting.findFirst.mockResolvedValueOnce({
+      id: 'job-exp',
+      status: 'PENDING_REVIEW',
+      reviewExpiresAt: past,
+      scheduledAt: past,
+    });
+    prisma.jobPosting.updateMany.mockResolvedValueOnce({ count: 1 });
+
+    await expect(
+      service.reviewJobById('job-exp', { action: 'PUBLISH_NOW' }, adminActor)
+    ).rejects.toThrow(ConflictException);
+
+    await expect(
+      service.toggleJobVisibilityById('job-exp', { isActive: false }, editorActor)
+    ).rejects.toThrow(ForbiddenException);
   });
 });

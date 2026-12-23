@@ -23,6 +23,8 @@ import {
   ReviewPostRequestSchema,
   type SubmitPostReviewRequest,
   SubmitPostReviewRequestSchema,
+  type ToggleContentVisibilityRequest,
+  ToggleContentVisibilityRequestSchema,
   type UnpublishPostRequest,
   UnpublishPostRequestSchema,
   type UpdatePostRequest,
@@ -136,14 +138,29 @@ export class AdminPostsController {
   }
 
   @Post(':id/unpublish')
-  @Roles('ADMIN')
-  @ApiOperation({ summary: 'Unpublish post back to DRAFT while keeping parallel draft intact (ADMIN only)' })
+  @Roles('ADMIN', 'EDITOR')
+  @ApiOperation({
+    summary:
+      'Unpublish post back to DRAFT (ADMIN: any post) or withdraw own PENDING_REVIEW item to DRAFT (EDITOR)',
+  })
   unpublish(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body(new ZodValidationPipe(UnpublishPostRequestSchema)) body: UnpublishPostRequest,
     @CurrentUser() actor: AuthUser
   ) {
     return this.postsService.unpublishById(id, body ?? {}, actor);
+  }
+
+  @Patch(':id/visibility')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Hide or show a post on public web (ADMIN only)' })
+  toggleVisibility(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body(new ZodValidationPipe(ToggleContentVisibilityRequestSchema))
+    body: ToggleContentVisibilityRequest,
+    @CurrentUser() actor: AuthUser
+  ) {
+    return this.postsService.toggleVisibilityById(id, body, actor);
   }
 
   @Get(':id/revisions')

@@ -1,4 +1,5 @@
 export interface BrandVisibilityRecord {
+  status: string;
   isActive: boolean;
   deletedAt?: Date | string | null;
   scheduledAt?: Date | string | null;
@@ -9,6 +10,7 @@ export interface BrandVisibilityRecord {
  */
 export function isBrandPublic(now = new Date()) {
   return {
+    status: 'PUBLISHED' as const,
     isActive: true,
     deletedAt: null,
     OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
@@ -22,7 +24,7 @@ export function isBrandRecordPublic(
   brand: BrandVisibilityRecord | null | undefined,
   now = new Date()
 ): boolean {
-  if (!brand || !brand.isActive || brand.deletedAt) {
+  if (!brand || !brand.isActive || brand.deletedAt || brand.status !== 'PUBLISHED') {
     return false;
   }
   if (!brand.scheduledAt) {

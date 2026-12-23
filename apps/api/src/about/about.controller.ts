@@ -1,8 +1,12 @@
-import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   type AboutPage,
   type AuthUser,
+  type ReviewAboutRequest,
+  ReviewAboutRequestSchema,
+  type SubmitAboutReviewRequest,
+  SubmitAboutReviewRequestSchema,
   type UpdateAboutPageRequest,
   UpdateAboutPageRequestSchema,
 } from '@hungphu/shared';
@@ -34,12 +38,50 @@ export class PublicAboutController {
 export class AdminAboutController {
   constructor(private readonly aboutService: AboutService) {}
 
+  @Get()
+  @ApiOperation({ summary: 'Get About page live content and pending parallel draft (ADMIN & EDITOR)' })
+  getAdmin(): Promise<AboutPage> {
+    return this.aboutService.getAdmin();
+  }
+
   @Patch()
-  @ApiOperation({ summary: 'Update singleton About page content (ADMIN & EDITOR)' })
+  @ApiOperation({
+    summary:
+      'Update About page content (ADMIN updates live immediately; EDITOR saves into pendingDraft)',
+  })
   update(
     @Body(new ZodValidationPipe(UpdateAboutPageRequestSchema)) body: UpdateAboutPageRequest,
     @CurrentUser() actor: AuthUser
   ): Promise<AboutPage> {
     return this.aboutService.update(body, actor);
+  }
+
+  @Post('submit-review')
+  @ApiOperation({ summary: 'Submit About page draft for ADMIN review' })
+  submitReview(
+    @Body(new ZodValidationPipe(SubmitAboutReviewRequestSchema)) body: SubmitAboutReviewRequest,
+    @CurrentUser() actor: AuthUser
+  ): Promise<AboutPage> {
+    return this.aboutService.submitReview(body ?? {}, actor);
+  }
+
+  @Post('review')
+  @Roles('ADMIN')
+  @ApiOperation({
+    summary: 'Review About page draft (ADMIN only: PUBLISH_NOW, SCHEDULE, REJECT, RETURN_TO_DRAFT)',
+  })
+  review(
+    @Body(new ZodValidationPipe(ReviewAboutRequestSchema)) body: ReviewAboutRequest,
+    @CurrentUser() actor: AuthUser
+  ): Promise<AboutPage> {
+    return this.aboutService.review(body, actor);
+  }
+
+  @Post('unpublish')
+  @ApiOperation({
+    summary: 'Withdraw pending About draft or cancel scheduled apply back to DRAFT',
+  })
+  unpublish(@CurrentUser() actor: AuthUser): Promise<AboutPage> {
+    return this.aboutService.unpublishDraft(actor);
   }
 }

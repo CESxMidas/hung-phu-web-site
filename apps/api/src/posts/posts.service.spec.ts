@@ -50,7 +50,11 @@ describe('PostsService', () => {
       contentEn: 'Original English content longer than ten chars.',
       thumbnailUrl: null,
       status: 'DRAFT' as const,
+      isActive: true,
       rejectionReason: null,
+      autoReturnedReason: null,
+      submittedAt: null,
+      reviewExpiresAt: null,
       publishedAt: null,
       scheduledAt: null,
       authorId: otherEditorId,
@@ -145,6 +149,7 @@ describe('PostsService', () => {
                 { brandId: null },
                 {
                   brand: {
+                    status: 'PUBLISHED',
                     isActive: true,
                     deletedAt: null,
                     OR: [{ scheduledAt: null }, { scheduledAt: { lte: expect.any(Date) } }],
@@ -206,6 +211,7 @@ describe('PostsService', () => {
           slug: 'lomora-coffee',
           nameVi: 'Cà phê Lomora',
           nameEn: 'Lomora Coffee',
+          status: 'PUBLISHED',
           isActive: true,
           deletedAt: null,
           scheduledAt: null,
@@ -228,7 +234,7 @@ describe('PostsService', () => {
     await expect(service.findPublicBySlug('future-post')).rejects.toThrow(NotFoundException);
   });
 
-  it('rejects EDITOR attempting to create PUBLISHED post or set scheduledAt', async () => {
+  it('rejects EDITOR attempting to create PUBLISHED post, allows proposing future scheduledAt on DRAFT/PENDING_REVIEW', async () => {
     await expect(
       service.create(
         {
@@ -243,20 +249,55 @@ describe('PostsService', () => {
       )
     ).rejects.toThrow(ForbiddenException);
 
+    const future = new Date(Date.now() + 3600_000);
+    (mockPrisma.post.findUnique as jest.Mock).mockResolvedValue(null);
+    const createdScheduled = makePostRecord({
+      slug: 'bai-viet-hen-lich',
+      status: 'PENDING_REVIEW',
+      authorId: editorActor.id,
+      scheduledAt: future,
+      reviewExpiresAt: future,
+    });
+    tx.post.create.mockResolvedValueOnce(createdScheduled);
+
+    const created = await service.create(
+      {
+        slug: 'bai-viet-hen-lich',
+        titleVi: 'Bài viết hẹn lịch',
+        titleEn: 'Scheduled Post',
+        contentVi: 'Nội dung bài viết tiếng Việt đủ dài.',
+        contentEn: 'English post content long enough.',
+        status: 'PENDING_REVIEW',
+        scheduledAt: future.toISOString(),
+      },
+      editorActor
+    );
+
+    expect(created.status).toBe('PENDING_REVIEW');
+    expect(tx.post.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: 'PENDING_REVIEW',
+          scheduledAt: future,
+          reviewExpiresAt: future,
+        }),
+      })
+    );
+
     await expect(
       service.create(
         {
-          slug: 'bai-viet-hen-lich',
-          titleVi: 'Bài viết hẹn lịch',
-          titleEn: 'Scheduled Post',
+          slug: 'bai-viet-qua-khu',
+          titleVi: 'Bài quá khứ',
+          titleEn: 'Past Post',
           contentVi: 'Nội dung bài viết tiếng Việt đủ dài.',
           contentEn: 'English post content long enough.',
           status: 'PENDING_REVIEW',
-          scheduledAt: new Date(Date.now() + 3600_000).toISOString(),
+          scheduledAt: new Date(Date.now() - 60_000).toISOString(),
         },
         editorActor
       )
-    ).rejects.toThrow(ForbiddenException);
+    ).rejects.toThrow(BadRequestException);
   });
 
   it("allows EDITOR to edit another author's DRAFT/PENDING_REVIEW post", async () => {
@@ -754,6 +795,7 @@ describe('PostsService', () => {
       slug: 'lomora',
       nameVi: 'Lomora',
       nameEn: 'Lomora',
+      status: 'PUBLISHED',
       isActive: true,
       scheduledAt: null,
       deletedAt: null,
@@ -818,5 +860,81 @@ describe('PostsService', () => {
     );
     const detail = await service.findByIdAdmin('p-live-detail');
     expect(detail.isPubliclyVisible).toBe(true);
+  });
+
+  it('reviewById rejects expired PENDING_REVIEW post with 409 Conflict and records AUTO_EXPIRE_TO_DRAFT revision', async () => {
+    const past = new Date(Date.now() - 60_000);
+    const expiredPost = makePostRecord({
+      id: 'p-expired',
+      status: 'PENDING_REVIEW',
+      scheduledAt: past,
+      reviewExpiresAt: past,
+      version: 2,
+    });
+    (mockPrisma.post.findFirst as jest.Mock).mockResolvedValueOnce(expiredPost);
+    tx.post.updateMany.mockResolvedValueOnce({ count: 1 });
+
+    await expect(
+      service.reviewById('p-expired', { action: 'PUBLISH_NOW' }, adminActor)
+    ).rejects.toThrow(ConflictException);
+
+    expect(tx.post.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: 'DRAFT',
+          submittedAt: null,
+          reviewExpiresAt: null,
+        }),
+      })
+    );
+    expect(tx.postRevision.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          postId: 'p-expired',
+          actorId: null,
+          action: 'AUTO_EXPIRE_TO_DRAFT',
+        }),
+      })
+    );
+  });
+
+  it('allows EDITOR to withdraw own PENDING_REVIEW via unpublishById, forbids on PUBLISHED; toggles visibility for ADMIN only', async () => {
+    const publishedPost = makePostRecord({
+      id: 'p-pub',
+      status: 'PUBLISHED',
+      authorId: editorActor.id,
+      version: 1,
+    });
+    (mockPrisma.post.findFirst as jest.Mock).mockResolvedValueOnce(publishedPost);
+    await expect(service.unpublishById('p-pub', {}, editorActor)).rejects.toThrow(
+      ForbiddenException
+    );
+
+    const ownPending = makePostRecord({
+      id: 'p-pend',
+      status: 'PENDING_REVIEW',
+      authorId: editorActor.id,
+      version: 2,
+    });
+    (mockPrisma.post.findFirst as jest.Mock).mockResolvedValueOnce(ownPending);
+    tx.post.updateMany.mockResolvedValueOnce({ count: 1 });
+    tx.post.findUnique.mockResolvedValueOnce({ ...ownPending, status: 'DRAFT', version: 3 });
+
+    const withdrawn = await service.unpublishById('p-pend', {}, editorActor);
+    expect(withdrawn.status).toBe('DRAFT');
+
+    await expect(
+      service.toggleVisibilityById('p-pub', { isActive: false }, editorActor)
+    ).rejects.toThrow(ForbiddenException);
+
+    (mockPrisma.post.findFirst as jest.Mock).mockResolvedValueOnce(publishedPost);
+    tx.post.updateMany.mockResolvedValueOnce({ count: 1 });
+    tx.post.findUnique.mockResolvedValueOnce({
+      ...publishedPost,
+      isActive: false,
+      version: 2,
+    });
+    const hidden = await service.toggleVisibilityById('p-pub', { isActive: false }, adminActor);
+    expect(hidden.isPubliclyVisible).toBe(false);
   });
 });

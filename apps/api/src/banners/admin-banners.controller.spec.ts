@@ -15,6 +15,10 @@ describe('AdminBannersController (RBAC & strict validation)', () => {
     findAllAdmin: jest.fn().mockResolvedValue([]),
     create: jest.fn().mockResolvedValue({ id: bannerId, sortOrder: 1 }),
     updateById: jest.fn().mockResolvedValue({ id: bannerId, isActive: false }),
+    submitReview: jest.fn().mockResolvedValue({ id: bannerId, status: 'PENDING_REVIEW' }),
+    reviewById: jest.fn().mockResolvedValue({ id: bannerId, status: 'PUBLISHED' }),
+    unpublishById: jest.fn().mockResolvedValue({ id: bannerId, status: 'DRAFT' }),
+    toggleVisibilityById: jest.fn().mockResolvedValue({ id: bannerId, isActive: false }),
     reorder: jest.fn().mockResolvedValue([]),
     removeById: jest.fn().mockResolvedValue({ message: 'Banner soft-deleted successfully' }),
   };
@@ -96,5 +100,17 @@ describe('AdminBannersController (RBAC & strict validation)', () => {
       .delete(`/admin/banners/${bannerId}`)
       .set('Cookie', `${ACCESS_TOKEN_COOKIE_NAME}=valid.jwt`)
       .expect(200);
+
+    await request(app.getHttpServer())
+      .post(`/admin/banners/${bannerId}/review`)
+      .set('Cookie', `${ACCESS_TOKEN_COOKIE_NAME}=valid.jwt`)
+      .send({ action: 'PUBLISH_NOW' })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .patch(`/admin/banners/${bannerId}/visibility`)
+      .set('Cookie', `${ACCESS_TOKEN_COOKIE_NAME}=valid.jwt`)
+      .send({ isActive: false })
+      .expect(403);
   });
 });

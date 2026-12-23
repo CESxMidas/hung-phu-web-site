@@ -18,6 +18,7 @@ describe('AdminPostsController (RBAC, review & strict DTO)', () => {
     submitReview: jest.fn().mockResolvedValue({ id: postId, status: 'PENDING_REVIEW' }),
     reviewById: jest.fn().mockResolvedValue({ id: postId, status: 'PUBLISHED' }),
     unpublishById: jest.fn().mockResolvedValue({ id: postId, status: 'DRAFT' }),
+    toggleVisibilityById: jest.fn().mockResolvedValue({ id: postId, isActive: false }),
     findRevisions: jest.fn().mockResolvedValue([]),
     restoreRevisionById: jest.fn().mockResolvedValue({ id: postId, version: 3 }),
   };
@@ -93,6 +94,12 @@ describe('AdminPostsController (RBAC, review & strict DTO)', () => {
       .post(`/admin/posts/${postId}/unpublish`)
       .set('Cookie', `${ACCESS_TOKEN_COOKIE_NAME}=valid.jwt`)
       .send({})
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .patch(`/admin/posts/${postId}/visibility`)
+      .set('Cookie', `${ACCESS_TOKEN_COOKIE_NAME}=valid.jwt`)
+      .send({ isActive: false })
       .expect(403);
 
     await request(app.getHttpServer())
@@ -154,5 +161,11 @@ describe('AdminPostsController (RBAC, review & strict DTO)', () => {
       .set('Cookie', `${ACCESS_TOKEN_COOKIE_NAME}=valid.jwt`)
       .send({ action: 'PUBLISH_NOW' })
       .expect(201);
+
+    await request(app.getHttpServer())
+      .patch(`/admin/posts/${postId}/visibility`)
+      .set('Cookie', `${ACCESS_TOKEN_COOKIE_NAME}=valid.jwt`)
+      .send({ isActive: false })
+      .expect(200);
   });
 });

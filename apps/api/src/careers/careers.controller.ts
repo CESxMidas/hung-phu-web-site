@@ -18,6 +18,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
+  type AuthUser,
   type CreateJobApplicationRequest,
   CreateJobApplicationRequestSchema,
   type CreateJobPostingRequest,
@@ -26,12 +27,21 @@ import {
   JobApplicationStatusSchema,
   type JobEmploymentType,
   JobEmploymentTypeSchema,
+  type ReviewContentRequest,
+  ReviewContentRequestSchema,
+  type SubmitContentReviewRequest,
+  SubmitContentReviewRequestSchema,
+  type ToggleContentVisibilityRequest,
+  ToggleContentVisibilityRequestSchema,
+  type UnpublishContentRequest,
+  UnpublishContentRequestSchema,
   type UpdateJobApplicationRequest,
   UpdateJobApplicationRequestSchema,
   type UpdateJobPostingRequest,
   UpdateJobPostingRequestSchema,
 } from '@hungphu/shared';
 import type { Request } from 'express';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -112,24 +122,77 @@ export class AdminCareersController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a new job posting (auto pushes to top with sortOrder = 1)' })
   createJob(
-    @Body(new ZodValidationPipe(CreateJobPostingRequestSchema)) body: CreateJobPostingRequest
+    @Body(new ZodValidationPipe(CreateJobPostingRequestSchema)) body: CreateJobPostingRequest,
+    @CurrentUser() actor: AuthUser
   ) {
-    return this.careersService.createJob(body);
+    return this.careersService.createJob(body, actor);
   }
 
   @Patch('jobs/:id')
   @ApiOperation({ summary: 'Update a job posting (slug stays locked)' })
   updateJob(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
-    @Body(new ZodValidationPipe(UpdateJobPostingRequestSchema)) body: UpdateJobPostingRequest
+    @Body(new ZodValidationPipe(UpdateJobPostingRequestSchema)) body: UpdateJobPostingRequest,
+    @CurrentUser() actor: AuthUser
   ) {
-    return this.careersService.updateJob(id, body);
+    return this.careersService.updateJob(id, body, actor);
+  }
+
+  @Post('jobs/:id/submit-review')
+  @ApiOperation({ summary: 'Submit draft/rejected job posting for ADMIN review' })
+  submitJobReview(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body(new ZodValidationPipe(SubmitContentReviewRequestSchema))
+    body: SubmitContentReviewRequest,
+    @CurrentUser() actor: AuthUser
+  ) {
+    return this.careersService.submitJobReview(id, body ?? {}, actor);
+  }
+
+  @Post('jobs/:id/review')
+  @Roles('ADMIN')
+  @ApiOperation({
+    summary: 'Review job posting (ADMIN only: PUBLISH_NOW, SCHEDULE, REJECT, RETURN_TO_DRAFT)',
+  })
+  reviewJob(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body(new ZodValidationPipe(ReviewContentRequestSchema)) body: ReviewContentRequest,
+    @CurrentUser() actor: AuthUser
+  ) {
+    return this.careersService.reviewJobById(id, body, actor);
+  }
+
+  @Post('jobs/:id/unpublish')
+  @ApiOperation({
+    summary: 'Unpublish job posting to DRAFT (ADMIN) or withdraw own PENDING_REVIEW item (EDITOR)',
+  })
+  unpublishJob(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body(new ZodValidationPipe(UnpublishContentRequestSchema)) body: UnpublishContentRequest,
+    @CurrentUser() actor: AuthUser
+  ) {
+    return this.careersService.unpublishJobById(id, body ?? {}, actor);
+  }
+
+  @Patch('jobs/:id/visibility')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Hide or show job posting (ADMIN only)' })
+  toggleJobVisibility(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body(new ZodValidationPipe(ToggleContentVisibilityRequestSchema))
+    body: ToggleContentVisibilityRequest,
+    @CurrentUser() actor: AuthUser
+  ) {
+    return this.careersService.toggleJobVisibilityById(id, body, actor);
   }
 
   @Delete('jobs/:id')
   @ApiOperation({ summary: 'Soft delete a job posting' })
-  removeJob(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
-    return this.careersService.removeJob(id);
+  removeJob(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @CurrentUser() actor: AuthUser
+  ) {
+    return this.careersService.removeJob(id, actor);
   }
 
   @Get('applications')
