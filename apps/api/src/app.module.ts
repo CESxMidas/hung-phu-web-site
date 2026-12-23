@@ -4,6 +4,7 @@ import { AboutModule } from './about/about.module';
 import { AuthModule } from './auth/auth.module';
 import { BannersModule } from './banners/banners.module';
 import { BrandsModule } from './brands/brands.module';
+import { CareersModule } from './careers/careers.module';
 import { ContentEventsModule } from './common/content-events.module';
 import { OriginCheckGuard } from './common/guards/origin-check.guard';
 import { ContactsModule } from './contacts/contacts.module';
@@ -25,6 +26,7 @@ import { UsersModule } from './users/users.module';
     BannersModule,
     BrandsModule,
     PostsModule,
+    CareersModule,
     ContactsModule,
     SettingsModule,
     DashboardModule,

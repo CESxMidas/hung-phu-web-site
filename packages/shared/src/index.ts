@@ -313,7 +313,10 @@ export const ALLOWED_MEDIA_FOLDERS = [
   'hungphu/posts',
   'hungphu/banners',
   'hungphu/about',
+  'hungphu/careers',
 ] as const;
+
+export const CV_UPLOAD_FOLDER = 'hungphu/cvs' as const;
 
 export const MediaFolderSchema = z.enum(ALLOWED_MEDIA_FOLDERS);
 export type MediaFolder = z.infer<typeof MediaFolderSchema>;
@@ -1210,3 +1213,194 @@ export const DEFAULT_ABOUT_PAGE: AboutPage = {
   updatedById: null,
   updatedAt: null,
 };
+
+export const JobEmploymentTypeSchema = z.enum(['FULL_TIME', 'PART_TIME', 'INTERNSHIP']);
+export type JobEmploymentType = z.infer<typeof JobEmploymentTypeSchema>;
+
+export const JobApplicationStatusSchema = z.enum([
+  'NEW',
+  'REVIEWING',
+  'INTERVIEW',
+  'HIRED',
+  'REJECTED',
+]);
+export type JobApplicationStatus = z.infer<typeof JobApplicationStatusSchema>;
+
+export const JobPostingSchema = z.object({
+  id: z.string().uuid(),
+  slug: z.string().min(1),
+  titleVi: z.string().min(1),
+  titleEn: z.string().min(1),
+  departmentVi: z.string().min(1),
+  departmentEn: z.string().min(1),
+  employmentType: JobEmploymentTypeSchema,
+  locationVi: z.string().min(1),
+  locationEn: z.string().min(1),
+  salaryRangeVi: z.string().nullable().optional(),
+  salaryRangeEn: z.string().nullable().optional(),
+  quantity: z.number().int().min(1).max(99).default(1),
+  deadline: z.coerce.date().nullable().optional(),
+  summaryVi: z.string().min(1),
+  summaryEn: z.string().min(1),
+  descriptionVi: z.string().min(1),
+  descriptionEn: z.string().min(1),
+  requirementsVi: z.string().min(1),
+  requirementsEn: z.string().min(1),
+  benefitsVi: z.string().min(1),
+  benefitsEn: z.string().min(1),
+  thumbnailUrl: z.string().nullable().optional(),
+  isActive: z.boolean().default(true),
+  sortOrder: z.number().int().default(1),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  _count: z
+    .object({
+      applications: z.number().int(),
+    })
+    .optional(),
+});
+
+export type JobPosting = z.infer<typeof JobPostingSchema>;
+
+const CreateJobPostingObjectSchema = z.object({
+  titleVi: z.string().trim().min(2, 'Tiêu đề tiếng Việt tối thiểu 2 ký tự').max(160),
+  titleEn: z.string().trim().min(2, 'Tiêu đề tiếng Anh tối thiểu 2 ký tự').max(160),
+  departmentVi: z.string().trim().min(2, 'Bộ phận (VI) tối thiểu 2 ký tự').max(120),
+  departmentEn: z.string().trim().min(2, 'Bộ phận (EN) tối thiểu 2 ký tự').max(120),
+  employmentType: JobEmploymentTypeSchema.default('FULL_TIME'),
+  locationVi: z.string().trim().min(2, 'Địa điểm (VI) tối thiểu 2 ký tự').max(200),
+  locationEn: z.string().trim().min(2, 'Địa điểm (EN) tối thiểu 2 ký tự').max(200),
+  salaryRangeVi: OptionalShortText(120, 'Mức lương (VI)'),
+  salaryRangeEn: OptionalShortText(120, 'Mức lương (EN)'),
+  quantity: z.coerce.number().int().min(1, 'Số lượng tối thiểu 1').max(99, 'Tối đa 99').default(1),
+  deadline: OptionalBannerDateSchema,
+  summaryVi: z.string().trim().min(5, 'Tóm tắt (VI) tối thiểu 5 ký tự').max(500),
+  summaryEn: z.string().trim().min(5, 'Tóm tắt (EN) tối thiểu 5 ký tự').max(500),
+  descriptionVi: z.string().trim().min(10, 'Mô tả công việc (VI) tối thiểu 10 ký tự').max(5000),
+  descriptionEn: z.string().trim().min(10, 'Mô tả công việc (EN) tối thiểu 10 ký tự').max(5000),
+  requirementsVi: z.string().trim().min(10, 'Yêu cầu ứng viên (VI) tối thiểu 10 ký tự').max(5000),
+  requirementsEn: z.string().trim().min(10, 'Yêu cầu ứng viên (EN) tối thiểu 10 ký tự').max(5000),
+  benefitsVi: z.string().trim().min(10, 'Quyền lợi (VI) tối thiểu 10 ký tự').max(5000),
+  benefitsEn: z.string().trim().min(10, 'Quyền lợi (EN) tối thiểu 10 ký tự').max(5000),
+  thumbnailUrl: OptionalImageUrlSchema,
+  isActive: z.boolean().default(true),
+  sortOrder: z.coerce.number().int().min(0).optional(),
+});
+
+export const CreateJobPostingRequestSchema = CreateJobPostingObjectSchema.strict();
+export type CreateJobPostingRequest = z.infer<typeof CreateJobPostingRequestSchema>;
+
+export const UpdateJobPostingRequestSchema = CreateJobPostingObjectSchema.partial()
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'Cần ít nhất một trường để cập nhật vị trí tuyển dụng',
+  });
+export type UpdateJobPostingRequest = z.infer<typeof UpdateJobPostingRequestSchema>;
+
+export const CreateJobApplicationRequestSchema = z
+  .object({
+    jobId: z.string().uuid('Mã vị trí tuyển dụng không hợp lệ'),
+    fullName: z.string().trim().min(2, 'Họ tên tối thiểu 2 ký tự').max(120),
+    phone: z
+      .string()
+      .trim()
+      .min(8, 'Số điện thoại tối thiểu 8 ký tự')
+      .max(20, 'Số điện thoại tối đa 20 ký tự')
+      .refine((val) => {
+        const digits = val.replace(/\D/g, '');
+        return PHONE_REGEX.test(val) && digits.length >= 9 && digits.length <= 15;
+      }, 'Số điện thoại Việt Nam không hợp lệ'),
+    email: z.string().trim().email('Email không hợp lệ').max(160),
+    dateOfBirth: z
+      .string()
+      .trim()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày sinh định dạng YYYY-MM-DD')
+      .or(z.literal(''))
+      .nullable()
+      .optional(),
+    coverNote: z.string().trim().max(2000).or(z.literal('')).nullable().optional(),
+    cvFileUrl: z
+      .string()
+      .trim()
+      .url('URL tệp CV không hợp lệ')
+      .refine((val) => val.startsWith('https://'), 'Tệp CV phải sử dụng đường dẫn HTTPS')
+      .or(z.literal(''))
+      .nullable()
+      .optional(),
+    cvFileName: z.string().trim().max(200).or(z.literal('')).nullable().optional(),
+    cvLinkUrl: z
+      .string()
+      .trim()
+      .url('Đường dẫn CV không hợp lệ')
+      .refine((val) => /^https?:\/\//i.test(val), 'Đường dẫn CV chỉ hỗ trợ http(s)://')
+      .or(z.literal(''))
+      .nullable()
+      .optional(),
+    consentAccepted: z.literal(true),
+    turnstileToken: z.string().trim().min(1, 'Vui lòng hoàn tất xác thực chống bot'),
+    website: z.string().max(0).optional(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    const hasFile = Boolean(data.cvFileUrl && data.cvFileUrl.trim().length > 0);
+    const hasLink = Boolean(data.cvLinkUrl && data.cvLinkUrl.trim().length > 0);
+    if (!hasFile && !hasLink) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Vui lòng tải lên tệp CV (PDF/DOC/DOCX) hoặc dán đường dẫn CV trực tuyến.',
+        path: ['cvLinkUrl'],
+      });
+    }
+  });
+
+export type CreateJobApplicationRequest = z.infer<typeof CreateJobApplicationRequestSchema>;
+
+export const UpdateJobApplicationRequestSchema = z
+  .object({
+    status: JobApplicationStatusSchema.optional(),
+    adminNote: z.string().trim().max(2000).nullable().optional(),
+  })
+  .strict()
+  .refine((data) => data.status !== undefined || data.adminNote !== undefined, {
+    message: 'Cần chọn trạng thái hoặc nhập ghi chú tuyển dụng',
+  });
+
+export type UpdateJobApplicationRequest = z.infer<typeof UpdateJobApplicationRequestSchema>;
+
+export const JobApplicationSchema = z.object({
+  id: z.string().uuid(),
+  jobId: z.string().uuid(),
+  fullName: z.string().min(1),
+  phone: z.string().min(1),
+  email: z.string().min(1),
+  dateOfBirth: z.string().nullable().optional(),
+  coverNote: z.string().nullable().optional(),
+  cvFileUrl: z.string().nullable().optional(),
+  cvFileName: z.string().nullable().optional(),
+  cvLinkUrl: z.string().nullable().optional(),
+  consentAccepted: z.boolean(),
+  status: JobApplicationStatusSchema,
+  adminNote: z.string().nullable().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  job: z
+    .object({
+      id: z.string().uuid(),
+      slug: z.string(),
+      titleVi: z.string(),
+      titleEn: z.string(),
+      departmentVi: z.string(),
+      departmentEn: z.string(),
+    })
+    .optional(),
+});
+
+export type JobApplication = z.infer<typeof JobApplicationSchema>;
+
+export interface PaginatedJobApplicationsResponse {
+  items: JobApplication[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
