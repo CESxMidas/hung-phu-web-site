@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import type { JobEmploymentType, JobPosting, Locale } from '@hungphu/shared';
 import { JobApplyModal } from '@/src/components/JobApplyModal';
+import { PalmCornerAccent, PalmSectionDivider } from '@/src/components/PalmMotif';
 import { SafeBrandImage } from '@/src/components/SafeBrandImage';
 import { getDictionary } from '@/src/i18n/dictionaries';
 import { getContactPath } from '@/src/i18n/routes';
@@ -92,13 +93,16 @@ export function CareersPageView({ locale, jobs, unavailable }: CareersPageViewPr
   return (
     <main className="bg-surface text-text-main">
       {/* Phần 1: Giới thiệu tuyển dụng (Editorial Split Header nền sáng Ivory) */}
-      <section className="border-b border-brand-primary/12 bg-surface-soft py-10 sm:py-14 lg:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <section className="relative overflow-hidden border-b border-brand-primary/12 bg-gradient-to-br from-surface-soft via-brand-sand to-brand-jade/45 py-10 sm:py-14 lg:py-16">
+        <PalmCornerAccent position="top-right" tone="emerald" size="lg" />
+        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-12">
             <div className="min-w-0 lg:col-span-7">
               <div className="flex items-center gap-3">
-                <span className="h-1 w-12 rounded-full bg-brand-accent" aria-hidden="true" />
-                <span className="text-sm font-semibold text-brand-primary">{dict.heroTagline}</span>
+                <span className="h-1 w-12 rounded-full bg-gradient-to-r from-brand-accent to-brand-leaf" aria-hidden="true" />
+                <span className="rounded-full bg-brand-jade px-3 py-0.5 text-xs font-semibold text-brand-primary">
+                  {dict.heroTagline}
+                </span>
               </div>
 
               <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-brand-primary sm:text-4xl lg:text-5xl">
@@ -111,7 +115,7 @@ export function CareersPageView({ locale, jobs, unavailable }: CareersPageViewPr
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 <a
                   href="#vi-tri-dang-tuyen"
-                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-primary px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-brand-primary to-brand-leaf px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:opacity-95 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
                 >
                   <span>{dict.heroCta}</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -127,14 +131,14 @@ export function CareersPageView({ locale, jobs, unavailable }: CareersPageViewPr
             </div>
 
             <div className="min-w-0 lg:col-span-5">
-              <div className="overflow-hidden rounded-2xl border border-brand-primary/15 bg-surface p-2 shadow-sm">
+              <div className="group overflow-hidden rounded-2xl border border-brand-primary/15 bg-surface p-2 shadow-md">
                 <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-surface-soft">
                   <SafeBrandImage
-                    src="/images/hung-phu-building.jpg"
+                    src="/images/careers-hero.jpg"
                     alt={dict.heroImageAlt}
                     priority
                     sizes="(max-width: 1024px) 100vw, 42vw"
-                    className="object-cover"
+                    className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
                   />
                 </div>
               </div>
@@ -256,7 +260,7 @@ export function CareersPageView({ locale, jobs, unavailable }: CareersPageViewPr
                   return (
                     <article
                       key={job.id}
-                      className="rounded-2xl border border-brand-primary/18 bg-surface p-5 shadow-xs sm:p-6"
+                      className="hp-card-lift rounded-2xl border border-brand-primary/18 bg-surface p-5 shadow-xs hover:border-brand-leaf/40 hover:shadow-md sm:p-6"
                     >
                       <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
                         {job.thumbnailUrl ? (
@@ -377,8 +381,9 @@ export function CareersPageView({ locale, jobs, unavailable }: CareersPageViewPr
       </section>
 
       {/* Phần 3: Quy trình ứng tuyển (4 bước tuần tự) */}
-      <section className="border-y border-brand-primary/12 bg-surface-soft py-14 sm:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <section className="relative overflow-hidden border-y border-brand-primary/12 bg-gradient-to-br from-surface-soft via-brand-sand to-brand-jade/30 py-14 sm:py-16">
+        <PalmCornerAccent position="bottom-right" tone="gold" size="md" />
+        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <div className="mb-3 h-1 w-10 rounded-full bg-brand-accent" aria-hidden="true" />
             <h2 className="text-2xl font-bold tracking-tight text-brand-primary sm:text-3xl">
@@ -391,9 +396,9 @@ export function CareersPageView({ locale, jobs, unavailable }: CareersPageViewPr
             {dict.processSteps.map((step) => (
               <div
                 key={step.number}
-                className="flex flex-col rounded-2xl border border-brand-primary/15 bg-surface p-5 shadow-2xs"
+                className="hp-card-lift flex flex-col rounded-2xl border border-brand-primary/15 bg-surface p-5 shadow-2xs hover:border-brand-accent"
               >
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-primary text-sm font-bold text-white">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-primary to-brand-leaf text-sm font-bold text-white shadow-xs">
                   {step.number}
                 </span>
                 <h3 className="mt-4 text-base font-bold text-brand-primary">{step.title}</h3>
@@ -422,7 +427,7 @@ export function CareersPageView({ locale, jobs, unavailable }: CareersPageViewPr
               {dict.accompanyPoints.map((point, index) => (
                 <li key={index} className="flex items-start gap-3">
                   <CheckCircle2
-                    className="mt-1 h-5 w-5 shrink-0 text-brand-primary"
+                    className="mt-1 h-5 w-5 shrink-0 text-brand-leaf"
                     aria-hidden="true"
                   />
                   <span>{point}</span>
@@ -432,13 +437,13 @@ export function CareersPageView({ locale, jobs, unavailable }: CareersPageViewPr
           </div>
 
           <div className="min-w-0 lg:col-span-6">
-            <div className="overflow-hidden rounded-2xl border border-brand-primary/15 bg-surface-soft p-2 shadow-sm">
+            <div className="group overflow-hidden rounded-2xl border border-brand-primary/15 bg-surface-soft p-2 shadow-md">
               <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl">
                 <SafeBrandImage
-                  src="/images/hung-phu-urban.webp"
+                  src="/images/careers-culture.jpg"
                   alt={dict.accompanyImageAlt}
                   sizes="(max-width: 1024px) 100vw, 48vw"
-                  className="object-cover"
+                  className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
                 />
               </div>
             </div>
@@ -446,18 +451,21 @@ export function CareersPageView({ locale, jobs, unavailable }: CareersPageViewPr
         </div>
       </section>
 
+      <PalmSectionDivider className="py-1" />
+
       {/* Phần 5: Phát triển cùng Công ty (Cơ hội nghề nghiệp & Thăng tiến) */}
-      <section className="border-t border-brand-primary/12 bg-surface-soft/55 py-14 sm:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <section className="relative overflow-hidden bg-gradient-to-br from-surface-soft/55 via-brand-sand to-brand-jade/30 py-14 sm:py-16">
+        <PalmCornerAccent position="bottom-left" tone="emerald" size="md" />
+        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-12">
             <div className="order-2 min-w-0 lg:order-1 lg:col-span-6">
-              <div className="overflow-hidden rounded-2xl border border-brand-primary/15 bg-surface p-2 shadow-sm">
+              <div className="group overflow-hidden rounded-2xl border border-brand-primary/15 bg-surface p-2 shadow-md">
                 <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl">
                   <SafeBrandImage
-                    src="/images/hung-phu-building.jpg"
+                    src="/images/careers-growth.jpg"
                     alt={dict.growImageAlt}
                     sizes="(max-width: 1024px) 100vw, 48vw"
-                    className="object-cover"
+                    className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
                   />
                 </div>
               </div>

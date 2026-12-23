@@ -10,13 +10,61 @@ html {
   scroll-behavior: smooth;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  :root {
-  --site-header-height: 72px;
+@keyframes hp-palm-sway {
+  0%,
+  100% {
+    transform: rotate(-1.8deg);
+  }
+  50% {
+    transform: rotate(2.2deg);
+  }
 }
 
-html {
+@keyframes hp-palm-sway-slow {
+  0%,
+  100% {
+    transform: rotate(1.5deg) translateY(0);
+  }
+  50% {
+    transform: rotate(-2deg) translateY(-2px);
+  }
+}
+
+.hp-palm-sway {
+  transform-box: fill-box;
+  transform-origin: 85% 95%;
+  animation: hp-palm-sway 7.5s ease-in-out infinite;
+}
+
+.hp-palm-sway-slow {
+  transform-box: fill-box;
+  transform-origin: 50% 95%;
+  animation: hp-palm-sway-slow 10s ease-in-out infinite;
+}
+
+.hp-card-lift {
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms ease,
+    border-color 260ms ease;
+}
+
+.hp-card-lift:hover {
+  transform: translateY(-3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
     scroll-behavior: auto;
+  }
+
+  .hp-palm-sway,
+  .hp-palm-sway-slow {
+    animation: none;
+  }
+
+  .hp-card-lift:hover {
+    transform: none;
   }
 }
 

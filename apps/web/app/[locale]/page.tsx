@@ -6,6 +6,7 @@ import { ArrowRight, CheckCircle2, X } from 'lucide-react';
 import { SITE_PLACEHOLDER_CONFIG } from '@hungphu/shared';
 import { FadeInSection } from '@/src/components/FadeInSection';
 import { HomeHeroSlider } from '@/src/components/HomeHeroSlider';
+import { PalmCornerAccent, PalmSectionDivider } from '@/src/components/PalmMotif';
 import { SafeBrandImage } from '@/src/components/SafeBrandImage';
 import { WebBrandCard } from '@/src/components/WebBrandCard';
 import { getDictionary } from '@/src/i18n/dictionaries';
@@ -90,9 +91,11 @@ export default async function LocalizedHomePage({ params, searchParams }: HomePa
       {/* Hệ sinh thái Hưng Phú: 1 hàng 4 cột trên desktop */}
       <section
         id="he-sinh-thai"
-        className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8 lg:py-20"
+        className="relative overflow-hidden py-14 sm:py-16 lg:py-20"
       >
-        <FadeInSection>
+        <PalmCornerAccent position="top-right" tone="emerald" size="lg" />
+        <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+          <FadeInSection>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="max-w-2xl">
               <div className="mb-3 h-1 w-10 rounded-full bg-brand-accent" aria-hidden="true" />
@@ -162,26 +165,30 @@ export default async function LocalizedHomePage({ params, searchParams }: HomePa
               })}
             </div>
           )}
-        </FadeInSection>
+          </FadeInSection>
+        </div>
       </section>
 
+      <PalmSectionDivider className="py-1" />
+
       {/* Giới thiệu Tòa nhà Thương mại Hưng Phú */}
-      <section className="border-t border-brand-primary/10 bg-surface py-14 sm:py-16 lg:py-20">
-        <FadeInSection className="mx-auto grid w-full max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-surface-soft lg:col-span-6">
+      <section className="relative overflow-hidden bg-gradient-to-br from-surface via-brand-sand to-brand-jade/40 py-14 sm:py-16 lg:py-20">
+        <PalmCornerAccent position="bottom-right" tone="gold" size="lg" />
+        <FadeInSection className="relative z-10 mx-auto grid w-full max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
+          <div className="group relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-brand-primary/15 bg-surface-soft shadow-md lg:col-span-6">
             <Image
               src="/images/hung-phu-building.jpg"
               alt={dict.building.imageAlt}
               fill
               loading="eager"
               sizes="(max-width: 1024px) 100vw, 50vw"
-              className="object-cover"
+              className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
             />
           </div>
 
           <div className="space-y-5 lg:col-span-6">
             <div>
-              <div className="mb-3 h-1 w-10 rounded-full bg-brand-accent" aria-hidden="true" />
+              <div className="mb-3 h-1 w-12 rounded-full bg-gradient-to-r from-brand-accent via-brand-leaf to-brand-primary" aria-hidden="true" />
               <h2 className="text-2xl font-bold tracking-tight text-brand-primary sm:text-3xl">
                 {dict.building.title}
               </h2>
@@ -194,7 +201,7 @@ export default async function LocalizedHomePage({ params, searchParams }: HomePa
               {dict.building.highlights.map((item) => (
                 <li key={item} className="flex items-start gap-2.5">
                   <CheckCircle2
-                    className="mt-0.5 h-5 w-5 shrink-0 text-brand-primary"
+                    className="mt-0.5 h-5 w-5 shrink-0 text-brand-leaf"
                     aria-hidden="true"
                   />
                   <span>{item}</span>
@@ -205,7 +212,7 @@ export default async function LocalizedHomePage({ params, searchParams }: HomePa
             <div className="pt-2">
               <Link
                 href={getContactPath(locale)}
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-secondary px-6 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-brand-secondary to-brand-primary px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:opacity-95 hover:shadow-md"
               >
                 <span>{dict.building.cta}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -249,7 +256,7 @@ export default async function LocalizedHomePage({ params, searchParams }: HomePa
                 return (
                   <article
                     key={post.id}
-                    className="group flex flex-col overflow-hidden rounded-2xl border border-brand-primary/12 bg-surface shadow-sm transition-shadow hover:shadow-md"
+                    className="hp-card-lift group flex flex-col overflow-hidden rounded-2xl border border-brand-primary/12 bg-surface shadow-sm hover:border-brand-leaf/35 hover:shadow-md"
                   >
                     <Link
                       href={href}

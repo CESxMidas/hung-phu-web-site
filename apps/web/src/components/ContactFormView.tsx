@@ -12,6 +12,7 @@ import {
   Phone,
   ShieldCheck,
 } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { type FormEvent, useCallback, useState } from 'react';
 import {
@@ -22,6 +23,7 @@ import {
   SITE_PLACEHOLDER_CONFIG,
   type SiteSettings,
 } from '@hungphu/shared';
+import { PalmCornerAccent } from '@/src/components/PalmMotif';
 import { TurnstileWidget } from '@/src/components/TurnstileWidget';
 import { getDictionary } from '@/src/i18n/dictionaries';
 import { getPrivacyPath } from '@/src/i18n/routes';
@@ -174,21 +176,42 @@ export function ContactFormView({ locale, settings }: ContactFormViewProps) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-7xl px-3 py-10 sm:px-6 sm:py-12 lg:px-8 lg:py-16">
-      <div className="max-w-2xl">
-        <h1 className="break-words text-3xl font-bold tracking-tight text-brand-primary sm:text-4xl">
-          {dict.title}
-        </h1>
-        <p className="mt-3 text-sm leading-relaxed text-text-main/80 sm:text-base">
-          {dict.subtitle}
-        </p>
-      </div>
+    <main className="relative overflow-hidden">
+      <PalmCornerAccent position="top-right" tone="emerald" size="lg" />
+      <div className="relative z-10 mx-auto w-full max-w-7xl px-3 py-10 sm:px-6 sm:py-12 lg:px-8 lg:py-14">
+        <div className="max-w-2xl">
+          <div className="mb-3 h-1 w-12 rounded-full bg-gradient-to-r from-brand-accent to-brand-leaf" aria-hidden="true" />
+          <h1 className="break-words text-3xl font-bold tracking-tight text-brand-primary sm:text-4xl">
+            {dict.title}
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-text-main/80 sm:text-base">
+            {dict.subtitle}
+          </p>
+        </div>
 
-      <div className="mt-8 grid gap-6 sm:mt-10 sm:gap-8 lg:grid-cols-12 lg:items-stretch">
-        <aside className="flex min-w-0 flex-col rounded-2xl bg-brand-primary p-5 text-white shadow-sm sm:p-8 lg:col-span-5">
-          <h2 className="text-xl font-bold tracking-tight">{dict.infoTitle}</h2>
-          <p className="mt-1.5 text-sm text-white/80">{companyName}</p>
-          <p className="mt-3 text-sm leading-relaxed text-white/85">{dict.infoSubtitle}</p>
+        <div className="mt-8 grid gap-6 sm:mt-10 sm:gap-8 lg:grid-cols-12 lg:items-stretch">
+          <aside className="relative flex min-w-0 flex-col overflow-hidden rounded-2xl bg-gradient-to-br from-brand-primary via-brand-primary to-brand-leaf p-5 text-white shadow-md sm:p-7 lg:col-span-5">
+            <PalmCornerAccent position="bottom-right" tone="light" size="md" />
+            <div className="relative z-10 mb-5 overflow-hidden rounded-xl border border-white/15 bg-black/15">
+              <div className="relative aspect-[16/9] w-full">
+                <Image
+                  src="/images/contact-welcome.jpg"
+                  alt={companyName}
+                  fill
+                  priority
+                  sizes="(max-width: 1024px) 100vw, 40vw"
+                  className="object-cover"
+                />
+                <div
+                  className="absolute inset-0 bg-gradient-to-t from-brand-primary/65 via-transparent to-transparent"
+                  aria-hidden="true"
+                />
+              </div>
+            </div>
+            <div className="relative z-10 flex flex-1 flex-col">
+              <h2 className="text-xl font-bold tracking-tight">{dict.infoTitle}</h2>
+              <p className="mt-1.5 text-sm text-brand-gold-soft">{companyName}</p>
+              <p className="mt-2.5 text-sm leading-relaxed text-white/85">{dict.infoSubtitle}</p>
 
           <ul className="mt-6 space-y-4 border-t border-white/15 pt-6 text-sm">
             <li className="flex items-start gap-3">
@@ -305,6 +328,7 @@ export function ContactFormView({ locale, settings }: ContactFormViewProps) {
                 </div>
               </div>
             </div>
+          </div>
           </div>
         </aside>
 
@@ -523,6 +547,7 @@ export function ContactFormView({ locale, settings }: ContactFormViewProps) {
             </button>
           </form>
         </section>
+      </div>
       </div>
     </main>
   );

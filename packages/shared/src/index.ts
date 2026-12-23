@@ -1062,7 +1062,7 @@ export const AboutFutureItemSchema = z.object({
 export type AboutFutureItem = z.infer<typeof AboutFutureItemSchema>;
 
 const AboutPageContentShape = {
-  heroImageUrl: AboutImageSourceSchema.default('/images/hung-phu-urban.webp'),
+  heroImageUrl: AboutImageSourceSchema.default('/images/about-community.jpg'),
   heroTitleVi: z.string().trim().min(1, 'Tiêu đề mở đầu (VI) không được trống').max(160),
   heroTitleEn: z.string().trim().min(1, 'Tiêu đề mở đầu (EN) không được trống').max(160),
   heroSubtitleVi: z.string().trim().min(1, 'Dẫn nhập (VI) không được trống').max(360),
@@ -1104,7 +1104,7 @@ export type UpdateAboutPageRequest = z.infer<typeof UpdateAboutPageRequestSchema
 
 export const DEFAULT_ABOUT_PAGE: AboutPage = {
   id: 'default',
-  heroImageUrl: '/images/hung-phu-urban.webp',
+  heroImageUrl: '/images/about-community.jpg',
   heroTitleVi: 'Về Công ty Hưng Phú',
   heroTitleEn: 'About Hung Phu',
   heroSubtitleVi:

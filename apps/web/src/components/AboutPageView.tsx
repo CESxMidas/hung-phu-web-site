@@ -11,6 +11,7 @@ import {
 import { BusinessLinesSection } from '@/src/components/BusinessLinesSection';
 import { FadeInSection } from '@/src/components/FadeInSection';
 import { LazyGoogleMap } from '@/src/components/LazyGoogleMap';
+import { PalmCornerAccent, PalmSectionDivider } from '@/src/components/PalmMotif';
 import { SafeBrandImage } from '@/src/components/SafeBrandImage';
 import { getDictionary } from '@/src/i18n/dictionaries';
 import {
@@ -96,17 +97,24 @@ export function AboutPageView({ locale, about, brands, settings }: AboutPageView
   const safeMapUrl = getSafeExternalUrl(settings.mapUrl);
   const safeHotelUrl = getSafeExternalUrl(settings.hotelWebsiteUrl);
   const embedMapUrl = buildGoogleMapsEmbedUrl(settings.mapUrl, addressValue, locale);
+  const resolvedHeroImage =
+    !about.heroImageUrl?.trim() || about.heroImageUrl.trim() === '/images/hung-phu-urban.webp'
+      ? '/images/about-community.jpg'
+      : about.heroImageUrl;
 
   return (
     <main className="bg-surface text-text-main">
       {/* Khối 1: Mở đầu & Câu chuyện Hưng Phú */}
-      <section className="border-b border-brand-primary/12 bg-surface-soft py-10 sm:py-12">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <section className="relative overflow-hidden border-b border-brand-primary/12 bg-gradient-to-br from-surface-soft via-brand-sand to-brand-jade/45 py-10 sm:py-12">
+        <PalmCornerAccent position="top-right" tone="emerald" size="lg" />
+        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
             <div className="min-w-0 lg:col-span-7">
               <div className="flex items-center gap-3">
-                <span className="h-1 w-12 rounded-full bg-brand-accent" aria-hidden="true" />
-                <span className="text-sm font-semibold text-brand-primary">{dict.heroSlogan}</span>
+                <span className="h-1 w-12 rounded-full bg-gradient-to-r from-brand-accent to-brand-leaf" aria-hidden="true" />
+                <span className="rounded-full bg-brand-jade px-3 py-0.5 text-xs font-semibold text-brand-primary">
+                  {dict.heroSlogan}
+                </span>
               </div>
 
               <h1 className="mt-3 text-3xl font-bold leading-tight tracking-tight text-brand-primary sm:text-4xl lg:text-5xl">
@@ -121,7 +129,7 @@ export function AboutPageView({ locale, about, brands, settings }: AboutPageView
                   {about.stats.map((stat, index) => (
                     <div
                       key={index}
-                      className="rounded-xl border border-brand-primary/15 bg-surface px-3.5 py-3 shadow-2xs"
+                      className="hp-card-lift rounded-xl border border-brand-primary/15 border-t-2 border-t-brand-accent bg-surface px-3.5 py-3 shadow-2xs"
                     >
                       <p className="text-lg font-bold tracking-tight text-brand-primary sm:text-xl">
                         {stat.value}
@@ -136,15 +144,15 @@ export function AboutPageView({ locale, about, brands, settings }: AboutPageView
             </div>
 
             <div className="min-w-0 lg:col-span-5">
-              <div className="overflow-hidden rounded-2xl border border-brand-primary/15 bg-surface p-2 shadow-sm">
+              <div className="group overflow-hidden rounded-2xl border border-brand-primary/15 bg-surface p-2 shadow-md">
                 <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-surface-soft">
                   <SafeBrandImage
-                    src={about.heroImageUrl}
-                    fallbackSrc="/images/hung-phu-urban.webp"
+                    src={resolvedHeroImage}
+                    fallbackSrc="/images/about-community.jpg"
                     alt={heroTitle}
                     priority
                     sizes="(max-width: 1024px) 100vw, 42vw"
-                    className="object-cover"
+                    className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
                   />
                 </div>
               </div>
@@ -187,8 +195,9 @@ export function AboutPageView({ locale, about, brands, settings }: AboutPageView
       </section>
 
       {/* Khối 2: Tầm nhìn, Sứ mệnh & Giá trị vận hành */}
-      <section className="border-y border-brand-primary/10 bg-surface-soft py-10 sm:py-12">
-        <FadeInSection className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <section className="relative overflow-hidden border-y border-brand-primary/10 bg-gradient-to-br from-surface-soft via-brand-sand to-surface-soft py-10 sm:py-12">
+        <PalmCornerAccent position="bottom-left" tone="gold" size="md" />
+        <FadeInSection className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 lg:grid-cols-2 lg:gap-10">
             <div>
               <div className="mb-3 h-1 w-10 rounded-full bg-brand-accent" aria-hidden="true" />
@@ -223,6 +232,8 @@ export function AboutPageView({ locale, about, brands, settings }: AboutPageView
           </div>
         </FadeInSection>
       </section>
+
+      <PalmSectionDivider className="pt-2" />
 
       {/* Khối 3: Lĩnh vực hoạt động & Định hướng mở rộng */}
       <section
