@@ -1,6 +1,7 @@
 import { type Locale, type NavItem, SITE_PLACEHOLDER_CONFIG } from '@hungphu/shared';
 import {
   getAboutPath,
+  getCareersPath,
   getContactPath,
   getEcosystemListPath,
   getHomePath,
@@ -217,6 +218,83 @@ export interface WebDictionary {
     industryCodeCol: string;
     industryNameCol: string;
   };
+  careers: {
+    metaTitle: string;
+    metaDescription: string;
+    heroTagline: string;
+    heroTitle: string;
+    heroSubtitle: string;
+    heroCta: string;
+    heroSecondaryCta: string;
+    heroImageAlt: string;
+    jobsTitle: string;
+    jobsSubtitle: string;
+    departmentFilterLabel: string;
+    allDepartments: string;
+    allTypes: string;
+    fullTime: string;
+    partTime: string;
+    internship: string;
+    quantityPrefix: string;
+    quantitySuffix: string;
+    deadlineLabel: string;
+    noDeadlineLabel: string;
+    salaryNegotiable: string;
+    viewDetails: string;
+    hideDetails: string;
+    descriptionHeading: string;
+    requirementsHeading: string;
+    benefitsHeading: string;
+    applyNow: string;
+    emptyTitle: string;
+    emptySubtitle: string;
+    emptyCta: string;
+    unavailableNotice: string;
+    processTitle: string;
+    processSubtitle: string;
+    processSteps: { number: string; title: string; description: string }[];
+    accompanyTitle: string;
+    accompanySubtitle: string;
+    accompanyPoints: string[];
+    accompanyImageAlt: string;
+    growTitle: string;
+    growSubtitle: string;
+    growPoints: string[];
+    growImageAlt: string;
+    modalTitlePrefix: string;
+    modalSubtitle: string;
+    closeModalLabel: string;
+    fullNameLabel: string;
+    fullNamePlaceholder: string;
+    phoneLabel: string;
+    phonePlaceholder: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    dobLabel: string;
+    coverNoteLabel: string;
+    coverNotePlaceholder: string;
+    cvSectionTitle: string;
+    cvSectionHint: string;
+    cvUploadButton: string;
+    cvUploadingButton: string;
+    cvRemoveButton: string;
+    cvUploadedBadge: string;
+    cvLinkLabel: string;
+    cvLinkPlaceholder: string;
+    cvMissingError: string;
+    cvUploadUnavailable: string;
+    consentPrefix: string;
+    consentLinkText: string;
+    consentSuffix: string;
+    consentRequiredError: string;
+    turnstileLabel: string;
+    turnstileRequiredError: string;
+    submitButton: string;
+    submittingButton: string;
+    successTitle: string;
+    successButton: string;
+    rateLimitError: string;
+  };
 }
 
 export function getDictionary(locale: Locale): WebDictionary {
@@ -242,6 +320,7 @@ export function getDictionary(locale: Locale): WebDictionary {
           { key: 'about', href: getAboutPath('en'), label: 'About' },
           { key: 'ecosystem', href: getEcosystemListPath('en'), label: 'Ecosystem' },
           { key: 'news', href: getNewsListPath('en'), label: 'News' },
+          { key: 'careers', href: getCareersPath('en'), label: 'Careers' },
           { key: 'contact', href: getContactPath('en'), label: 'Contact' },
         ],
       },
@@ -325,6 +404,7 @@ export function getDictionary(locale: Locale): WebDictionary {
           { key: 'about', href: getAboutPath('en'), label: 'About' },
           { key: 'ecosystem', href: getEcosystemListPath('en'), label: 'Ecosystem' },
           { key: 'news', href: getNewsListPath('en'), label: 'News' },
+          { key: 'careers', href: getCareersPath('en'), label: 'Careers' },
           { key: 'contact', href: getContactPath('en'), label: 'Contact' },
         ],
         copyrightText: `© ${new Date().getFullYear()} ${SITE_PLACEHOLDER_CONFIG.companyNameEn}. All rights reserved.`,
@@ -482,6 +562,127 @@ export function getDictionary(locale: Locale): WebDictionary {
         industryCodeCol: 'VSIC Code',
         industryNameCol: 'Registered Business Activity',
       },
+      careers: {
+        metaTitle: 'Careers | Hung Phu Ecosystem',
+        metaDescription:
+          'Explore open roles and submit your CV across Lomora Coffee, EcoMax Supermarket, Five Star Chicken, and Hung Phu commercial operations.',
+        heroTagline: 'Careers at Hung Phu',
+        heroTitle: 'Build Everyday Service Right Inside Hung Phu Urban Area',
+        heroSubtitle:
+          'Join our teams across specialty coffee, fresh grocery retail, quick-service dining, and event hospitality — with stable schedules, clear income, and nearby workplaces.',
+        heroCta: 'View Open Positions',
+        heroSecondaryCta: 'Contact HR Team',
+        heroImageAlt: 'Hung Phu Commercial Building and workplace',
+        jobsTitle: 'Open Positions',
+        jobsSubtitle:
+          'Filter by operating venue or employment type and submit your CV online in a few minutes.',
+        departmentFilterLabel: 'Department / Venue',
+        allDepartments: 'All departments',
+        allTypes: 'All',
+        fullTime: 'Full-time',
+        partTime: 'Part-time',
+        internship: 'Internship',
+        quantityPrefix: 'Hiring',
+        quantitySuffix: 'openings',
+        deadlineLabel: 'Apply by',
+        noDeadlineLabel: 'Rolling intake',
+        salaryNegotiable: 'Competitive',
+        viewDetails: 'View full job details',
+        hideDetails: 'Hide details',
+        descriptionHeading: 'Responsibilities',
+        requirementsHeading: 'Requirements',
+        benefitsHeading: 'Benefits',
+        applyNow: 'Apply now',
+        emptyTitle: 'No matching positions at the moment',
+        emptySubtitle:
+          'Try clearing your filter or send a general inquiry so our HR team can reach out when new shifts open.',
+        emptyCta: 'Send general inquiry',
+        unavailableNotice:
+          'Openings could not be loaded right now. Please refresh shortly or contact us directly.',
+        processTitle: '4-Step Application Process',
+        processSubtitle: 'Transparent screening and direct interviews right at Hung Phu Urban Area.',
+        processSteps: [
+          {
+            number: '01',
+            title: 'Submit Application & Online CV',
+            description:
+              'Upload your PDF/DOC/DOCX CV or paste an online CV link directly on this page.',
+          },
+          {
+            number: '02',
+            title: 'Initial Screening (2–3 Business Days)',
+            description:
+              'Our HR coordinator reviews role fit and contacts shortlisted candidates by phone or email.',
+          },
+          {
+            number: '03',
+            title: 'In-Person Interview at Hung Phu Urban Area',
+            description:
+              'Meet the venue manager directly where you will work to discuss shifts, responsibilities, and pay.',
+          },
+          {
+            number: '04',
+            title: 'Offer Letter & Onboarding',
+            description:
+              'Receive your formal offer, complete onboarding guidance, and start with hands-on team coaching.',
+          },
+        ],
+        accompanyTitle: 'Walk With Us — Workplace & Benefits',
+        accompanySubtitle:
+          'Practical working conditions designed for residents and local service professionals.',
+        accompanyPoints: [
+          'Modern, clean workplace right inside Hung Phu Urban Area with short commute times.',
+          'Transparent base pay, shift allowances, and full statutory social insurance for eligible roles.',
+          'Supportive venue supervisors, friendly peers, and clearly scheduled weekly shifts.',
+          'Staff perks across Lomora Coffee, EcoMax Supermarket, and dining venues.',
+        ],
+        accompanyImageAlt: 'Hung Phu Urban Area neighborhood',
+        growTitle: 'Grow With Us — Cross-Venue Career Paths',
+        growSubtitle:
+          'Real hands-on experience across F&B, retail, banquet events, and upcoming tourism operations.',
+        growPoints: [
+          'Structured on-the-job training in hospitality, retail merchandising, and food safety.',
+          'Cross-unit mobility between Lomora Coffee, EcoMax Supermarket, Five Star Chicken, and Eco Garden.',
+          'Clear advancement track from team associate to shift lead and store supervisor.',
+          'Opportunity to join our expanding Travel & Tours arm as operations grow.',
+        ],
+        growImageAlt: 'Hung Phu Commercial Building career growth',
+        modalTitlePrefix: 'Apply for',
+        modalSubtitle: 'Fill in your details and attach a CV file or online CV link.',
+        closeModalLabel: 'Close application modal',
+        fullNameLabel: 'Full name',
+        fullNamePlaceholder: 'Nguyen Van An',
+        phoneLabel: 'Phone number',
+        phonePlaceholder: '0901 234 567',
+        emailLabel: 'Email address',
+        emailPlaceholder: 'you@example.com',
+        dobLabel: 'Date of birth (optional)',
+        coverNoteLabel: 'Brief note / experience summary',
+        coverNotePlaceholder: 'Share relevant work experience or preferred shift schedule...',
+        cvSectionTitle: 'Your CV (choose at least one option)',
+        cvSectionHint:
+          'Upload a PDF/DOC/DOCX file (max 5MB) or paste a shareable Google Drive / TopCV / LinkedIn link.',
+        cvUploadButton: 'Upload CV file (PDF, DOC, DOCX)',
+        cvUploadingButton: 'Uploading CV...',
+        cvRemoveButton: 'Remove file',
+        cvUploadedBadge: 'Uploaded',
+        cvLinkLabel: 'Online CV link (Google Drive / TopCV / LinkedIn)',
+        cvLinkPlaceholder: 'https://drive.google.com/...',
+        cvMissingError: 'Please upload a CV file (PDF/DOC/DOCX) or paste an online CV link.',
+        cvUploadUnavailable:
+          'CV file upload is temporarily unavailable. Please paste your online CV link below instead.',
+        consentPrefix: 'I agree to allow Hung Phu to store and process my application under the ',
+        consentLinkText: 'Privacy Policy',
+        consentSuffix: '.',
+        consentRequiredError: 'Please accept the privacy consent before submitting.',
+        turnstileLabel: 'Anti-spam security verification',
+        turnstileRequiredError: 'Please complete the security check before submitting.',
+        submitButton: 'Submit Application',
+        submittingButton: 'Submitting application...',
+        successTitle: 'Application received',
+        successButton: 'Close',
+        rateLimitError: 'Too many submissions in a short time. Please try again in 15 minutes.',
+      },
     };
   }
 
@@ -506,6 +707,7 @@ export function getDictionary(locale: Locale): WebDictionary {
         { key: 'about', href: getAboutPath('vi'), label: 'Giới thiệu' },
         { key: 'ecosystem', href: getEcosystemListPath('vi'), label: 'Hệ sinh thái' },
         { key: 'news', href: getNewsListPath('vi'), label: 'Tin tức' },
+        { key: 'careers', href: getCareersPath('vi'), label: 'Tuyển dụng' },
         { key: 'contact', href: getContactPath('vi'), label: 'Liên hệ' },
       ],
     },
@@ -589,6 +791,7 @@ export function getDictionary(locale: Locale): WebDictionary {
         { key: 'about', href: getAboutPath('vi'), label: 'Giới thiệu' },
         { key: 'ecosystem', href: getEcosystemListPath('vi'), label: 'Hệ sinh thái' },
         { key: 'news', href: getNewsListPath('vi'), label: 'Tin tức' },
+        { key: 'careers', href: getCareersPath('vi'), label: 'Tuyển dụng' },
         { key: 'contact', href: getContactPath('vi'), label: 'Liên hệ' },
       ],
       copyrightText: `© ${new Date().getFullYear()} ${SITE_PLACEHOLDER_CONFIG.companyNameVi}.`,
@@ -745,6 +948,127 @@ export function getDictionary(locale: Locale): WebDictionary {
       allIndustriesToggleLabel: 'Xem đầy đủ 22 ngành, nghề đăng ký kinh doanh (VSIC)',
       industryCodeCol: 'Mã ngành',
       industryNameCol: 'Tên ngành, nghề kinh doanh',
+    },
+    careers: {
+      metaTitle: 'Tuyển dụng | Hệ sinh thái Hưng Phú',
+      metaDescription:
+        'Cơ hội việc làm tại Cà phê Lomora, Siêu thị EcoMax Hưng Phú, Gà rán Five Star và khối vận hành Khu đô thị Hưng Phú. Nộp CV trực tuyến nhanh chóng.',
+      heroTagline: 'Tuyển dụng Hưng Phú',
+      heroTitle: 'Gia nhập đội ngũ vận hành tại Khu đô thị Hưng Phú',
+      heroSubtitle:
+        'Tìm kiếm đồng đội tâm huyết cho Cà phê Lomora, Siêu thị EcoMax, Gà rán Five Star và khối sự kiện – thương mại với môi trường văn minh, thu nhập minh bạch ngay gần nhà.',
+      heroCta: 'Xem vị trí đang tuyển',
+      heroSecondaryCta: 'Liên hệ nhân sự',
+      heroImageAlt: 'Tòa nhà Thương mại Hưng Phú và môi trường làm việc',
+      jobsTitle: 'Các vị trí đang tuyển',
+      jobsSubtitle:
+        'Lọc nhanh theo bộ phận hoặc hình thức làm việc và gửi hồ sơ ứng tuyển trực tiếp kèm CV.',
+      departmentFilterLabel: 'Bộ phận / Đơn vị',
+      allDepartments: 'Tất cả bộ phận',
+      allTypes: 'Tất cả',
+      fullTime: 'Toàn thời gian',
+      partTime: 'Bán thời gian',
+      internship: 'Thực tập',
+      quantityPrefix: 'Cần tuyển',
+      quantitySuffix: 'nhân sự',
+      deadlineLabel: 'Hạn nộp',
+      noDeadlineLabel: 'Tuyển liên tục',
+      salaryNegotiable: 'Thỏa thuận theo năng lực',
+      viewDetails: 'Xem mô tả chi tiết',
+      hideDetails: 'Thu gọn mô tả',
+      descriptionHeading: 'Mô tả công việc',
+      requirementsHeading: 'Yêu cầu ứng viên',
+      benefitsHeading: 'Quyền lợi',
+      applyNow: 'Ứng tuyển ngay',
+      emptyTitle: 'Hiện chưa có vị trí phù hợp bộ lọc',
+      emptySubtitle:
+        'Bạn có thể bỏ bộ lọc hoặc gửi thông tin liên hệ để bộ phận Nhân sự chủ động kết nối khi mở ca tuyển mới.',
+      emptyCta: 'Gửi thông tin qua Liên hệ',
+      unavailableNotice:
+        'Danh sách vị trí tuyển dụng tạm thời chưa tải được. Vui lòng thử lại sau ít phút.',
+      processTitle: 'Quy trình ứng tuyển (4 bước)',
+      processSubtitle: 'Rõ ràng, nhanh gọn và phỏng vấn trực tiếp tại Khu đô thị Hưng Phú.',
+      processSteps: [
+        {
+          number: '01',
+          title: 'Nộp hồ sơ & CV trực tuyến',
+          description:
+            'Tải tệp CV (PDF, DOC, DOCX) hoặc dán liên kết CV trực tuyến ngay trên website trong vài phút.',
+        },
+        {
+          number: '02',
+          title: 'Sàng lọc hồ sơ (2–3 ngày làm việc)',
+          description:
+            'Bộ phận Nhân sự rà soát thông tin và liên hệ qua điện thoại hoặc email cho ứng viên phù hợp.',
+        },
+        {
+          number: '03',
+          title: 'Phỏng vấn trực tiếp tại KĐT Hưng Phú',
+          description:
+            'Trao đổi trực tiếp cùng Quản lý đơn vị tại địa điểm làm việc thực tế về ca làm và thu nhập.',
+        },
+        {
+          number: '04',
+          title: 'Nhận thư mời & Hội nhập',
+          description:
+            'Nhận thông báo trúng tuyển, hướng dẫn quy trình làm việc và đồng hành cùng đội ngũ ngay từ ngày đầu.',
+        },
+      ],
+      accompanyTitle: 'Đồng hành cùng Công ty',
+      accompanySubtitle:
+        'Môi trường làm việc ổn định, gần gũi và chính sách đãi ngộ thiết thực cho người lao động.',
+      accompanyPoints: [
+        'Làm việc ngay trong Khu đô thị Hưng Phú khang trang, di chuyển thuận tiện mỗi ngày.',
+        'Thu nhập minh bạch theo ca/tháng, thưởng doanh số và đầy đủ chế độ bảo hiểm theo quy định.',
+        'Đội ngũ quản lý và đồng nghiệp thân thiện, sắp xếp lịch ca linh hoạt rõ ràng.',
+        'Ưu đãi nội bộ dành cho nhân viên tại hệ thống Cà phê Lomora và Siêu thị EcoMax.',
+      ],
+      accompanyImageAlt: 'Không gian Khu đô thị Hưng Phú',
+      growTitle: 'Phát triển cùng Công ty',
+      growSubtitle:
+        'Trải nghiệm vận hành thực tế đa mảng dịch vụ và lộ trình đào tạo nội bộ rõ ràng.',
+      growPoints: [
+        'Được đào tạo bài bản về pha chế F&B, vận hành bán lẻ, kiểm soát chất lượng và phục vụ khách hàng.',
+        'Cơ hội luân chuyển, tích lũy kỹ năng giữa Lomora Coffee, EcoMax, Five Star và Eco Garden.',
+        'Lộ trình phát triển lên Trưởng ca, Cửa hàng phó và Quản lý điểm bán khi mở rộng quy mô.',
+        'Cơ hội tham gia sớm mảng Du lịch & Lữ hành khi công ty triển khai các tuyến dịch vụ mới.',
+      ],
+      growImageAlt: 'Tòa nhà Thương mại Hưng Phú và cơ hội phát triển nghề nghiệp',
+      modalTitlePrefix: 'Ứng tuyển:',
+      modalSubtitle: 'Điền thông tin cá nhân và đính kèm tệp CV hoặc đường dẫn CV của bạn.',
+      closeModalLabel: 'Đóng hộp thoại ứng tuyển',
+      fullNameLabel: 'Họ và tên',
+      fullNamePlaceholder: 'Nguyễn Văn An',
+      phoneLabel: 'Số điện thoại',
+      phonePlaceholder: '0901 234 567',
+      emailLabel: 'Email liên hệ',
+      emailPlaceholder: 'ban@example.com',
+      dobLabel: 'Ngày sinh (không bắt buộc)',
+      coverNoteLabel: 'Lời nhắn / tóm tắt kinh nghiệm',
+      coverNotePlaceholder: 'Chia sẻ ngắn gọn kinh nghiệm làm việc hoặc ca bạn có thể đăng ký...',
+      cvSectionTitle: 'Hồ sơ CV đính kèm (bắt buộc ít nhất 1 trong 2)',
+      cvSectionHint:
+        'Tải tệp CV (PDF, DOC, DOCX tối đa 5MB) hoặc dán đường dẫn CV trực tuyến (Google Drive / TopCV / LinkedIn).',
+      cvUploadButton: 'Tải file CV từ máy (.pdf, .doc, .docx)',
+      cvUploadingButton: 'Đang tải tệp CV...',
+      cvRemoveButton: 'Gỡ tệp',
+      cvUploadedBadge: 'Đã tải lên',
+      cvLinkLabel: 'Đường dẫn CV trực tuyến (Google Drive / TopCV / LinkedIn)',
+      cvLinkPlaceholder: 'https://drive.google.com/...',
+      cvMissingError: 'Vui lòng tải lên tệp CV (PDF/DOC/DOCX) hoặc dán đường dẫn CV trực tuyến.',
+      cvUploadUnavailable:
+        'Tính năng tải tệp tạm chưa sẵn sàng. Bạn vui lòng dán đường dẫn CV trực tuyến ở ô bên dưới.',
+      consentPrefix: 'Tôi đồng ý cho phép Hưng Phú lưu trữ và xử lý hồ sơ ứng tuyển theo ',
+      consentLinkText: 'Chính sách bảo mật',
+      consentSuffix: '.',
+      consentRequiredError: 'Vui lòng tích chọn đồng ý xử lý dữ liệu ứng tuyển trước khi gửi.',
+      turnstileLabel: 'Xác thực bảo mật chống spam',
+      turnstileRequiredError: 'Vui lòng hoàn tất bước xác thực bảo mật trước khi gửi.',
+      submitButton: 'Gửi hồ sơ ứng tuyển',
+      submittingButton: 'Đang gửi hồ sơ...',
+      successTitle: 'Đã tiếp nhận hồ sơ ứng tuyển',
+      successButton: 'Đóng',
+      rateLimitError: 'Bạn đã gửi quá nhiều hồ sơ liên tục. Vui lòng thử lại sau 15 phút.',
     },
   };
 }

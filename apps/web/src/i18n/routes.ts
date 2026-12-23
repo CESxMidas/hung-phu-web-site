@@ -50,6 +50,10 @@ export function getNewsDetailPath(locale: Locale, slug: string): string {
   return locale === 'vi' ? `/vi/tin-tuc/${slug}` : `/en/news/${slug}`;
 }
 
+export function getCareersPath(locale: Locale): string {
+  return locale === 'vi' ? '/vi/tuyen-dung' : '/en/careers';
+}
+
 // Chuyển đổi URL giữa /vi và /en nhưng vẫn giữ nguyên đúng trang đang xem
 export function switchLocalePath(pathname: string, targetLocale: Locale): string {
   const clean = pathname.replace(/\/+$/, '') || '/vi';
@@ -97,6 +101,10 @@ export function switchLocalePath(pathname: string, targetLocale: Locale): string
 
   if (clean === '/vi/lien-he' || clean === '/en/contact') {
     return getContactPath(targetLocale);
+  }
+
+  if (clean === '/vi/tuyen-dung' || clean === '/en/careers') {
+    return getCareersPath(targetLocale);
   }
 
   if (clean === '/vi' || clean === '/en' || clean === '/') {

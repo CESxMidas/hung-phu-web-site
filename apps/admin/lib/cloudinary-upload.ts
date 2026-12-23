@@ -17,6 +17,7 @@ const FOLDER_OPTIMIZE_PRESETS: Record<MediaFolder, FolderOptimizePreset> = {
   'hungphu/about': { maxDimension: 1920, quality: 0.85 },
   'hungphu/ecosystems': { maxDimension: 1600, quality: 0.82 },
   'hungphu/posts': { maxDimension: 1600, quality: 0.82 },
+  'hungphu/careers': { maxDimension: 1600, quality: 0.82 },
   'hungphu/avatars': { maxDimension: 800, quality: 0.82 },
 };
 

@@ -196,7 +196,7 @@ test.describe('Public Web Demo Flows', () => {
     await expect(page.locator('h1')).toHaveCount(1);
 
     const desktopLinks = page.locator('header nav a');
-    await expect(desktopLinks).toHaveCount(5);
+    await expect(desktopLinks).toHaveCount(6);
     await expect(desktopLinks.nth(1)).toHaveText(/Giới thiệu/i);
 
     await expect(page.locator('footer')).toContainText('1301037083');
