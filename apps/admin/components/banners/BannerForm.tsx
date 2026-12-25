@@ -50,6 +50,54 @@ interface BannerFormProps {
   initialData?: Banner;
 }
 
+function getBannerAspectHint(
+  slot: ImageSlot,
+  dims: { width: number; height: number } | undefined,
+  displayMode: BannerDisplayMode
+): { tone: 'ok' | 'info' | 'warn'; text: string } | null {
+  if (!dims || dims.width <= 0 || dims.height <= 0) {
+    return null;
+  }
+  const ratio = dims.width / dims.height;
+  const isMobileSlot = slot === 'mobileImageUrlVi' || slot === 'mobileImageUrlEn';
+
+  if (isMobileSlot) {
+    if (ratio >= 1.2 && ratio <= 1.5) {
+      return {
+        tone: 'ok',
+        text: `Khớp tỉ lệ chuẩn Mobile 4:3 (${dims.width}×${dims.height})`,
+      };
+    }
+    return {
+      tone: 'info',
+      text: `Kích thước ${dims.width}×${dims.height} — khuyên dùng 1200×900 (4:3) để hiển thị cân đối trên điện thoại`,
+    };
+  }
+
+  if (ratio >= 1.6 && ratio <= 1.95) {
+    return {
+      tone: 'ok',
+      text: `Khớp tỉ lệ chuẩn Desktop 16:9 (${dims.width}×${dims.height})`,
+    };
+  }
+  if (displayMode === 'IMAGE_ONLY') {
+    return {
+      tone: 'info',
+      text: `Ảnh ${dims.width}×${dims.height}: giữ nguyên toàn bộ chữ, tự thêm nền mờ đồng tông hai bên nếu màn hình rộng`,
+    };
+  }
+  if (ratio < 1.3) {
+    return {
+      tone: 'warn',
+      text: `Ảnh vuông/dọc (${dims.width}×${dims.height}) dễ bị cắt trên Desktop khi phủ chữ — nên dùng ảnh ngang 16:9 hoặc chuyển sang Poster có sẵn chữ`,
+    };
+  }
+  return {
+    tone: 'info',
+    text: `Ảnh ngang ${dims.width}×${dims.height} — tự căn phủ kín khung 16:9`,
+  };
+}
+
 function resolveInitialVisibility(data?: Banner): VisibilityMode {
   if (!data) {
     return 'VISIBLE_NOW';
@@ -123,6 +171,9 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
 
   const [showManualUrls, setShowManualUrls] = useState(false);
   const [uploadingSlot, setUploadingSlot] = useState<ImageSlot | null>(null);
+  const [imageDimensions, setImageDimensions] = useState<
+    Partial<Record<ImageSlot, { width: number; height: number }>>
+  >({});
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -513,9 +564,10 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
               role="note"
               className="mt-4 rounded-xl border border-amber-300/70 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-950"
             >
-              Chế độ poster có sẵn chữ chưa có ảnh Mobile riêng: khuyến khích tải thêm ảnh Mobile{' '}
-              <strong>1200×900 (4:3)</strong> để ảnh hiển thị đầy khung trên điện thoại (vẫn có
-              thể lưu bình thường nếu chỉ dùng ảnh Desktop).
+              Chế độ poster có sẵn chữ chưa có ảnh Mobile riêng: hệ thống tự co gọn để không cắt
+              chữ kèm nền mờ đồng tông, tuy nhiên khuyến khích tải thêm ảnh Mobile{' '}
+              <strong>1200×900 (4:3)</strong> để đạt trải nghiệm tràn khung tốt nhất trên điện
+              thoại.
             </div>
           ) : null}
 
@@ -523,6 +575,9 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
             {imageSlots.map(({ slot, label, hint, required }) => {
               const currentUrl = getImageValue(slot);
               const isUploading = uploadingSlot === slot;
+              const aspectHint = currentUrl
+                ? getBannerAspectHint(slot, imageDimensions[slot], displayMode)
+                : null;
               return (
                 <div
                   key={slot}
@@ -535,24 +590,69 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
                     <p className="mt-0.5 text-[11px] leading-relaxed text-text-main/65">{hint}</p>
 
                     {currentUrl ? (
-                      <div className="relative mt-3 aspect-video overflow-hidden rounded-lg border border-brand-primary/15 bg-surface">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={currentUrl}
-                          alt={label}
-                          className="h-full w-full object-cover"
-                        />
-                        {!required ? (
-                          <button
-                            type="button"
-                            onClick={() => setImageValue(slot, '')}
-                            aria-label={`Xóa ${label}`}
-                            className="absolute top-2 right-2 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-black/65 text-white hover:bg-red-600"
+                      <>
+                        <div className="relative mt-3 aspect-video overflow-hidden rounded-lg border border-brand-primary/15 bg-brand-primary">
+                          {displayMode === 'IMAGE_ONLY' ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={currentUrl}
+                              alt=""
+                              aria-hidden="true"
+                              className="absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-lg saturate-125"
+                            />
+                          ) : null}
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={currentUrl}
+                            alt={label}
+                            onLoad={(event) => {
+                              const { naturalWidth, naturalHeight } = event.currentTarget;
+                              if (naturalWidth > 0 && naturalHeight > 0) {
+                                setImageDimensions((prev) => {
+                                  const existing = prev[slot];
+                                  if (
+                                    existing?.width === naturalWidth &&
+                                    existing?.height === naturalHeight
+                                  ) {
+                                    return prev;
+                                  }
+                                  return {
+                                    ...prev,
+                                    [slot]: { width: naturalWidth, height: naturalHeight },
+                                  };
+                                });
+                              }
+                            }}
+                            className={`relative z-10 h-full w-full ${
+                              displayMode === 'IMAGE_ONLY' ? 'object-contain' : 'object-cover'
+                            }`}
+                          />
+                          {!required ? (
+                            <button
+                              type="button"
+                              onClick={() => setImageValue(slot, '')}
+                              aria-label={`Xóa ${label}`}
+                              className="absolute top-2 right-2 z-20 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-black/65 text-white hover:bg-red-600"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          ) : null}
+                        </div>
+
+                        {aspectHint ? (
+                          <p
+                            className={`mt-2 rounded-lg px-2.5 py-1.5 text-[11px] leading-snug font-medium ${
+                              aspectHint.tone === 'ok'
+                                ? 'bg-emerald-50 text-emerald-900'
+                                : aspectHint.tone === 'warn'
+                                  ? 'bg-amber-50 text-amber-950'
+                                  : 'bg-brand-secondary/10 text-brand-secondary'
+                            }`}
                           >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </button>
+                            {aspectHint.text}
+                          </p>
                         ) : null}
-                      </div>
+                      </>
                     ) : null}
                   </div>
 
@@ -1147,7 +1247,9 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
 
         <div className="mt-4 rounded-xl bg-surface-soft/75 p-3">
           <div
-            className={`relative overflow-hidden rounded-xl border border-brand-primary/15 bg-surface-soft ${
+            className={`relative overflow-hidden rounded-xl border border-brand-primary/15 ${
+              displayMode === 'IMAGE_ONLY' ? 'bg-brand-primary' : 'bg-surface-soft'
+            } ${
               previewDevice === 'MOBILE'
                 ? displayMode === 'IMAGE_ONLY'
                   ? 'mx-auto aspect-[4/3] max-w-[300px]'
@@ -1156,20 +1258,36 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
             }`}
           >
             {previewImageSrc ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={previewImageSrc}
-                alt={previewTitle}
-                className={`h-full w-full ${
-                  displayMode === 'IMAGE_ONLY' &&
-                  previewDevice === 'MOBILE' &&
-                  !hasMobilePreviewImage
-                    ? 'object-contain'
-                    : 'object-cover'
-                }`}
-              />
+              <>
+                {displayMode === 'IMAGE_ONLY' ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={previewImageSrc}
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-75 blur-xl saturate-125"
+                    />
+                    <div
+                      className="pointer-events-none absolute inset-0 bg-brand-primary/45"
+                      aria-hidden="true"
+                    />
+                  </>
+                ) : null}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={previewImageSrc}
+                  alt={previewTitle}
+                  className={`relative z-10 h-full w-full ${
+                    displayMode === 'IMAGE_ONLY' &&
+                    (previewDevice === 'PC' || !hasMobilePreviewImage)
+                      ? 'object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.45)]'
+                      : 'object-cover'
+                  }`}
+                />
+              </>
             ) : (
-              <div className="flex h-full w-full flex-col items-center justify-center p-4 text-center text-xs text-text-main/60">
+              <div className="flex h-full w-full flex-col items-center justify-center bg-surface-soft p-4 text-center text-xs text-text-main/60">
                 <ImageIcon className="mb-2 h-8 w-8 text-brand-primary/35" aria-hidden="true" />
                 <span>Chưa chọn ảnh để xem trước</span>
               </div>
@@ -1177,7 +1295,7 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
 
             {displayMode === 'IMAGE_WITH_OVERLAY' ? (
               <div
-                className={`absolute inset-0 flex flex-col justify-center bg-gradient-to-r from-brand-primary/90 via-brand-primary/65 to-brand-primary/35 p-5 ${
+                className={`absolute inset-0 z-20 flex flex-col justify-center bg-gradient-to-r from-brand-primary/90 via-brand-primary/65 to-brand-primary/35 p-5 ${
                   textAlign === 'CENTER' ? 'items-center text-center' : 'items-start text-left'
                 }`}
               >
@@ -1213,8 +1331,8 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
                 ) : null}
               </div>
             ) : (
-              <div className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-md bg-black/55 px-2 py-0.5 text-[10px] font-medium text-white">
-                Ảnh sạch 100% (không phủ chữ)
+              <div className="pointer-events-none absolute right-2.5 bottom-2.5 z-20 rounded-md bg-black/55 px-2 py-0.5 text-[10px] font-medium text-white">
+                Không cắt chữ • Nền mờ tự động
               </div>
             )}
           </div>
@@ -1225,7 +1343,7 @@ export function BannerForm({ mode, initialData }: BannerFormProps) {
             ? previewDevice === 'MOBILE'
               ? 'Trên điện thoại, Banner tự ẩn nút phụ để giữ bố cục thoáng và chỉ hiển thị 1 nút CTA chính.'
               : 'Trên PC/Laptop, Banner hiển thị đầy đủ cả nút chính và nút phụ (nếu có).'
-            : 'Chế độ Poster có sẵn chữ giữ nguyên màu sắc thiết kế gốc, không phủ tối.'}
+            : 'Chế độ Poster giữ nguyên 100% ảnh & chữ thiết kế gốc, tự thêm nền mờ đồng tông nếu ảnh lệch tỉ lệ khung màn hình.'}
         </p>
       </aside>
     </form>

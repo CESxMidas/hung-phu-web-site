@@ -79,6 +79,7 @@ function ResponsiveBannerImage({
   priority,
   containDesktopFallbackOnMobile = false,
   containOnDesktop = false,
+  decorativeBackdrop = false,
 }: {
   desktopSrc: string;
   mobileSrc: string;
@@ -86,7 +87,10 @@ function ResponsiveBannerImage({
   priority: boolean;
   containDesktopFallbackOnMobile?: boolean;
   containOnDesktop?: boolean;
+  decorativeBackdrop?: boolean;
 }) {
+  const backdropClass = 'scale-110 object-cover opacity-75 blur-2xl saturate-125';
+
   if (mobileSrc) {
     return (
       <>
@@ -95,9 +99,16 @@ function ResponsiveBannerImage({
             src={desktopSrc}
             fallbackSrc={FALLBACK_HERO_IMAGE}
             alt={alt}
-            priority={priority}
+            priority={decorativeBackdrop ? false : priority}
             sizes="100vw"
-            className={containOnDesktop ? 'object-cover lg:object-contain' : 'object-cover'}
+            ariaHidden={decorativeBackdrop}
+            className={
+              decorativeBackdrop
+                ? backdropClass
+                : containOnDesktop
+                  ? 'object-contain drop-shadow-[0_24px_48px_rgba(0,0,0,0.45)]'
+                  : 'object-cover'
+            }
           />
         </div>
         <div className="absolute inset-0 md:hidden">
@@ -105,9 +116,10 @@ function ResponsiveBannerImage({
             src={mobileSrc}
             fallbackSrc={FALLBACK_HERO_IMAGE}
             alt={alt}
-            priority={priority}
+            priority={decorativeBackdrop ? false : priority}
             sizes="100vw"
-            className="object-cover"
+            ariaHidden={decorativeBackdrop}
+            className={decorativeBackdrop ? backdropClass : 'object-cover'}
           />
         </div>
       </>
@@ -119,15 +131,14 @@ function ResponsiveBannerImage({
       src={desktopSrc}
       fallbackSrc={FALLBACK_HERO_IMAGE}
       alt={alt}
-      priority={priority}
+      priority={decorativeBackdrop ? false : priority}
       sizes="100vw"
+      ariaHidden={decorativeBackdrop}
       className={
-        containDesktopFallbackOnMobile
-          ? containOnDesktop
-            ? 'object-contain md:object-cover lg:object-contain'
-            : 'object-contain md:object-cover'
-          : containOnDesktop
-            ? 'object-cover lg:object-contain'
+        decorativeBackdrop
+          ? backdropClass
+          : containDesktopFallbackOnMobile || containOnDesktop
+            ? 'object-contain drop-shadow-[0_24px_48px_rgba(0,0,0,0.45)]'
             : 'object-cover'
       }
     />
@@ -323,8 +334,20 @@ export function HomeHeroSlider({ locale, banners }: HomeHeroSliderProps) {
 
             if (banner.displayMode === 'IMAGE_ONLY') {
               const imageContent = (
-                <div className="flex h-full w-full items-center justify-center bg-surface-soft">
-                  <div className="relative aspect-[4/3] w-full md:aspect-video lg:aspect-auto lg:h-full">
+                <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-brand-primary">
+                  {/* Lớp nền mờ đồng tông lấp đầy khoảng trống nếu ảnh poster lệch tỉ lệ 16:9 / 4:3 */}
+                  <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+                    <ResponsiveBannerImage
+                      desktopSrc={desktopSrc}
+                      mobileSrc={mobileSrc}
+                      alt=""
+                      priority={false}
+                      decorativeBackdrop
+                    />
+                    <div className="absolute inset-0 bg-brand-primary/45" />
+                  </div>
+
+                  <div className="relative z-10 aspect-[4/3] w-full md:aspect-video lg:aspect-auto lg:h-full">
                     <ResponsiveBannerImage
                       desktopSrc={desktopSrc}
                       mobileSrc={mobileSrc}

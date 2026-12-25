@@ -12,6 +12,7 @@ interface SafeBrandImageProps {
   priority?: boolean;
   sizes?: string;
   className?: string;
+  ariaHidden?: boolean;
 }
 
 function isNextImageSafeSource(url: string): boolean {
@@ -25,6 +26,7 @@ export function SafeBrandImage({
   priority = false,
   sizes = '100vw',
   className = 'object-cover',
+  ariaHidden = false,
 }: SafeBrandImageProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const candidateSrc = src?.trim() ? src.trim() : fallbackSrc;
@@ -34,7 +36,8 @@ export function SafeBrandImage({
     return (
       <Image
         src={activeSrc}
-        alt={alt}
+        alt={ariaHidden ? '' : alt}
+        aria-hidden={ariaHidden || undefined}
         fill
         priority={priority}
         fetchPriority={priority ? 'high' : undefined}
@@ -53,7 +56,8 @@ export function SafeBrandImage({
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={activeSrc}
-      alt={alt}
+      alt={ariaHidden ? '' : alt}
+      aria-hidden={ariaHidden || undefined}
       width={1200}
       height={900}
       loading={priority ? 'eager' : 'lazy'}
