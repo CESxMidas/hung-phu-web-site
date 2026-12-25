@@ -90,7 +90,7 @@ function ResponsiveBannerImage({
   if (mobileSrc) {
     return (
       <>
-        <div className="relative hidden h-full w-full md:block">
+        <div className="absolute inset-0 hidden md:block">
           <SafeBrandImage
             src={desktopSrc}
             fallbackSrc={FALLBACK_HERO_IMAGE}
@@ -100,7 +100,7 @@ function ResponsiveBannerImage({
             className={containOnDesktop ? 'object-cover lg:object-contain' : 'object-cover'}
           />
         </div>
-        <div className="relative h-full w-full md:hidden">
+        <div className="absolute inset-0 md:hidden">
           <SafeBrandImage
             src={mobileSrc}
             fallbackSrc={FALLBACK_HERO_IMAGE}
